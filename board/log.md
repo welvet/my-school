@@ -24,3 +24,7 @@
 - 2026-12-30T21:00:15 interface noted on #5
 - 2026-12-30T21:00:37 lead created #6 Playtest: the first half hour
 - 2026-12-30T21:00:37 lead created #7 Playtest: from the canteen to the fifth storey
+- 2026-12-30T21:00:51 kid claimed #6
+- 2026-12-30T21:00:52 late claimed #7
+- 2026-12-30T21:13:11 late finished #7
+- 2026-12-30T21:18:37 kid finished #6

@@ -1,12 +1,17 @@
 {
   "id": 6,
   "title": "Playtest: the first half hour",
-  "status": "open",
-  "owner": null,
+  "status": "done",
+  "owner": "kid",
   "owns": [
     "wiki/playtest-start.md"
   ],
   "needs": [],
   "body": "You are a clever, impatient 8-year-old who reads Russian and has never seen this game. Do NOT read the wiki, code or tests first; look only at the screen. From an empty save, with real mouse and keys through tools/shot.mjs --steps (work from screenshots and coordinates, as a player would; never call game functions or window.school to make progress), play the first 12 tasks and at least 3 days. Do the wrong things too: click everywhere, tiny floor, furniture in odd places, close panels half way, start a day with an empty plan, build during the day, reload in the middle. Write wiki/playtest-start.md: each moment you were stuck, confused, bored or annoyed, with screenshot name, what you expected, how bad (blocks / hurts / small); also what was fun. Only afterwards look at code, to name the file at fault. Do not fix anything.",
-  "notes": []
+  "notes": [
+    {
+      "by": "kid",
+      "text": "Played tasks 1-13 and 3 days with real mouse; wiki/playtest-start.md. Blocks: (1) title > Новая школа > Начать with a save leaves a dead screen (ask panel has class top, hidden by ui.css:26); (2) an all-Игры plan is refused with 'Сначала составь план'; (3) Обставь сам says 'Тут уже всё есть' while the board is missing. Weak: sound and voice not heard, only 1366x768, only litter=Много."
+    }
+  ]
 }

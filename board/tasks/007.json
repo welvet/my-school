@@ -1,12 +1,17 @@
 {
   "id": 7,
   "title": "Playtest: from the canteen to the fifth storey",
-  "status": "open",
-  "owner": null,
+  "status": "done",
+  "owner": "late",
   "owns": [
     "wiki/playtest-late.md"
   ],
   "needs": [],
   "body": "Tasks 13 to the end have never been played by hand. Play them with a real mouse through tools/shot.mjs --steps. You may prepare a state through window.school.L or a saved game to skip waiting, but every task from 13 on must itself be completed through the interface (money may be topped up only if you note how many days of waiting it replaced). Include canteen with truck, stairs and drawing storeys 2 to 5, gym, grade 5, music, workshop, stadium, grade 9, the surprises, the evening panel, the end after the last task, and the option 'everything unlocked'. Check frame time and that nothing overlaps at 1366x768 with 9 classes. Write wiki/playtest-late.md: each fault with screenshot name, how to repeat it, how bad (blocks / hurts / small), file at fault. Do not fix anything.",
-  "notes": []
+  "notes": [
+    {
+      "by": "late",
+      "text": "Tasks 13-33 all completed with the mouse, nothing blocks, no page errors. 7 faults that hurt (worst: too few teachers is never explained, classes fall to 1 star), 11 small. See wiki/playtest-late.md. Clock was run fast in code; no coins added; 3.3 ms per frame on RTX 5070 only."
+    }
+  ]
 }
