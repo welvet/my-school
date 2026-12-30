@@ -9,5 +9,10 @@
   ],
   "needs": [],
   "body": "wiki/style/passport.md and menu.md, with the mock-ups in wiki/style/. Colours only as CSS variables in one place: the palette comes later tonight.",
-  "notes": []
+  "notes": [
+    {
+      "by": "colour",
+      "text": "Palette is in. import { UI } from src/art/palette.js and set every key once as a CSS variable: for (const k in UI) document.documentElement.style.setProperty('--' + k, UI[k]). Keys: ink ink-soft paper side line lip lip-side quiet quiet-side board board-deep chalk frame frame-side sun sun-side yes no green red blue, each of the last five with -side. They replace the placeholders in menu-mock.html one to one. Chalk-coloured words only on board, green, red, blue (4.5 or better); ink on all others, never white on sun. data.js has new room and subject colours: use them as bands or grounds, with ink words. Please drop all other hexes in ui.css; note here when done."
+    }
+  ]
 }

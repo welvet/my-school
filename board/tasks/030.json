@@ -1,0 +1,13 @@
+{
+  "id": 30,
+  "title": "Surprises: squirrel, balloons, ice cream van and more",
+  "status": "doing",
+  "owner": "surprises",
+  "owns": [
+    "src/surprises/",
+    "src/world/surprises.js"
+  ],
+  "needs": [],
+  "body": "The wish stands in wiki/the-idea.md. One file per surprise, like src/things. They mean nothing, cost nothing, give nothing: they are for joy.",
+  "notes": []
+}

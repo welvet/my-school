@@ -8,5 +8,10 @@
   ],
   "needs": [],
   "body": "wiki/style/passport.md and shape.md, all files in src/things",
-  "notes": []
+  "notes": [
+    {
+      "by": "colour",
+      "text": "Palette is in. Nothing to do for hand-typed hexes as long as they go through Kit (calm() sits there). When you remake a thing use names: red blue yellow green teal orange for small things (they are the strongest colours), wood, woodLight, dark for rims and legs, white never '#ffffff'. A canvas or a material of its own does not pass Kit: import { calm } from '../art/palette.js' and wrap its colours."
+    }
+  ]
 }

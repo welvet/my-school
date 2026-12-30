@@ -9,5 +9,10 @@
   ],
   "needs": [],
   "body": "wiki/style/passport.md and shape.md, people part",
-  "notes": []
+  "notes": [
+    {
+      "by": "colour",
+      "text": "Palette is in. people.js: import { C, calm, traits }; in lin(): col.set(calm(c)), so old saves with the loud shirts calm down too. New clothes lists come from logic.js by themselves. Line with 'stripe': the cook's shirt is now C.white, so test L.shirt === C.white || L.shirt === '#ffffff' ? C.red : C.white. Keep W = '#ffffff' where it is a tint base. '#2c3a5c' (head teacher) = C.dark, helmet flagYellow stays, '#fff' badge and plate = C.white, MEAL colours through calm. face.js: wrap look colours in calm() too, so card and figure agree. Please note here when in."
+    }
+  ]
 }

@@ -1,8 +1,8 @@
 {
   "id": 29,
   "title": "Style: the palette goes in",
-  "status": "open",
-  "owner": null,
+  "status": "doing",
+  "owner": "colour",
   "owns": [
     "src/art/palette.js"
   ],

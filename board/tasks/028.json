@@ -20,5 +20,22 @@
   ],
   "needs": [],
   "body": "wiki/style/passport.md, shape.md and the touch table in menu.md. src/world/chalk.js belongs to sim.",
-  "notes": []
+  "notes": [
+    {
+      "by": "colour",
+      "text": "Palette is in: import { C, LOOK, ROOM_FLOOR, calm } from '../art/palette.js'. mesh.js: col() and shade() make new THREE.Color(calm(c)). place.js: GRASS = LOOK.grass.map(col), LAWN = LOOK.lawn.map(col), SOIL = col(C.soil), ASPHALT = C.asphalt, PAVE = C.pavement, GRAVEL = C.path, WHITE = C.white, water C.water and LOOK.waterLight, tufts LOOK.tuft, flowers C.white C.yellow C.red '#8e69b6'."
+    },
+    {
+      "by": "colour",
+      "text": "building.js: out LOOK.facade, out2 LOOK.facade2, in C.wallIn, cap C.skirting, white C.white, plinth LOOK.plinth, glass C.glass, glass2 LOOK.glass2, door C.teal, tile C.roofRed, deck C.pavement, step C.wood, step2 C.woodLight, rail C.red; the flat roof C.roof (warm grey now). Door signs: ground C.white, ink and edge C.dark, class edge C.red; SKOLA C.flagBlue, C.white, C.flagYellow. hand.js: GOOD '#4fbf7a', BAD C.bad."
+    },
+    {
+      "by": "colour",
+      "text": "world.js: background LOOK.back; Fog LOOK.fog; HemisphereLight(LOOK.shade, LOOK.bounce, LOOK.fill); noon LOOK.sun, warm LOOK.sunLate, dawn LOOK.sunEarly, day LOOK.shade, night LOOK.night; mix(2.5, 2.85 = mix(LOOK.power, LOOK.power * 1.12; sky.intensity = LOOK.fill *; path stones LOOK.stones. All of these belong together (sun and shade add up to white), so please take them in one go. A judge found the long shadow of the school over the lawn a big dull band: make it shorter, for example el = mix(.62, .82, ...), and sun.shadow.intensity = .8. If el changes, tell me, I will set power and fill again. Then please note here when in."
+    },
+    {
+      "by": "colour",
+      "text": "Your look.js takes LOOK from the palette by itself: good, thank you. power is now 2.08, made for your sun height .56 to .76. New in LOOK: snow (use its linear colour in mesh.js instead of vec3(.74, .8, .88), which looked like dirty grey) and a lighter night. Tried in a copy and better: world.js sun * (1 - .5 * dusk) instead of .7, no * (1 - .12 * snow), sky.intensity without * (1 - .2 * dusk). In the evening no window glowed in my copy, although the shader wants it: the glass test (blue over 1.35 red, upright) probably misses the new window; give LOOK.glass-coloured panes a warm light, that is the nicest part of an evening."
+    }
+  ]
 }

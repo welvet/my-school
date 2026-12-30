@@ -71,7 +71,7 @@ Each block replaces the top of `src/art/palette.js`. Complete files, with `trait
 - **Tone mapping: none**, as now, exposure 1. We tried Neutral (makes red and dark green stronger again) and AgX (washes everything to grey-beige). With the lamps above only small white parts reach the limit.
 - Saved games keep their old shirt colours; `calm` calms those too.
 
-### B: Summer morning (pick)
+### B: Summer morning (pick; the living version is src/art/palette.js, with stronger small things and darker ink after the judge)
 ```js
 // Summer morning. Every colour of the world in one place.
 export const C = {

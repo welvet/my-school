@@ -179,3 +179,16 @@ Moving parts: tennis ball, church hands, crane arm and load: `parts` + `motion`.
 - `nextStep()` → { of: class id, kind: 'smart'|'happy', star, icon, text, point?, cls?, room?, soon? } or null when everything has five. `soon`: nothing is missing, no button. point, cls, room as in advice().
 **Undo after a reload.** Save `L.undoData()` beside the state, `L.load(state, undo)`.
 Wide wall things slide along their wall to the nearest gap by themselves; the plan says where.
+
+## Added by people: faces for everybody
+- `face(look, mood = 70, role)` in face.js. `role`: 'cook' | 'washer' | 'cleaner' | 'rektor' | 'teacher' | 'parent'; without it a child (or a cook, when `look.hat`). Always pass the role of a grown-up: hat, apron, kerchief, suit, beard and grown-up hair come from it. Teachers: 'teacher'.
+- `workerFace(role, mood = 80)` → a face for a hiring card before anybody is hired. The same picture every time.
+- `person(look, role)` → the details both the 3D figure and the face use (hair, beard, clothes). Pure, no three.
+- people.js: `agent.winter = true` puts a coat, scarf, beanie and mittens on anybody (for snow days outside). It may change at any time.
+- Grown-ups are now taller than children in the figure itself, `size` keeps its meaning. `height(agent)` knows.
+
+## Added by sim: the blackboard
+- `sim.boards`: Map room id -> `{ cls, slot, subj, grade, n, done, part, ans, apart, face, wipe }` (see the note in src/chalk.js). No entry = a clean board. Not saved: after loading it is worked out again from class, day, slot and minute.
+- src/chalk.js: all texts (a line format explained at the top) and `drawing(B)` = strokes on a 512 x 256 sheet. src/chalk-font.js: letters and pictures as strokes. A new letter or picture goes there.
+- src/world/chalk.js lays the sheet just in front of the green part of the model `board` (its size and place are in `BOARD` there: 1.8 x .88, middle at y 1.22, z -.4). Whoever changes that model changes `BOARD` too.
+<!-- sim -->

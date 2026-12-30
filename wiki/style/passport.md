@@ -9,7 +9,7 @@ A warm toy school you want to touch. Quiet ground, plump things, one bright spot
 menu.md is accepted, with these changes:
 - "На стены" stays a tool of its own on the shelf: windows, doors and pictures are the heart of designing in this game.
 - Four letter sizes, as the rule says, not the ten of the mock-ups.
-- Everything decided earlier stays: the cross on a filled slot, choosing teachers, limited hiring, undo, reading aloud, no autofill.
+- Everything decided earlier stays: the cross on a filled slot, choosing teachers, limited hiring, undo, no autofill. Nothing is ever read aloud: the child practises reading, so text is big, short and easy.
 - The + and - buttons go only if wheel, trackpad pinch and the + - keys all work.
 - People always have faces: cook, cleaner, washer and head teacher too, drawn from the game's own figures.
 - The evening photo is a real picture of the child's school taken that day.

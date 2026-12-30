@@ -82,7 +82,7 @@ Sizes are in rem. 1 rem is 16 px at 1366x768 and grows to 26 px, as in the game 
 | Chosen | grey shape on the shelf, name in an ink pill; how many are still needed in a round badge | 120 ms |
 | Off | grey cream, side .12, no hover, name still readable; a click sways it and the price or missing thing hops | 240 ms |
 
-**Icons.** Draw the thing itself, from the game's own models. Line icons only for the few that are not things: speaker, menu, back, cross, tick, fast forward. Stroke 3 of 24, round ends. No emoji: their gloss fights the models.
+**Icons.** Draw the thing itself, from the game's own models. Line icons only for the few that are not things: menu, back, cross, tick, fast forward. Stroke 3 of 24, round ends. No emoji: their gloss fights the models.
 
 **Opening and closing**
 
@@ -128,7 +128,7 @@ One cell is one unit. The study's numbers live in `T` at the top of `touch-src.j
 | Seven tool colours | gone; the picture is enough |
 | White tiles round every thing | gone; things stand on the shelf |
 | Tray above the toolbar | the same shelf with other things and a back button |
-| Speak button | the whole task board reads itself aloud; the speaker is only a sign |
+| Speak button | gone, with all speech: the player reads |
 | "Забрать" beside the task, "Начать день" also yellow | the reward replaces the task, and only it is yellow |
 | Four red crosses in the plan | quiet cream crosses, still always visible; red on hover |
 | White plan window over the world | the board, with lessons on the shelf |
@@ -138,7 +138,7 @@ One cell is one unit. The study's numbers live in `T` at the top of `touch-src.j
 | "Снести" | "Ластик": it is what the picture shows |
 | Emoji | pictures of our own things |
 
-Kept, because they work well: the cross that empties a slot, undo, the board, reading aloud, choosing the teacher in the plan, the flag, limited hiring. Nothing here fills a plan or a room by itself.
+Kept, because they work well: the cross that empties a slot, undo, the board, choosing the teacher in the plan, the flag, limited hiring. Nothing here fills a plan or a room by itself.
 
 With many classes the evening shows three rows at most: a new star, the best, the one that needs help. The rest are small signs.
 
