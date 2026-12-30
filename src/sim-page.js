@@ -14,7 +14,7 @@ L.s.classes.forEach(L.autoPlan);
 const world = window.world = createWorld(document.getElementById('view')), sim = window.sim = createSim(); window.L = L; world.resize?.();
 sim.on('fx', e => world.fx(e.icon, e.x, e.y, e.z, e.f)); let live = true;
 const frame = dt => { sim.step(dt); world.render(dt, sim); };
-window.plan = (i, list) => L.s.classes.forEach((c, k) => { const w = list[k % list.length]; if (w.length > 4 || !['play', 'lunch', 'free'].includes(w)) { const t = L.s.teachers.find(t => t.subj === w); if (t) L.s.classes.forEach(o => { if (o.plan[i]?.t === t.id) o.plan[i] = null; }); c.plan[i] = t ? { k: 'lesson', t: t.id } : null; } else c.plan[i] = { k: w }; });
+window.plan = (i, list) => L.s.classes.forEach((c, k) => { const w = list[k % list.length]; if (!['play', 'lunch', 'free'].includes(w)) { const t = L.s.teachers.find(t => t.subj === w); if (t) L.s.classes.forEach(o => { if (o.plan[i]?.t === t.id) o.plan[i] = null; }); c.plan[i] = t ? { k: 'lesson', t: t.id } : null; } else c.plan[i] = { k: w }; });
 window.go = (min, view, x, z, zoom) => { live = false; if (!sim.clock.on) sim.startDay(); while (sim.clock.on && sim.clock.min < min) sim.step(1 / 20); world.setView(view); if (x != null) world.focus(x, z); if (zoom) world.zoom(zoom); for (let i = 0; i < 70; i++) frame(1 / 30); };
 window.run = s => { for (let i = 0; i < s * 30; i++) frame(1 / 30); };
 let t0 = performance.now(); requestAnimationFrame(function loop(t) { if (live) frame(Math.min(.1, (t - t0) / 1000)); t0 = t; requestAnimationFrame(loop); });

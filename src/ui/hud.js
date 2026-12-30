@@ -20,7 +20,8 @@ export function updateHud(dt) {
   if (money == null || Math.abs(s.money - money) < 1) money = s.money; else money += (s.money - money) * Math.min(1, dt * 7);
   put(top, `<div class="chip big">${icon.coin}<b>${Math.round(money)}</b></div><div class="chip">${icon.kids}<b>${L.kids()}</b></div>${s.classes.length ? `<div class="chip"><i>${feel(L.avgHappyStars(), L.avgStars())}</i>${icon.star}<b>${L.avgStars()}</b></div>` : ''}`);
   const t = L.task(), p = L.progress();
-  if (t) put(chalk, `<div class="board ${p.done ? 'won' : ''}">${canSpeak() ? btn('say', 'say', icon.read) : ''}<div class="what"><b>${t.text}</b>${p.done ? '' : p.b > 1 && p.b <= 8 ? `<span class="ticks">${Array.from({ length: p.b }, (_, i) => `<u class="${i < p.a ? 'ok' : ''}">${i < p.a ? icon.check : ''}</u>`).join('')}</span>` : p.b > 8 ? `<span class="line"><u style="width:${p.a / p.b * 100}%"></u><em>${p.a} из ${p.b}</em></span>` : ''}</div>${p.done ? btn('reward', 'reward pulse', 'Забрать ' + coins(t.pay)) : `<span class="prize">${coins(t.pay)}</span>`}</div>`);
+  const going = t && !p.done && clock.on && /звёзд|чист|день/i.test(t.text); // these are counted only in the evening
+  if (t) put(chalk, `<div class="board ${p.done ? 'won' : ''}">${canSpeak() ? btn('say', 'say', icon.read) : ''}<div class="what"><b>${t.text}</b><div class="steps">${p.done ? '' : p.b > 1 && p.b <= 8 ? `<span class="ticks">${Array.from({ length: p.b }, (_, i) => `<u class="${i < p.a ? 'ok' : ''}">${i < p.a ? icon.check : ''}</u>`).join('')}</span>` : p.b > 8 ? `<span class="line"><u style="width:${p.a / p.b * 100}%"></u><em>${p.a} из ${p.b}</em></span>` : ''}${going ? `<span class="line"><u style="width:${Math.round((clock.min - 450) / 400 * 20) * 5}%"></u><em>День идёт. Жди вечера</em></span>` : ''}</div></div>${p.done ? btn('reward', 'reward pulse', 'Забрать ' + coins(t.pay)) : `<span class="prize">${coins(t.pay)}</span>`}</div>`);
   else put(chalk, `<div class="board">${icon.cup}<b>Школа готова. Строй дальше</b></div>`);
   // day
   const day = clock.on ? `<div class="clock"><b class="time"></b><span class="slots">${Array.from({ length: 6 }, (_, i) => `<u class="${i < clock.slot ? 'gone' : i === clock.slot ? 'now' : ''}"></u>`).join('')}</span></div>` + '<div class="speeds">' + btn('pause', 'sq ' + (clock.speed ? '' : 'on'), icon.pause) + `${[1, 2, 4].map(n => btn('speed:' + n, 'sq ' + (clock.speed === n ? 'on' : ''), icon['fast' + n])).join('')}</div>`
@@ -38,17 +39,22 @@ export function updateHud(dt) {
     + (L.unlocked('c:build') ? '<div class="gap"></div>' + btn('cat:erase', 'cat c-erase ' + (T?.tool === 'erase' ? 'on' : ''), pic('tool:erase') + '<span>Снести</span>') + btn('undo', 'cat c-undo', icon.undo + '<span>Отменить</span>', !L.canUndo()) : ''));
   put(tray, G.tray ? inTray[G.tray]().filter(i => L.unlocked(i[1])).map(([tool, k, name, th, cost, miss]) => btn(`pick:${tool}:${k}`, `tile ${T?.key === k ? 'on' : ''} ${a[1] === k && !T ? 'pulse' : ''}`, pic(th) + `<span>${name}</span>` + coins(cost) + (miss ? `<em class="dot">${miss}</em>` : ''))).join('') : '');
   tray.style.display = G.tray ? 'flex' : 'none';
-  tray.classList.toggle('slim', !!T); tray.classList.toggle('many', tray.children.length > 11); // while something is being placed the tray gives the view back
+  tray.classList.toggle('slim', !!T || !!G.placed); tray.classList.toggle('many', tray.children.length > 11); // while something is being placed, and after it, the tray leaves the view free
   drawMarks(); drawGift();
 }
-function drawMarks() { // above rooms: what is missing, or an empty class that waits for children
+// On the back wall of a room, where nothing stands: what is missing, or an empty class that waits for children.
+const onWall = (r, f, w) => { // the free stretch of w cells nearest to the middle
+  let best = r.x, bb = 1e9; for (let x = r.x; x <= r.x + r.w - w; x++) { let bad = Math.abs(x + w / 2 - r.x - r.w / 2); for (let i = 0; i < w; i++) if (L.thingAt(f, x + i, r.z)) bad += 20; if (bad < bb) { bb = bad; best = x; } }
+  return G.world.toScreen(best + w / 2, f * 2.2 + 1.1, r.z);
+};
+function drawMarks() {
   const f = floorNow(), list = paused() || G.tool || G.world.view === 'out' ? [] : L.s.rooms.filter(r => r.f === f && r.type !== 'stairs').map(r => {
     if (!L.furnished(r)) { const k = Object.entries(ROOMS[r.type].need).find(([t, n]) => L.have(r, t) < n)[0]; return [r, pic(k) + '<b>?</b>', '']; }
     return r.type === 'class' && !L.classOf(r) && L.unlocked('open') ? [r, '<b>Открыть</b>', 'pulse go'] : null;
   }).filter(Boolean);
-  const low = (G.tray ? tray : bar).getBoundingClientRect().top - 30; // never under the buttons
+  const low = (G.tray ? tray : bar).getBoundingClientRect().top - 20;
   put(marks, list.map(([r, h, c]) => btn('room:' + r.id, 'mark ' + c, h)).join(''));
-  list.forEach(([r], i) => { const q = G.world.toScreen(r.x + r.w / 2, f * 2.2 + .6, r.z + r.h / 2), d = marks.children[i]; d.style.left = q.px + 'px'; d.style.top = Math.max(110, Math.min(q.py, low)) + 'px'; });
+  list.forEach(([r], i) => { const q = onWall(r, f, Math.min(r.w, marks.children[i].classList.contains('go') ? 3 : 1)), d = marks.children[i]; d.style.left = q.px + 'px'; d.style.top = q.py + 'px'; d.style.display = q.py > low ? 'none' : ''; });
 }
 function drawGift() { // coins fly from the board to the purse
   if (!G.gift || G.gift.seen) return; G.gift.seen = true; const a = chalk.getBoundingClientRect(), b = top.getBoundingClientRect();

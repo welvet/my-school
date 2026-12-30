@@ -46,3 +46,9 @@
 - 2026-12-30T21:25:54 rules finished #8
 - 2026-12-30T21:25:57 world added to wiki/contracts.md
 - 2026-12-30T21:25:57 world finished #11
+- 2026-12-30T21:26:25 lead created #13 Round 3: things in one file each, and the neighbourhood
+- 2026-12-30T21:26:33 art claimed #13
+- 2026-12-30T21:37:57 interface finished #9
+- 2026-12-30T21:38:57 art added to wiki/requests.md
+- 2026-12-30T21:40:44 sim finished #10
+- 2026-12-30T21:41:48 art finished #13

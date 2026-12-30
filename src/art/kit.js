@@ -1,6 +1,7 @@
 // A small box of building bricks: everything is made of bevelled boxes, turned pieces and balls with vertex colours.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { C } from './palette.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // Box with cut edges. top: [sx, sz] scales the upper end.
@@ -15,7 +16,7 @@ export function chamfer(w, h, d, r = .02, top) {
   for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) tri(P([x, y, z], 0), P([x, y, z], 1), P([x, y, z], 2));
   const g = new THREE.BufferGeometry().setFromPoints(out); g.computeVertexNormals(); return g;
 }
-const FONT = { Y: '101101010010010', S: '111100111001111', K: '101101110101101', O: '111101101101111', L: '100100100100111', A: '010101111101101', B: '110101110101110', U: '101101101101111', M: '101111111101101', T: '111010010010010', P: '111101111100100', H: '101101111101101', I: '111010010010111', N: '110101101101101', R: '110101110101101', E: '111100110100111', 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001011001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001001010010', 8: '111101111101111', 9: '111101111001111', '+': '000010111010000', '=': '000111000111000', '-': '000000111000000', ':': '000010000010000' };
+const FONT = { V: '101101101101010', G: '111100101101111', D: '110101101101110', F: '111100110100100', C: '111100100100111', J: '001001001101111', Y: '101101010010010', S: '111100111001111', K: '101101110101101', O: '111101101101111', L: '100100100100111', A: '010101111101101', B: '110101110101110', U: '101101101101111', M: '101111111101101', T: '111010010010010', P: '111101111100100', H: '101101111101101', I: '111010010010111', N: '110101101101101', R: '110101110101101', E: '111100110100111', 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001011001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001001010010', 8: '111101111101111', 9: '111101111001111', '+': '000010111010000', '=': '000111000111000', '-': '000000111000000', ':': '000010000010000' };
 
 export class Kit {
   list = []; m = new THREE.Matrix4();
@@ -40,7 +41,7 @@ export class Kit {
   // Triangular roof, ridge along x, open sides closed; y is the eaves
   prism(w, h, d, x, y, z, color, o = {}) { const s = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, h)]), g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); g.rotateY(Math.PI / 2); return this.add(g, color, x, y, z, o); }
   text(str, x, y, z, px, color, o = {}) { // small brick letters on a wall that faces south
-    const w = (str.length * 4 - 1) * px; this.at(x, y, z, o.ry || 0, () => [...str].forEach((ch, i) => { const f = FONT[ch === 'Ä' ? 'A' : ch]; if (ch === 'Ä') for (const d of [.4, 2.6]) this.slab(px * .85, px * .85, px * .5, (i * 4 + d) * px - w / 2, 3.7 * px, 0, color); if (f) for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (f[r * 3 + c] === '1') this.slab(px * 1.02, px * 1.02, px * .5, (i * 4 + c + .5) * px - w / 2, (2 - r) * px, 0, color); }), o.rx); return this;
+    const w = (str.length * 4 - 1) * px; this.at(x, y, z, o.ry || 0, () => [...str].forEach((ch, i) => { if (ch === 'V') { for (const s of [-1, 1]) this.slab(px * .95, px * 5.05, px * .5, (i * 4 + 1.5 + s * .62) * px - w / 2, 0, 0, color, { rz: -s * .24 }); return; } const f = FONT[{ Ä: 'A', Ö: 'O', Å: 'A' }[ch] || ch]; if (ch === 'Å') this.slab(px * .95, px * .85, px * .5, (i * 4 + 1.5) * px - w / 2, 3.7 * px, 0, color); if (ch === 'Ä' || ch === 'Ö') for (const d of [.4, 2.6]) this.slab(px * .85, px * .85, px * .5, (i * 4 + d) * px - w / 2, 3.7 * px, 0, color); if (f) for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (f[r * 3 + c] === '1') this.slab(px * 1.02, px * 1.02, px * .5, (i * 4 + c + .5) * px - w / 2, (2 - r) * px, 0, color); }), o.rx); return this;
   }
   at(x, y, z, ry, fn, rx = 0) { const old = this.m; this.m = old.clone().multiply(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')), V(1, 1, 1))); fn(); this.m = old; return this; }
   // ao: a soft darkening near the ground so that things sit on the floor
@@ -50,3 +51,13 @@ export class Kit {
     g.computeBoundingBox(); g.computeBoundingSphere(); return g;
   }
 }
+
+// The kit as files in src/things see it: every brick returns the list of what it made, so bricks can be sorted into parts.
+// k.C are the colours, k.random(seed) gives the same "random" numbers every time.
+export function thingKit() {
+  const kit = new Kit(), k = { C, random: n => () => (n = (n * 16807) % 2147483647) / 2147483647 };
+  for (const name of ['add', 'box', 'slab', 'cyl', 'ball', 'ring', 'bar', 'prism', 'text', 'at']) k[name] = (...a) => { const n = kit.list.length; kit[name](...a); return kit.list.slice(n); };
+  k.disc = (r, x, y, z, color, o = {}) => k.add(new THREE.CircleGeometry(r, o.seg || 14), color, x, y, z, o);
+  return k;
+}
+export const assemble = (pieces, ao = .2) => { const kit = new Kit(); kit.list = pieces.flat(Infinity).filter(Boolean); return kit.build(ao); };

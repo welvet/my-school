@@ -12,7 +12,7 @@ export const icon = {
   fast1: box(p('M6 3.500v17L20.500 12z', full)), fast2: box(p('M2 4.500v15L12.500 12zM12 4.500v15L22.500 12z', full)), fast4: box(p('M0 6v12l8-6zM8 6v12l8-6zM16 6v12l8-6z', full)),
   undo: box(p('M8 4L3 9l5 5M4 9h10a6 6 0 0 1 0 12h-4')), menu: box(p('M4 6h16M4 12h16M4 18h16')), plus: box(p('M12 4v16M4 12h16')), minus: box(p('M4 12h16')),
   close: box(p('M5 5l14 14M19 5L5 19')), check: box(p('M4 13l5.500 5.500L20 6'), 24), sun: box('<circle cx="12" cy="12" r="5" fill="currentColor"/>' + p('M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3M4.600 4.600l2 2M17.400 17.400l2 2M4.600 19.400l2-2M17.400 6.600l2-2')),
-  house: box(p('M1.500 12L12 3l10.500 9z', full) + p('M4.500 12.500h15V21h-15z', full) + p('M10 21v-5h4v5', 'stroke="#fff" fill="#fff"')), wand: box(p('M4 20L15 9') + p('M18 2l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM8 3l.700 2 2 .700-2 .700L8 8.500l-.700-2.100-2-.700 2-.700z', full)),
+  house: box(p('M1.500 12L12 3l10.500 9z', full) + p('M4.500 12.500h15V21h-15z', full) + p('M10 21v-5h4v5', 'stroke="#fff" fill="#fff"')),
   plan: `<svg class="ic" viewBox="0 0 48 48"><rect x="6" y="7" width="36" height="37" rx="4" fill="#fff" stroke="#2b3036" stroke-width="2.500"/><path d="M6 11a4 4 0 0 1 4-4h28a4 4 0 0 1 4 4v5H6z" fill="#c9372c" stroke="#2b3036" stroke-width="2.500"/><path d="M15 3v8M33 3v8" stroke="#2b3036" stroke-width="3.500" stroke-linecap="round"/><rect x="11" y="21" width="11" height="7" rx="1.500" fill="#4f8df0"/><rect x="26" y="21" width="11" height="7" rx="1.500" fill="#f2b632"/><rect x="11" y="32" width="11" height="7" rx="1.500" fill="#6cc04a"/><rect x="26" y="32" width="11" height="7" rx="1.500" fill="#e2574c"/></svg>`,
   down: box(p('M4 8l8 8 8-8')),
   cup: `<svg class="ic cup" viewBox="0 0 48 48"><path d="M12 9H4c0 9 4 13 10 14M36 9h8c0 9-4 13-10 14" fill="none" stroke="#c98a10" stroke-width="4"/><path d="M11 5h26c0 15-4 25-13 25S11 20 11 5z" fill="#ffc72e" stroke="#b97a08" stroke-width="2"/><path d="M21 29h6v7h-6z" fill="#c98a10"/><path d="M13 36h22v8H13z" fill="#a34a2a" stroke="#6f2f1a" stroke-width="2"/><path d="M24 9l2.500 5 5.500.800-4 3.900 1 5.500-5-2.600-5 2.600 1-5.500-4-3.900 5.500-.800z" fill="#fff3c4"/></svg>`,
@@ -24,7 +24,6 @@ export const coins = n => `<span class="money">${icon.coin}${Math.round(n)}</spa
 export const stars = (n, of = 5) => `<span class="stars">${Array.from({ length: of }, (_, i) => i < n ? icon.star : icon.nostar).join('')}</span>`;
 // An honest face: a class that learns nothing never laughs.
 export const feel = (happy, learn = 5) => ['😢', '🙁', '😐', '🙂', '😄'][Math.max(0, Math.min(happy, learn + 1) - 1)];
-export const many = (n, one, two, five) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? two : five}`;
 // Writes html only when it changed: a button is never replaced under a pressed mouse without a reason.
 export const put = (d, html) => { if (d._h !== html) { d._h = html; d.innerHTML = html; } };
 export const btn = (act, cls, html, off) => `<button class="btn ${cls || ''}" data-do="${act}" ${off ? 'disabled' : ''}>${html}</button>`;

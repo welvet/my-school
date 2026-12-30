@@ -14,7 +14,8 @@ export function showSchool(least = 26, lost) {
   const side = i => { const v = c.map(q => q[i]); return [Math.min(...v), Math.max(...v) + 1]; }, [a, b] = side(0), [n, m] = side(1);
   if (G.world.view === 'out') return lookAt((a + b) / 2, (n + m) / 2 + 1, Math.max(least, ((m - n + 3) * .79 + (L.s.floors.length * 2.2 + 3) * .62) / .36, (b - a + 6) / .8));
   const p = G.world.toScreen((a + b) / 2, floorNow() * 2.2, (n + m) / 2), x = p.px / innerWidth, y = p.py / innerHeight; if (lost && x > .2 && x < .8 && y > .2 && y < .7) return;
-  lookAt((a + b) / 2, (n + m) / 2 + .5, Math.max(least, (m - n + 3) / .46, (b - a + 4) / .85));
+  const h = floorNow() * 2.2; // a higher storey is nearer to the camera and further up on the screen
+  lookAt((a + b) / 2, (n + m) / 2 + .5 - h * .78, Math.max(least, (m - n + 3) / .46, (b - a + 4) / .85) + h * .79);
 }
 export const paused = () => !G.started || !!G.panel;
 // The part of the task the finger should point at now: [category, key] or ['view', floor]. Looks at what is still missing,

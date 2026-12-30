@@ -22,7 +22,7 @@ async function boot() {
   const cv = document.querySelector('#view'), sim = G.sim = createSim(), world = G.world = createWorld(cv);
   initHud(); initPanels(); initTools(cv); sim.sync(); G.panel = 'start'; lookAt(22, 15, 62); world.jump?.();
   sim.on('bell', () => play('bell')); sim.on('fx', e => world.fx(e.icon, e.x, e.y, e.z, e.f));
-  sim.on('dayEnd', r => { drop(); G.tray = null; G.panel = 'evening'; G.arg = r; G.dirty = true; G.follow = null; save(); });
+  sim.on('dayEnd', r => { drop(); G.tray = null; G.panel = 'evening'; G.arg = r; G.dirty = true; if (G.follow) showSchool(); G.follow = null; save(); });
   addEventListener('resize', () => world.resize()); addEventListener('pagehide', save); setInterval(() => G.dirty && save(), 1000);
   window.school = { L, sim, world, G };
   let last = performance.now();

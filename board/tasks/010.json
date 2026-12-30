@@ -1,7 +1,7 @@
 {
   "id": 10,
   "title": "Round 2: a living day",
-  "status": "doing",
+  "status": "done",
   "owner": "sim",
   "owns": [
     "src/sim.js",
@@ -10,5 +10,10 @@
   ],
   "needs": [],
   "body": "round-2 page: startDay({min}), party(), snow and moose days, rink and climb, ghost-free canteen: extra children eat in a second canteen, else wait in a line along the wall and sit when a seat is free, never inside each other. Keep the randomised no-walls test, add resume at random minutes.",
-  "notes": []
+  "notes": [
+    {
+      "by": "sim",
+      "text": "Resume at any minute, party(), snow/moose days, rink and climb, two canteens with a line along the wall. One teacher per room: next waits at the door, without a lesson never in class. 600 seeds x 2 days clean (walls, teachers), resume at random minutes; looked at shots/sim-*.png. Weak: walking people still pass through each other; when seats and line are full children eat at their desks."
+    }
+  ]
 }

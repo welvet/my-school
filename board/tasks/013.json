@@ -1,0 +1,24 @@
+{
+  "id": 13,
+  "title": "Round 3: things in one file each, and the neighbourhood",
+  "status": "done",
+  "owner": "art",
+  "owns": [
+    "src/art/",
+    "src/art-page.js",
+    "src/things/",
+    "src/thing-page.js",
+    "tools/things.mjs",
+    "tools/check-thing.mjs",
+    "wiki/add-a-thing.md",
+    "build.mjs"
+  ],
+  "needs": [],
+  "body": "round-3 page, section Things. Build the things format, the generated index, thing-page, check script and add-a-thing page, and prove it with 8 things: window, door, poster, drawings, globe, hatshelf, balls (yard, children kick them), birdbath. A stranger must be able to add one in 5 minutes. Then models for: parents (adults with varied coats, bicycle, stroller), head teacher, and the neighbourhood, much more believable than today's houses: real roof overhangs, porches, chimneys, window frames, balconies, gutters; a food shop (sign LIVS, fruit stands), BAGERI, a tennis court with players, a small church or water tower, a commuter train station (TÄBY), a kiosk with ice cream, a construction crane. No real company names. The school's own outside deserves the same care: tell world what pieces you made.",
+  "notes": [
+    {
+      "by": "art",
+      "text": "Things format, index, check, thing-page, add-a-thing page, 8 things; parents, bicycle, stroller, head teacher; 14 buildings, 6 garden pieces, 11 pieces for the outside of the school. Checked: screenshots of all, check-thing on good and deliberately broken files, world-page and main build. Weak: not placed in the live world yet, no stranger has tried the page, tennis and kick timing seen only in still pictures."
+    }
+  ]
+}

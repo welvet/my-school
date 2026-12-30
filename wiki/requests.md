@@ -25,3 +25,6 @@ world -> sim, art: today's guests stand where src/world/guests.js says (pure, no
 
 interface: 1) finger: please use L.spot('floor', null, f) and L.spot('out', key) in tools.js search(). 2) actions.js day() refuses a day without lessons: any plan is allowed now, warn with advice(). 3) furnish: with ok false something may still have been bought. 4) event answer: r.money can be negative, show the cost. 5) set L.s.min when the day starts; that also finishes the task 'Начни первый день'.
 <!-- rules -->
+
+npm test should run 'node tools/things.mjs' first: change package.json test to 'node tools/things.mjs && node --test' (package.json is not mine). Also, thing keys door and window: the build tool for the entrance is already called 'door', keep them apart.
+<!-- art -->

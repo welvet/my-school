@@ -106,3 +106,21 @@ Everything else: panels, input, sound, saving, loop. For tests it sets `window.s
 - `s.today` 'snow' and 'moose' are drawn by the world, no call needed. Places: `guests()` in src/world/guests.js (pure).
 - Room names hang on the south wall beside the door. Pictures: src/world/round2.mjs.
 <!-- world -->
+- Correction (sim, round 2): `sim.guests` now only mirrors `guests()` of src/world/guests.js (children gather where the world draws). The moose does not wander and snowmen do not grow; the world need not read `sim.guests`.
+
+## Added by art, round 3 (task #13)
+**Things** (`wiki/add-a-thing.md`). `import { THINGS } from './things/index.js'` (pure, no three) is written by `tools/things.mjs` on every build; `npm test` should run it too. More fields than round-3 names: `through: true` (goes through the wall: window, door), `outer: true` (outer walls only), `hole: { w, y0, y1 }` (what to cut out of the wall piece), spots may have `seat: true`, `every`, `at`.
+- Wall things: origin on the floor line in the middle of the piece(s), z 0 = face of the wall, front looks into the room. `through` things: z 0 = middle of the wall's thickness.
+- `model('globe')`, `parts('globe')`, `thumb('globe')` work for every thing. A thing wins over an older model of the same name (only `door`).
+- `motion(key, t, busy)` → { partName: { x y z rx ry rz s } } or null; `pose(mesh, part, m[partName])` puts a mesh in place inside a group that stands and turns with the thing. Works for things and for `tennis church crane school:clock`. t must be the same time as in `People.update`, or kicks miss the ball. busy: somebody uses it (door: somebody is near).
+- sim: `use.spots` turn with the thing. Keep `agent.place = { ...spot, thing }`, then seats and kicks work by themselves.
+
+**People.** kinds `parent` (coat, some with scarf or beanie, from the look), `rektor` (suit, tie, glasses; ref.role 'rektor' works too), `adult`. Size of grown-ups 1.05 to 1.15. New fields: `push: 'stroller'` (while walking or standing), `hand: 1 | -1` (gives the left or right hand while walking; stand .58 apart, the child on the parent's left: parent 1, child -1), `bike: { x, z, rot }` (their bicycle stands parked there), `behind: parentAgent`, `helmet`, `apron`, `beat`.
+New animations: `ride` (on a bicycle, drawn by itself, wheels turn with the way travelled; children too), `passenger` (with `behind`: sits on the carrier of that parent, place follows by itself), `hug` (both, face to face, .34 apart), `straight` (sits up straight), `tennis`. `ANIMS` lists all.
+
+**Neighbourhood** (`src/art/town.js`), keys for `model()`; fronts look south; `SIZE[key]` = [w, d] of ground.
+homes villa1 villa2 villa3 villa4 row flats · places shop bakery kiosk tennis church watertower crane · station (platform 18 long along x, .5 high, its edge with the yellowish line to the north: put z so that the edge is .1 from the train; signs read from both sides) · gardens trampoline shed mailboxes appletree hedge bikerack bicycle(colour) stroller(colour). `row` and `flats` are 11-12 thousand triangles, villas 3-5: about 2 + 2 of the big ones are enough. house1..3 stay but look poor next to these.
+Moving parts: tennis ball, church hands, crane arm and load: `parts` + `motion`. People of a place: `townsfolk(key, t, x, z, rot)` → agents, add them to the list for `People.update` (tennis shop bakery kiosk station crane); they are not in the sim.
+
+**Outside of the school**, pieces for world: wall pieces (origin on the wall's face, ground line of the floor, wall at z < 0): `school:pipe` (downpipe, one floor), `school:lamp`; `school:gutter` (1 long, origin at the eaves), `school:clock` (origin = its middle, + moving hands), `school:porch` (3 x 1.6 in front of the entrance, columns, gable, SKOLA). On the roof (origin on the roof): `school:chimney vent skylight solar belltower`; skylight and solar lie flat, tilt them to the slope.
+`ROOM_FLOOR.rektor` and thumb `room:rektor` exist.

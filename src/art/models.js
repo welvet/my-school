@@ -1,6 +1,8 @@
 // All things of the world. Origin: middle of the footprint on the ground, front faces south (+z).
 import * as THREE from 'three';
-import { Kit } from './kit.js';
+import { Kit, thingKit, assemble } from './kit.js';
+import { THINGS } from '../things/index.js';
+import { TOWN, TOWN_PARTS, TOWN_MOVE } from './town.js';
 import { C } from './palette.js';
 export const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
 const PI = Math.PI, TAU = PI * 2;
@@ -242,10 +244,22 @@ const PARTS = {
 };
 const piece = fn => { const k = new Kit(); fn(k); return k.build(0); };
 const cache = new Map(), pcache = new Map(), FLAT = { stadium: 0, truck: 0, cars: 0, busstop: 0, mat: 0, rink: 0, pond: 0, snowman: .08 };
+// Things live in src/things, one file each, and win over an older model with the same name (door)
+const thingOf = key => THINGS[key];
 export function model(key, color) {
   const id = color ? key + color : key; if (cache.has(id)) return cache.get(id);
-  const fn = M[key] || M['v:' + key], k = new Kit(); if (fn) fn(k, color); else { console.warn('no model', key); k.box(.8, .8, .8, 0, .4, 0, '#c0c'); }
-  const g = k.build(FLAT[key] ?? .2); cache.set(id, g); return g;
+  const thing = thingOf(key), fn = M[key] || TOWN[key] || M['v:' + key]; let g;
+  if (thing) { const k = thingKit(); g = assemble([thing.model(k)], thing.place === 'wall' ? 0 : .2); }
+  else { const k = new Kit(); if (fn) fn(k, color); else { console.warn('no model', key); k.box(.8, .8, .8, 0, .4, 0, '#c0c'); } g = k.build(FLAT[key] ?? (TOWN[key] ? .1 : .2)); }
+  cache.set(id, g); return g;
 }
-export function parts(key) { if (!PARTS[key]) return []; if (!pcache.has(key)) pcache.set(key, PARTS[key]()); return pcache.get(key); }
+export function parts(key) {
+  if (pcache.has(key)) return pcache.get(key); const thing = thingOf(key); let list = [];
+  if (thing?.parts) list = Object.entries(thing.parts(thingKit())).map(([name, p]) => { if (Array.isArray(p)) p = { model: p }; const [x, y, z] = p.at || [0, 0, 0]; return { name, geometry: assemble([p.model], 0), x, y, z }; });
+  else if (PARTS[key]) list = PARTS[key](); else if (TOWN_PARTS[key]) list = Object.entries(TOWN_PARTS[key]).map(([name, p]) => ({ name, geometry: piece(p.model), x: p.at[0], y: p.at[1], z: p.at[2] }));
+  pcache.set(key, list); return list;
+}
+// Where the moving parts are at time t (seconds): { name: { x y z (added to the place), rx ry rz, s } } or null
+export const motion = (key, t, busy = false) => { const thing = thingOf(key), f = thing ? thing.move : TOWN_MOVE[key]; return f ? f(t, busy) : null; };
+export function pose(object, part, m = {}) { object.position.set(part.x + (m.x || 0), part.y + (m.y || 0), part.z + (m.z || 0)); object.rotation.set(m.rx || 0, (part.rot || 0) + (m.ry || 0), m.rz || 0, 'YXZ'); object.scale.setScalar(m.s ?? 1); }
 export const KEYS = Object.keys(M);

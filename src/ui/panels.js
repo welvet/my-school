@@ -1,7 +1,7 @@
 // White paper sheets: room, people, plan, evening, start.
 import { ROOMS, ITEMS, SUBJ, ACT, FOOD, WORKERS } from '../data.js';
 import { G, saved, aim } from './game.js';
-import { el, put, btn, coins, icon, stars, feel, many } from './dom.js';
+import { el, put, btn, coins, icon, stars, feel } from './dom.js';
 import { face } from './parts.js';
 import { pic } from './hud.js';
 import { setup, asking } from './actions.js';
@@ -17,9 +17,8 @@ const sheets = {
   ask: () => { const a = asking(); return `<div class="full dim"><div class="sheet"><h2>${a.text}</h2><div class="row">${btn('no', 'huge green', a.no || 'Оставить')}${btn('yes', 'huge red', a.yes)}</div></div></div>`; },
   room() {
     const r = L.s.rooms.find(q => q.id === G.arg); if (!r) { G.panel = null; return ''; }
-    const R = ROOMS[r.type], c = L.classOf(r), ok = L.furnished(r), need = Object.entries(R.need), more = Object.entries(R.auto).reduce((n, [t, w]) => n + Math.max(0, w - L.have(r, t)) * ITEMS[t].cost, 0);
+    const R = ROOMS[r.type], c = L.classOf(r), ok = L.furnished(r), need = Object.entries(R.need);
     let h = head(c ? 'Класс ' + L.className(c) : R.name) + (ok && (c || r.type !== 'class') ? '' : `<div class="need">${need.map(([t, n]) => `<div class="${L.have(r, t) >= n ? 'ok' : ''}">${pic(t)}<b>${L.have(r, t) >= n ? icon.check : `${L.have(r, t)} из ${n}`}</b></div>`).join('')}</div>`);
-    if (more && !(c && ok)) h += btn('furnish:' + r.id, 'wide blue ' + (ok ? '' : 'pulse'), icon.wand + 'Обставь за меня ' + coins(more));
     if (r.type === 'class' && ok && !c && L.unlocked('open')) h += `<h3>Кто тут учится?</h3><div class="row">${L.grades().filter(g => L.nextLetter(g)).map(g => btn('open:' + g, 'green grade ' + (L.grades().length < 2 ? 'pulse' : ''), g + L.nextLetter(g))).join('')}</div>`;
     if (c) h += `<div class="kids">${c.kids.map(k => `<div>${who(k.look, c.happy)}<span>${k.name}</span></div>`).join('')}</div><div class="row mid"><i class="feel">${feel(L.happyStars(c), L.stars(c))}</i>${stars(L.stars(c))}</div><div class="row">${L.unlocked('c:plan') ? btn('toPlan:' + c.id, 'wide blue', 'План') : ''}</div>${btn('ask:closeClass:' + c.id, 'small grey', 'Закрыть класс')}`;
     if (['canteen', 'dish', 'kitchen'].includes(r.type)) {
@@ -37,9 +36,9 @@ const sheets = {
   },
   plan() {
     const c = L.s.classes.find(k => k.id === G.cls) || L.s.classes[0]; if (!c) return `<section class="sheet modal small">${head('План')}<h3>Сначала открой класс</h3></section>`;
-    const t = p => p?.k === 'lesson' && L.teacherById(p.t), cell = (p, i) => { const T = t(p), S = T ? SUBJ[T.subj] : ACT[p?.k]; return `<button class="slot ${G.slot === i ? 'on' : ''} ${p ? '' : 'none'}" data-do="slot:${i}" style="--c:${S?.color || '#fff'}"><small>${i + 1}</small>${S ? `<i>${S.icon}</i><b>${S.name}</b>${T ? who(T.look) : ''}` : '<i class="q">?</i>'}${p && G.slot === i ? `<span class="wipe" data-do="clear:${i}">${icon.close}</span>` : ''}</button>`; };
-    return `<section class="sheet modal"><header>${L.s.classes.map(k => btn('tab:' + k.id, 'tab ' + (k === c ? 'on' : '') , L.className(k) + (k.plan.some(p => !p) ? '<em class="dot">!</em>' : ''))).join('')}<span class="grow"></span>${G.old?.id === c.id ? btn('putBack', 'grey', icon.undo + 'Вернуть') : ''}${btn('auto', 'blue', icon.wand + 'Заполни за меня')}${btn('close', 'sq close', icon.close)}</header>
-      <div class="slots6">${c.plan.map(cell).join('')}</div>${G.short?.id === c.id ? btn('lead:people', 'red pulse', icon.kids + 'Найми ещё ' + many(G.short.need || 1, 'учителя', 'учителей', 'учителей')) : ''}<div class="cards">${Object.entries(ACT).map(([k, A]) => `<button class="card" data-do="card:${k}" style="--c:${A.color}"><i class="big">${A.icon}</i><b>${A.name}</b></button>`).join('')}${L.s.teachers.map(T => [T, L.canTeach(c, G.slot, T)]).sort((a, b) => !!b[1].ok - !!a[1].ok).map(([T, ok]) => { const S = SUBJ[T.subj]; return `<button class="card ${ok.ok ? '' : 'off'}" data-do="card:lesson:${T.id}" style="--c:${S.color}">${who(T.look)}<span><i>${S.icon}</i><b>${S.name}</b></span><small>${ok.ok ? T.name : ok.msg}</small></button>`; }).join('')}</div></section>`;
+    const t = p => p?.k === 'lesson' && L.teacherById(p.t), cell = (p, i) => { const T = t(p), S = T ? SUBJ[T.subj] : ACT[p?.k]; return `<button class="slot ${G.slot === i ? 'on' : ''} ${p ? '' : 'none'}" data-do="slot:${i}" style="--c:${S?.color || '#fff'}"><small>${i + 1}</small>${S ? `<i>${S.icon}</i><b>${S.name}</b>${T ? who(T.look) : ''}` : '<i class="q">?</i>'}${p ? `<span class="wipe" data-do="clear:${i}">${icon.close}</span>` : ''}</button>`; };
+    return `<section class="sheet modal"><header>${L.s.classes.map(k => btn('tab:' + k.id, 'tab ' + (k === c ? 'on' : '') , L.className(k) + (k.plan.some(p => !p) ? '<em class="dot">!</em>' : ''))).join('')}<span class="grow"></span>${btn('close', 'sq close', icon.close)}</header>
+      <div class="slots6">${c.plan.map(cell).join('')}</div>${L.s.teachers.length ? '' : btn('lead:people', 'blue pulse', icon.kids + 'Найми учителя')}<div class="cards">${Object.entries(ACT).map(([k, A]) => `<button class="card" data-do="card:${k}" style="--c:${A.color}"><i class="big">${A.icon}</i><b>${A.name}</b></button>`).join('')}${L.s.teachers.map(T => [T, L.canTeach(c, G.slot, T)]).sort((a, b) => !!b[1].ok - !!a[1].ok).map(([T, ok]) => { const S = SUBJ[T.subj]; return `<button class="card ${ok.ok ? '' : 'off'}" data-do="card:lesson:${T.id}" style="--c:${S.color}">${who(T.look)}<span><i>${S.icon}</i><b>${S.name}</b></span><small>${ok.ok ? T.name : ok.msg}</small></button>`; }).join('')}</div></section>`;
   },
   event() {
     const e = G.event, r = G.said, plus = (n, i) => n ? `<span class="${n > 0 ? 'good' : 'badly'}">${i}${n > 0 ? '▲' : '▼'}</span>` : '';

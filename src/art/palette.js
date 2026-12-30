@@ -8,13 +8,14 @@ export const C = {
   board: '#27694c', glass: '#a6d8ea', glassDark: '#38556b', porcelain: '#fbfbf8', leaf: '#4c9a3d', leafLight: '#83b944', pine: '#2f6d46', birch: '#f1eee4', rock: '#9a9c9c',
   floor: '#dcc9a5', wallIn: '#f7efdc', skirting: '#ffffff', good: '#4fbf5a', bad: '#e2483a',
 };
-export const ROOM_FLOOR = { class: '#efbd63', wc: '#86c8e6', canteen: '#f29a6b', dish: '#a9cbd6', kitchen: '#add39b', staff: '#ba9bd6', gym: '#dd8d47', music: '#e58fb4', work: '#b89a76', stairs: '#b4bbc6', corridor: '#e2d2b0' };
+export const ROOM_FLOOR = { class: '#efbd63', wc: '#86c8e6', canteen: '#f29a6b', dish: '#a9cbd6', kitchen: '#add39b', staff: '#ba9bd6', gym: '#dd8d47', music: '#e58fb4', work: '#b89a76', stairs: '#b4bbc6', rektor: '#8f9fd0', corridor: '#e2d2b0' };
 export const SKIN = '#f6c39a';
 
 const BAGS = ['#d63a2e', '#2b74c6', '#f2b92e', '#3d9a4c', '#ee7d22', '#7a4fb0', '#1f94a0'];
+const COATS = ['#2f4a6b', '#a5321f', '#c79a5b', '#4b6b4a', '#6b4f7d', '#e0b04f', '#5b6068', '#1f7f86', '#d9d2c2', '#8a4a30'];
 // Small personal details. They come from the look itself, so the card, the face and the 3D figure always agree.
 export function traits(look) {
   let h = 7; for (const c of `${look.skin}${look.hair}${look.style}${look.shirt}${look.pants}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   h = (h ^ (h >>> 13)) >>> 0;
-  return { glasses: h % 6 === 0, stripe: !look.hat && (h >>> 3) % 3 === 0, alt: (h >>> 6) % 2, bag: BAGS[(h >>> 8) % BAGS.length], shoe: ['#f4f1ea', '#333b48', '#d63a2e', '#2b74c6'][(h >>> 12) % 4] };
+  return { coat: COATS[(h >>> 5) % COATS.length], beanie: (h >>> 9) % 3 === 0, scarf: (h >>> 15) % 2 === 0, warm: BAGS[(h >>> 17) % BAGS.length], glasses: h % 6 === 0, stripe: !look.hat && (h >>> 3) % 3 === 0, alt: (h >>> 6) % 2, bag: BAGS[(h >>> 8) % BAGS.length], shoe: ['#f4f1ea', '#333b48', '#d63a2e', '#2b74c6'][(h >>> 12) % 4] };
 }

@@ -1,9 +1,10 @@
 // node build.mjs                      -> build/my-school.html, one file that opens with a double click
 // node build.mjs --page art --out x   -> bundles src/<page>.js the same way (test pages for one module)
 // node build.mjs --serve 4340         -> rebuilds on every page load
-import { build } from 'esbuild'; import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'; import http from 'node:http'; import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild'; import { writeIndex } from './tools/things.mjs'; import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'; import http from 'node:http'; import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('.', import.meta.url)), opt = k => { const i = process.argv.indexOf('--' + k); return i < 0 ? null : process.argv[i + 1]; };
 export async function page(name = 'main') {
+  writeIndex(); // a new file in src/things is picked up by itself
   const r = await build({ entryPoints: [`${root}src/${name}.js`], bundle: true, format: 'iife', minify: name === 'main', write: false, outdir: root + 'build', loader: { '.woff2': 'dataurl', '.svg': 'text' }, target: 'es2022', logLevel: 'silent' });
   const get = e => r.outputFiles.find(f => f.path.endsWith(e))?.text || '';
   return readFileSync(root + 'index.html', 'utf8').replace('/*CSS*/', () => get('.css')).replace('/*JS*/', () => get('.js').replaceAll('</script', '<\\/script'));
