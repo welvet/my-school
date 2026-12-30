@@ -1,17 +1,17 @@
 import { THINGS } from './things/index.js';
 // All game content lives here: change prices, names and tasks without touching the rules.
 export const ROOMS = {
-  class:   { name: 'Класс', icon: '🏫', min: [3, 3], color: '#f6cf8b', need: { board: 1, tdesk: 1, desk: 4 }, to: 'в класс', about: 'Тут учатся дети' },
-  wc:      { name: 'Туалет', icon: '🚽', min: [2, 2], color: '#a9dcf2', need: { toilet: 1, sink: 1 }, to: 'в туалет', about: 'Нужен всем' },
-  canteen: { name: 'Столовая', icon: '🍽️', min: [4, 4], color: '#ffc6a5', need: { table: 2 }, to: 'в столовую', about: 'Тут едят' },
-  dish:    { name: 'Маленькая кухня', icon: '🧼', min: [2, 3], color: '#cfe3ea', need: { counter: 1, sink: 1 }, to: 'в маленькую кухню', about: 'Еду привозят. Тут моют посуду' },
-  kitchen: { name: 'Большая кухня', icon: '🍳', min: [3, 4], color: '#d9ecd0', need: { stove: 1, fridge: 1, sink: 1 }, to: 'в большую кухню', about: 'Повар готовит сам. Еда дешевле' },
-  staff:   { name: 'Учительская', icon: '☕', min: [3, 3], color: '#d9c2ec', need: { sofa: 1 }, to: 'в учительскую', about: 'Тут учителя отдыхают' },
-  gym:     { name: 'Спортзал', icon: '🏀', min: [5, 6], color: '#f0a765', need: { hoop: 1, mat: 2 }, to: 'в спортзал', about: 'Для спорта, с 5 класса' },
-  music:   { name: 'Музыка', icon: '🎵', min: [4, 4], color: '#f3b5d0', need: { piano: 1, chair: 4 }, to: 'в кабинет музыки', about: 'Для музыки, с 5 класса' },
-  work:    { name: 'Мастерская', icon: '🔨', min: [4, 4], color: '#cdb79c', need: { bench: 4 }, to: 'в мастерскую', about: 'Дерево и металл, с 5 класса' },
-  rektor:  { name: 'Директор', icon: '👔', min: [3, 3], color: '#b8c7dc', need: { tdesk: 1, sofa: 1, plant: 1 }, to: 'в кабинет директора', about: 'Тут работает директор' },
-  stairs:  { name: 'Лестница', icon: '🪜', min: [2, 3], color: '#c9ced6', need: {}, about: 'Путь на второй этаж', fixed: true },
+  class:   { name: 'Класс', icon: '🏫', min: [3, 3], color: '#f5d596', need: { board: 1, tdesk: 1, desk: 4 }, to: 'в класс', about: 'Тут учатся дети' },
+  wc:      { name: 'Туалет', icon: '🚽', min: [2, 2], color: '#a4d6ee', need: { toilet: 1, sink: 1 }, to: 'в туалет', about: 'Нужен всем' },
+  canteen: { name: 'Столовая', icon: '🍽️', min: [4, 4], color: '#f5b6a3', need: { table: 2 }, to: 'в столовую', about: 'Тут едят' },
+  dish:    { name: 'Маленькая кухня', icon: '🧼', min: [2, 3], color: '#cfe3e0', need: { counter: 1, sink: 1 }, to: 'в маленькую кухню', about: 'Еду привозят. Тут моют посуду' },
+  kitchen: { name: 'Большая кухня', icon: '🍳', min: [3, 4], color: '#bfdfb8', need: { stove: 1, fridge: 1, sink: 1 }, to: 'в большую кухню', about: 'Повар готовит сам. Еда дешевле' },
+  staff:   { name: 'Учительская', icon: '☕', min: [3, 3], color: '#d4c0e2', need: { sofa: 1 }, to: 'в учительскую', about: 'Тут учителя отдыхают' },
+  gym:     { name: 'Спортзал', icon: '🏀', min: [5, 6], color: '#e8ba8d', need: { hoop: 1, mat: 2 }, to: 'в спортзал', about: 'Для спорта, с 5 класса' },
+  music:   { name: 'Музыка', icon: '🎵', min: [4, 4], color: '#eebac9', need: { piano: 1, chair: 4 }, to: 'в кабинет музыки', about: 'Для музыки, с 5 класса' },
+  work:    { name: 'Мастерская', icon: '🔨', min: [4, 4], color: '#cdb69c', need: { bench: 4 }, to: 'в мастерскую', about: 'Дерево и металл, с 5 класса' },
+  rektor:  { name: 'Директор', icon: '👔', min: [3, 3], color: '#9fb5dd', need: { tdesk: 1, sofa: 1, plant: 1 }, to: 'в кабинет директора', about: 'Тут работает директор' },
+  stairs:  { name: 'Лестница', icon: '🪜', min: [2, 3], color: '#d2d5e1', need: {}, about: 'Путь на второй этаж', fixed: true },
 };
 // w,d: size in cells before turning. back: stands with its back to a wall. hang: also covers that piece of the wall. max: per room.
 // rooms left out: everywhere, the corridor too. Things from src/things are added below.
@@ -65,19 +65,19 @@ for (const [k, T] of Object.entries(THINGS)) {
 }
 export const PRICE = { floor: 5, wall: 5, door: 50, room: 8, stairs: 150 };
 export const SUBJ = {
-  math:  { name: 'Математика', icon: '➕', color: '#4f8df0', fx: ['➕', '✖️', '🔢'] },
-  read:  { name: 'Шведский', icon: '📖', color: '#e2574c', fx: ['📖', '✏️', '🇸🇪'] },
-  nature:{ name: 'Природа', icon: '🌱', color: '#3fa65a', fx: ['🌱', '🦋', '🌍'] },
-  art:   { name: 'Рисование', icon: '🎨', color: '#f08a24', fx: ['🎨', '🖍️', '🖌️'] },
-  eng:   { name: 'Английский', icon: '💬', color: '#8a63d2', fx: ['👋', '💬', '🔤'] },
-  music: { name: 'Музыка', icon: '🎵', color: '#dd5a98', fx: ['🎵', '🎶'], room: 'music', prop: 'chair' },
-  sport: { name: 'Спорт', icon: '⚽', color: '#17a2a2', fx: ['💪', '🏀'], room: 'gym' },
-  work:  { name: 'Труд', icon: '🔨', color: '#91663f', fx: ['🔨', '🔩', '🪵'], room: 'work', prop: 'bench', min: 5 },
+  math:  { name: 'Математика', icon: '➕', color: '#3876be', fx: ['➕', '✖️', '🔢'] },
+  read:  { name: 'Шведский', icon: '📖', color: '#d24d45', fx: ['📖', '✏️', '🇸🇪'] },
+  nature:{ name: 'Природа', icon: '🌱', color: '#52ab69', fx: ['🌱', '🦋', '🌍'] },
+  art:   { name: 'Рисование', icon: '🎨', color: '#f5974b', fx: ['🎨', '🖍️', '🖌️'] },
+  eng:   { name: 'Английский', icon: '💬', color: '#a786d3', fx: ['👋', '💬', '🔤'] },
+  music: { name: 'Музыка', icon: '🎵', color: '#e888af', fx: ['🎵', '🎶'], room: 'music', prop: 'chair' },
+  sport: { name: 'Спорт', icon: '⚽', color: '#53babf', fx: ['💪', '🏀'], room: 'gym' },
+  work:  { name: 'Труд', icon: '🔨', color: '#7b4f30', fx: ['🔨', '🔩', '🪵'], room: 'work', prop: 'bench', min: 5 },
 };
 export const ACT = {
-  lunch: { name: 'Обед', icon: '🍲', color: '#f2b632' },
-  play:  { name: 'Игры', icon: '🛝', color: '#6cc04a' },
-  free:  { name: 'Отдых', icon: '😌', color: '#9aa7b5' },
+  lunch: { name: 'Обед', icon: '🍲', color: '#f8cb58' },
+  play:  { name: 'Игры', icon: '🛝', color: '#98cd75' },
+  free:  { name: 'Отдых', icon: '😌', color: '#b5bed2' },
 };
 export const FOOD = {
   soup:  { name: 'Суп', icon: '🍲', cost: 4, joy: 4, smart: 2 },

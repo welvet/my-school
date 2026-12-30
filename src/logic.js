@@ -574,7 +574,7 @@ function take(p) {
 
 /* ---------- people ---------- */
 const SKIN = ['#ffd9b8', '#f6c39a', '#e0a878', '#b97f55', '#8d5a3b'], HAIR = ['#3b2a20', '#6b4426', '#a8672f', '#e0b04f', '#c7522a', '#22222b'];
-const SHIRT = ['#ff6b5e', '#4f9df0', '#ffc43d', '#5cc46a', '#b07be8', '#ff8fc0', '#38b8b0', '#ff9640'], PANTS = ['#36568f', '#4d4f63', '#7a5238', '#2f7d78'];
+const SHIRT = ['#ed695c', '#579adc', '#f9ca56', '#61b873', '#ac88d4', '#f7a1b8', '#50b7b7', '#f8a05b'], PANTS = ['#41598d', '#4d4d68', '#98684b', '#387e7e'];
 function look(girl) { return { skin: pick(SKIN), hair: pick(HAIR), style: girl ? pick([1, 2]) : pick([0, 0, 3]), shirt: pick(SHIRT), pants: pick(PANTS), skirt: girl && Math.random() < .6 ? 1 : 0 }; }
 function kid(taken = []) { const g = Math.random() < .5, all = g ? NAMES.girl : NAMES.boy, free = all.filter(n => !taken.includes(n)); return { name: pick(free.length ? free : all), look: look(g) }; }
 function teacher(subj) { const w = Math.random() < .6, skill = pick([1, 1, 2, 2, 3]); return { id: s.id++, name: pick(w ? NAMES.woman : NAMES.man), subj, skill, pay: 30 + skill * 20, look: look(w) }; }
@@ -594,7 +594,7 @@ export function hire(id) { const t = s.cands.find(c => c.id === id); if (!t) ret
 export const canHireWorker = role => s.workers.filter(w => w.role === role).length < WORKERS[role].max;
 export function hireWorker(role) {
   if (!canHireWorker(role)) return no('Больше не нужно');
-  const w = Math.random() < .5, l = look(w), id = s.id++; l.shirt = { washer: '#8fd0e8', cook: '#ffffff', cleaner: '#ff9640', rektor: '#36568f' }[role]; l.skirt = 0; if (role === 'cook') l.hat = 1;
+  const w = Math.random() < .5, l = look(w), id = s.id++; l.shirt = { washer: '#8ecfe9', cook: '#f9f6f2', cleaner: '#f8a05b', rektor: '#41598d' }[role]; l.skirt = 0; if (role === 'cook') l.hat = 1;
   s.workers.push({ id, role, name: pick(w ? NAMES.woman : NAMES.man), look: l }); return { ok: true, id };
 }
 export function fire(id) {
