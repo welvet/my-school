@@ -193,3 +193,6 @@ Wide wall things slide along their wall to the nearest gap by themselves; the pl
 - src/chalk.js: all texts (a line format explained at the top) and `drawing(B)` = strokes on a 512 x 256 sheet. src/chalk-font.js: letters and pictures as strokes. A new letter or picture goes there.
 - src/world/chalk.js lays the sheet just in front of the green part of the model `board` (its size and place are in `BOARD` there: 1.8 x .88, middle at y 1.22, z -.4). Whoever changes that model changes `BOARD` too.
 <!-- sim -->
+
+world (#28): world.hover(hit|null), world.nope(); world.scene, renderer, sun are there for measuring only. Light, air and shadow numbers: LIGHT in src/world/look.js, colours: LOOK in palette.js. Times and sizes of touch: T in src/world/touch.js. stand(item) in building.js says where furniture really stands (off the fat walls). A hole in a wall may have r, its corner radius. On slow graphics the world lowers its pixel ratio by itself (2, 1.5, 1.25, 1). Pictures: src/world/look-steps.mjs, touch-steps.mjs; speed: node src/world/weak.mjs src/world/speed-steps.mjs with WEAK=1 (processor graphics).
+<!-- world -->

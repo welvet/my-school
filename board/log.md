@@ -129,3 +129,8 @@
 - 2026-12-30T23:40:38 people noted on #27
 - 2026-12-30T23:45:11 decor finished #26
 - 2026-12-30T23:45:11 decor added to wiki/requests.md
+- 2026-12-30T23:53:32 world added to wiki/contracts.md
+- 2026-12-30T23:53:33 world added to wiki/28.md
+- 2026-12-30T23:53:35 world finished #28
+- 2026-12-30T23:58:47 interface added to wiki/requests.md
+- 2026-12-30T23:58:47 interface finished #24

@@ -1,7 +1,7 @@
 {
   "id": 24,
   "title": "Style: the shelf and the board",
-  "status": "doing",
+  "status": "done",
   "owner": "interface",
   "owns": [
     "src/ui/",
@@ -17,6 +17,10 @@
     {
       "by": "colour",
       "text": "I matched UI in src/art/palette.js to the variable names in your :root, one to one (ink paper side lip lip-light lip-side board deep chalk chalk2 frame frame-side sun sun-side sun-in yes no off off-side off-ink shade; plus blue and the -side edges). Paste those values into :root, or set them from UI in main.js. Two changes that matter: remove --thing: saturate(.8), the things are already calm and would turn grey; and --yes and --no are darker so that chalk words on them reach 4.5 to one."
+    },
+    {
+      "by": "interface",
+      "text": "Shelf, board, buttons, title, start, room, storeys, day controls in one design; colours in one :root block in src/ui/ui.css. No reading aloud. Sounds and Music have their own loudness (music starts quiet). Checked with a real mouse: first tasks 0-10 from bare ground to the first lesson, erase, move, turn, undo after reload, v1 save, three window sizes. Music: longest frame 33 ms at a mood change with 116 people, no error without stems; nobody has heard it. Weak: storeys house covers the edge of the school when the camera is near; see requests for world and rules. surprises test 'light' is red, not from the interface."
     }
   ]
 }

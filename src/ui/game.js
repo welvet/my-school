@@ -9,15 +9,16 @@ export const savedUndo = () => { try { return JSON.parse(localStorage.getItem(KE
 export const floorNow = () => G.world.view === 'out' ? 0 : G.world.view;
 export const lookAt = (x, z, d) => { G.world.focus(x, z); if (d) { G.world.zoom(100); G.world.zoom(13 / d); } }; // 13 is the closest the camera goes
 /* ---------- the camera of the interface ---------- */
-// The part of the screen between the board and the tray (or the big buttons), in shares of the screen.
-const part = c => document.querySelector('#ui>.' + c), PITCH = 52 * Math.PI / 180; // as in world.js
+// The part of the screen between the board (G.top: its lower edge) and the shelf, in shares of the screen.
+const PITCH = 52 * Math.PI / 180; // as in world.js
+export const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 export function free() {
-  const t = part('tray'), low = G.tray && t.offsetTop || part('bar').offsetTop || innerHeight * .8, top = Math.max(document.querySelector('.chalk').offsetHeight, innerHeight * .1);
+  const low = document.querySelector('.tray').offsetTop || innerHeight * .8, top = Math.max(G.top || 0, innerHeight * .1);
   return { l: .05, r: .92, t: (top + 10) / innerHeight, b: (low - 24) / innerHeight };
 }
 // Where to look so that a piece of a storey { a, b (x), n, m (z) } stands in the middle of the free part. d: this near, also when it does not fit.
-function frame(q, least, d0) {
-  const f = free(), tan = Math.tan(Math.PI / 12), sp = Math.sin(PITCH), cp = Math.cos(PITCH), as = innerWidth / innerHeight, wx = f.r + f.l - 1, wy = 1 - f.t - f.b; let x = (q.a + q.b) / 2, z = (q.n + q.m) / 2;
+function frame(q, least, d0, f = free()) {
+  const tan = Math.tan(Math.PI / 12), sp = Math.sin(PITCH), cp = Math.cos(PITCH), as = innerWidth / innerHeight, wx = f.r + f.l - 1, wy = 1 - f.t - f.b; let x = (q.a + q.b) / 2, z = (q.n + q.m) / 2;
   for (let d = d0 || Math.max(13, least); ; d *= 1.03) { let e;
     for (let i = 0; i < 9; i++) { e = [9, -9, 9, -9]; for (const X of [q.a, q.b]) for (const [Y, Z] of [[0, q.m], [1.95, q.n]]) { const k = (d - Y * sp - (Z - z) * cp) * tan, u = (X - x) / (k * as), v = (Y * cp - (Z - z) * sp) / k; e = [Math.min(e[0], u), Math.max(e[1], u), Math.min(e[2], v), Math.max(e[3], v)]; }
       x += ((e[0] + e[1]) / 2 - wx) * d * tan * as; z -= (e[3] - e[2] > 2 * (f.b - f.t) ? e[3] - 1 + 2 * f.t : (e[2] + e[3]) / 2 - wy) * d * tan / sp; } // too big: the back wall stays in sight
@@ -33,7 +34,7 @@ function seen(q) {
 }
 // The whole storey between the board and the big buttons. With lost = true the camera only moves when the school is out of sight.
 export function showSchool(least = 26, lost) {
-  if (G.world.view === 'out') { G.lift = null; return G.world.fit(least); } const q = school(); if (!q) return lookAt(22, 15, 40);
+  if (G.world.view === 'out') { G.lift = null; return G.world.fit(least, free()); } const q = school(); if (!q) return lookAt(22, 15, 40);
   const p = G.world.toScreen((q.a + q.b) / 2, floorNow() * 2.2, (q.n + q.m) / 2), x = p.px / innerWidth, y = p.py / innerHeight; if (lost && x > .2 && x < .8 && y > .2 && y < .7) return;
   G.lift = null; const e = frame(q, least); lookAt(e.x, e.z, e.d);
 }
@@ -50,24 +51,31 @@ export function working() {
   return l.find(r => r.id === G.near) || l.find(r => noDoor(r) || !L.furnished(r)) || (l.length === 1 ? l[0] : null);
 }
 // An open tray must not hide the school, and a room that is being furnished comes near. When the tray closes the camera goes back.
-let trayWas = '', stripWas = false, trayTop = 0, home = null, homeUntil = 0;
+let trayWas = '', trayTop = 0, home = null, homeUntil = 0;
 export function clearTray(tray) {
-  const w = G.world, out = w.view === 'out', key = G.tray && !out ? [G.tray, w.view, G.group].join() : '', top = key ? tray.offsetTop : 0, strip = tray.classList.contains('slim'), now = performance.now(); if (G.follow || !key && !trayWas || key === trayWas && strip === stripWas && top >= trayTop - 4) return;
-  const lower = strip && !stripWas; trayWas = key; trayTop = top; stripWas = strip;
+  const w = G.world, out = w.view === 'out', key = G.tray && !out ? [G.tray, w.view, G.group].join() : '', top = key ? tray.offsetTop : 0, now = performance.now(); if (G.follow || !key && !trayWas || key === trayWas && top >= trayTop - 4) return;
+  trayWas = key; trayTop = top;
   if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; if (G.panel === 'room') return G.eye = { wx: h.x, wz: h.z, d: h.d }; home = h; homeUntil = now + 900; return lookAt(h.x, h.z, h.d); }
   const r = working(), q = r ? around(r) : school(); if (!q) return; const back = now < homeUntil ? home : null, px = seen(q), yard = G.tray === 'out' && w.stats().distance < 40;
-  const e = frame(q, r ? 21 : yard ? 44 : G.lift?.d || w.stats().distance), closer = r && lower && e.d < w.stats().distance * .88; // the strip leaves more room than the whole tray
-  if (!back && !yard && !closer && (r ? px > 40 : px)) return;
+  const e = frame(q, r ? 21 : yard ? 44 : G.lift?.d || w.stats().distance);
+  if (!back && !yard && (r ? px > 40 : px)) return;
   if (!r && !yard && !back && w.toScreen(q.b, 0, q.m).px - w.toScreen(q.a, 0, q.m).px > innerWidth) return; // the child came close on purpose
   G.lift ||= back || camera(); lookAt(e.x, e.z, e.d);
 }
-// The + and - buttons: nearer to the room that is being furnished or was touched last, else to the middle of the free part.
+// The + and - keys: nearer to the room that is being furnished or was touched last, else to the middle of the free part.
 let near = 0, nearT = 0;
 export function zoomBy(k) {
   moved(); const f = free(), r = k > 1 && (working() || L.s.rooms.find(r => r.id === G.near && r.f === floorNow())), now = performance.now(), d = now - nearT < 800 ? near : G.world.stats().distance, p = r && G.world.view !== 'out' && G.world.toScreen(r.x + r.w / 2, floorNow() * 2.2, r.z + r.h / 2);
-  near = Math.max(13, Math.min(74, d / k)); nearT = now; if (r && G.tray) G.placed = true;
+  near = Math.max(13, Math.min(74, d / k)); nearT = now;
   if (p && p.px > 0 && p.px < innerWidth && p.py > 0 && p.py < innerHeight) { const e = frame(around(r), 13, near); return lookAt(e.x, e.z, e.d); }
   G.world.zoom(k, innerWidth / 2, (f.t + f.b) / 2 * innerHeight);
+}
+// A room that was clicked must be seen under its board. main.js brings the camera back when the board closes.
+export function showRoom(r) { if (!r || G.world.view === 'out' || seen(around(r))) return; const c = camera(), e = frame(around(r), Math.max(21, Math.min(34, c.d))); G.eye ||= { wx: c.x, wz: c.z, d: c.d }; lookAt(e.x, e.z, e.d); }
+// A real picture of the school for the evening. Call it before the frame is drawn: the camera goes there and back unseen.
+export function photo(sim) {
+  const w = G.world, q = w.view !== 'out' && school(), v = document.querySelector('#view'), W = v.width, H = Math.min(v.height, W / 1.62), cut = H / v.height; if (q) { const c = camera(), e = frame(q, 16, 0, { l: .04, r: .96, t: (1 - cut) / 2 + .05 * cut, b: (1 + cut) / 2 - .05 * cut }); w.look(e.x, e.z, e.d); w.render(0, sim); q.back = c; } else w.render(0, sim);
+  const p = document.createElement('canvas'); p.width = 900; p.height = Math.round(900 / 1.62); p.getContext('2d').drawImage(v, 0, (v.height - H) / 2, W, H, 0, 0, p.width, p.height); G.photo = p.toDataURL('image/jpeg', .9); if (q) w.look(q.back.x, q.back.z, q.back.d);
 }
 export const paused = () => !G.started || !!G.panel;
 // The part of the task the finger should point at now: [category, key] or ['view', floor]. Looks at what is still missing,
@@ -76,7 +84,7 @@ export function aim() {
   if (G.hint) return G.hint; // a tip from the evening or the morning wins over the task
   const t = L.task(), s = L.s; if (!t || L.progress()?.done) return [];
   const p = (typeof t.point === 'function' ? t.point(s, L) : t.point) || [];
-  const f = floorNow();
+  if (p[0] === 'day') return p; const f = floorNow();
   if (p[0] === 'rooms' && L.cells(f) && !L.wallsDone(f)) return ['build', 'wall'];
   if (p[0] === 'rooms' && L.cells(0) && !s.doors.length) return ['build', 'door'];
   if (p[0] === 'items') { const r = s.rooms.find(r => !L.furnished(r)); return r ? furnishing(r) : p; }

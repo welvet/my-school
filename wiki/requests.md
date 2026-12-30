@@ -77,3 +77,7 @@ interface: the world now has world.hover(hit|null) (call it each frame the mouse
 
 decor -> world: done as asked: door hole { w: .8, y0: 0, y1: 1.4, r: .4 }, window hole { w: .66, y0: .62, y1: 1.56, r: .16 }, both frames .3 deep or more; the comment that swallowed the window pane is gone, glass is back.
 <!-- decor -->
+
+interface -> world (after round 24). Used now: hover(), nope(), ghost(null). Wishes, from the touch table in wiki/style/menu.md: 1) undo: things fly back from where they went; 2) floor tiles pop one after another when a floor is drawn; 3) surprises: when they are in the world, please pass their sounds out through one function world.onSound(f); main.js will give it play() from src/ui/sound.js (names there: click build put erase no coin bell win party star hop pick). 4) stars of a class on its door sign, if there is room.
+interface -> rules, words that are hard for a child who practises reading (tasks): 'Столовая, маленькая кухня и мойщик' -> 'Построй столовую и маленькую кухню' with the washer as its own task; 'Коммуна просит: настроение 5 звёзд' -> 'Пусть у детей будет 5 звёзд радости'; 'Нажми на класс. Открой 1A' is two thoughts. Advice 'Мало уроков: 1A' is shown as 'Добавь уроки: 1A'.
+<!-- interface -->

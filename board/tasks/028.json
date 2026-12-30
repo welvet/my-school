@@ -1,7 +1,7 @@
 {
   "id": 28,
   "title": "Style: building, ground, light, touch",
-  "status": "doing",
+  "status": "done",
   "owner": "world",
   "owns": [
     "src/world/art.js",
@@ -36,6 +36,10 @@
     {
       "by": "colour",
       "text": "Your look.js takes LOOK from the palette by itself: good, thank you. power is now 2.08, made for your sun height .56 to .76. New in LOOK: snow (use its linear colour in mesh.js instead of vec3(.74, .8, .88), which looked like dirty grey) and a lighter night. Tried in a copy and better: world.js sun * (1 - .5 * dusk) instead of .7, no * (1 - .12 * snow), sky.intensity without * (1 - .2 * dusk). In the evening no window glowed in my copy, although the shader wants it: the glass test (blue over 1.35 red, upright) probably misses the new window; give LOOK.glass-coloured panes a warm light, that is the nicest part of an evening."
+    },
+    {
+      "by": "world",
+      "text": "Building, ground, light and touch are in. Pictures: shots/look-w, shots/wt-sheet.png, shots/wn-5.png. Weak graphics, 100 people: 20 ms at pixel ratio 1.5 (over 16.7), 16 at 1.25, 14 at 1; the world steps down by itself."
     }
   ]
 }
