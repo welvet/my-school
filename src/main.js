@@ -27,7 +27,7 @@ async function boot() {
   window.school = { L, sim, world, G };
   let last = performance.now();
   const frame = now => { requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(0, now - last) / 1000); last = now;
-    if (!paused() || G.panel === 'trophy') sim.step(dt); follow(dt); updateTools(dt); world.render(dt, sim); updateHud(dt); updatePanels(); if (G.eye && G.panel !== 'room') { world.focus(G.eye.wx, G.eye.wz); G.eye = null; } updateBubble(dt); };
+    if (!paused() || G.panel === 'trophy') sim.step(dt); follow(dt); updateTools(dt); world.render(dt, sim); updateHud(dt); updatePanels(); if (G.eye && G.panel !== 'room') { lookAt(G.eye.wx, G.eye.wz, G.eye.d); G.eye = null; } updateBubble(dt); };
   requestAnimationFrame(frame);
 }
 boot();

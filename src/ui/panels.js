@@ -1,6 +1,6 @@
 // White paper sheets: room, people, plan, evening, start.
 import { ROOMS, ITEMS, SUBJ, ACT, FOOD, WORKERS } from '../data.js';
-import { G, saved, aim } from './game.js';
+import { G, saved, aim, noDoor } from './game.js';
 import { el, put, btn, coins, icon, stars, feel } from './dom.js';
 import { face } from './parts.js';
 import { pic } from './hud.js';
@@ -17,8 +17,8 @@ const sheets = {
   ask: () => { const a = asking(); return `<div class="full dim"><div class="sheet"><h2>${a.text}</h2><div class="row">${btn('no', 'huge green', a.no || 'Оставить')}${btn('yes', 'huge red', a.yes)}</div></div></div>`; },
   room() {
     const r = L.s.rooms.find(q => q.id === G.arg); if (!r) { G.panel = null; return ''; }
-    const R = ROOMS[r.type], c = L.classOf(r), ok = L.furnished(r), need = Object.entries(R.need);
-    let h = head(c ? 'Класс ' + L.className(c) : R.name) + (ok && (c || r.type !== 'class') ? '' : `<div class="need">${need.map(([t, n]) => `<div class="${L.have(r, t) >= n ? 'ok' : ''}">${pic(t)}<b>${L.have(r, t) >= n ? icon.check : `${L.have(r, t)} из ${n}`}</b></div>`).join('')}</div>`);
+    const R = ROOMS[r.type], c = L.classOf(r), ok = L.furnished(r), need = Object.entries(R.need), shut = noDoor(r);
+    let h = head(c ? 'Класс ' + L.className(c) : R.name) + (ok && !shut && (c || r.type !== 'class') ? '' : `<div class="need">${shut ? `<div data-do="pick:hang:door">${pic('door')}<b>Дверь</b></div>` : ''}${need.map(([t, n]) => `<div class="${L.have(r, t) >= n ? 'ok' : ''}" ${L.have(r, t) >= n ? '' : `data-do="pick:item:${t}"`}>${pic(t)}<b>${L.have(r, t) >= n ? icon.check : `${L.have(r, t)} из ${n}`}</b></div>`).join('')}</div>`);
     if (r.type === 'class' && ok && !c && L.unlocked('open')) h += `<h3>Кто тут учится?</h3><div class="row">${L.grades().filter(g => L.nextLetter(g)).map(g => btn('open:' + g, 'green grade ' + (L.grades().length < 2 ? 'pulse' : ''), g + L.nextLetter(g))).join('')}</div>`;
     if (c) h += `<div class="kids">${c.kids.map(k => `<div>${who(k.look, c.happy)}<span>${k.name}</span></div>`).join('')}</div><div class="row mid"><i class="feel">${feel(L.happyStars(c), L.stars(c))}</i>${stars(L.stars(c))}</div><div class="row">${L.unlocked('c:plan') ? btn('toPlan:' + c.id, 'wide blue', 'План') : ''}</div>${btn('ask:closeClass:' + c.id, 'small grey', 'Закрыть класс')}`;
     if (['canteen', 'dish', 'kitchen'].includes(r.type)) {
@@ -26,12 +26,13 @@ const sheets = {
       if (!k) h += `<h3>Для обеда нужны</h3><div class="need">${has(L.ready('canteen'), pic('room:canteen'), 'Столовая')}${has(L.ready('dish') || big, pic('room:dish'), 'Кухня')}${has(L.outs(o => o.t === 'truck'), pic('truck'), 'Грузовик')}${has(L.s.workers.some(w => w.role === (big ? 'cook' : 'washer')) || L.s.workers.some(w => w.role === 'washer') && L.ready('dish'), `<i>${WORKERS[big ? 'cook' : 'washer'].icon}</i>`, big ? 'Повар' : 'Мойщик')}</div>`;
       h += `<h3>Что на обед?</h3><div class="foods">${Object.entries(FOOD).map(([q, F]) => btn('food:' + q, 'choice ' + (L.s.food === q ? 'on' : ''), `<i>${F.icon}</i><span>${F.name}</span>${coins(F.cost)}`)).join('')}</div>`;
     }
+    if (r.type !== 'stairs') h += `<div class="row size">${btn(`bigger:${r.type}:${r.id}`, 'grey', icon.grow + 'Больше')}${btn('shrink:' + r.id, 'grey', icon.less + 'Меньше')}</div>`;
     return `<aside class="sheet">${h}</aside>`;
   },
   people() {
     const T = (t, b) => `<div class="person">${who(t.look)}<div><b>${t.name}</b><span class="sub" style="--c:${SUBJ[t.subj].color}"><i>${SUBJ[t.subj].icon}</i>${SUBJ[t.subj].name}</span>${stars(t.skill, 3)}${wage(t.pay)}</div>${b}</div>`, wage = n => `<span class="wage">${coins(n)} в день</span>`, hot = aim()[0] === 'people' && !aim()[1], job = aim()[1];
-    const jobs = Object.entries(WORKERS).filter(([k]) => L.unlocked(k));
-    return `<section class="sheet modal">${head('Люди')}<div class="scroll"><h3>Можно нанять</h3><div class="grid">${L.s.cands.map((t, i) => T(t, btn('hire:' + t.id, 'green ' + (hot && !i ? 'pulse' : ''), 'Нанять'))).join('')}${jobs.map(([k, W]) => `<div class="person"><span class="face job"><i>${W.icon}</i></span><div><b>${W.name}</b><span>${W.about}</span>${wage(W.pay)}</div>${btn('work:' + k, 'green ' + (job === k ? 'pulse' : ''), 'Нанять')}</div>`).join('')}</div>
+    const jobs = Object.entries(WORKERS).filter(([k]) => L.unlocked(k) && L.canHireWorker(k));
+    return `<section class="sheet modal">${head('Люди')}<div class="scroll"><h3>Можно нанять</h3><div class="grid">${L.s.cands.map((t, i) => T(t, btn('hire:' + t.id, 'green ' + (hot && !i ? 'pulse' : ''), 'Нанять'))).join('')}${jobs.map(([k, W]) => `<div class="person"><span class="face job"><i>${W.icon}</i></span><div><b>${W.name}</b><span>${W.about}</span>${wage(W.pay)}</div>${btn('work:' + k, 'green ' + (job === k ? 'pulse' : ''), 'Нанять')}</div>`).join('')}</div>${L.s.cands.length < 4 ? `<p class="soon">${icon.sun}Завтра придут новые</p>` : ''}
       ${L.s.teachers.length + L.s.workers.length ? `<h3>Работают в школе</h3><div class="grid">${L.s.teachers.map(t => T(t, btn('ask:fire:' + t.id, 'sq grey', icon.close))).join('')}${L.s.workers.map(w => `<div class="person">${who(w.look)}<div><b>${w.name}</b><span>${WORKERS[w.role].name}</span>${wage(WORKERS[w.role].pay)}</div>${btn('ask:fire:' + w.id, 'sq grey', icon.close)}</div>`).join('')}</div>` : ''}</div></section>`;
   },
   plan() {

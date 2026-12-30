@@ -1,19 +1,35 @@
 // Always on the screen: task board, money, clock, big buttons, trays, floors, marks above rooms.
 import { ROOMS, ITEMS, OUT, PRICE, TASKS } from '../data.js';
-import { G, aim, floorNow, paused } from './game.js';
+import { G, aim, floorNow, paused, noDoor, clearTray } from './game.js';
 import { el, put, btn, coins, icon, feel, $ } from './dom.js';
 import { thumb } from './parts.js';
 import { canSpeak } from './sound.js';
+import { canTurn } from './tools.js';
 const L = G.L; let top, chalk, right, bar, tray, floors, marks, gift, money = null, was = {};
 export const pic = k => `<img src="${thumb(k)}" alt="" draggable="false">`;
 export function initHud() { marks = el('marks'); const line = el('top'); [top, chalk, right] = ['stats', 'chalk', 'right'].map(c => el(c, line)); [floors, tray, bar, gift] = ['floors', 'tray', 'bar', 'gift'].map(c => el(c)); }
-const CATS = [['build', 'Стройка', 'tool:wall'], ['rooms', 'Комнаты', 'room:class'], ['items', 'Мебель', 'desk'], ['out', 'Улица', 'swing'], ['people', 'Люди', null], ['plan', 'План', null]];
+const CATS = [['build', 'Стройка', 'tool:wall'], ['rooms', 'Комнаты', 'room:class'], ['walls', 'На стены', 'window'], ['items', 'Мебель', 'desk'], ['out', 'Улица', 'swing'], ['people', 'Люди', null], ['plan', 'План', null]];
 const inTray = {
   build: () => [['floor', 'floor', 'Пол', 'tool:floor', PRICE.floor], ['wall', 'wall', 'Стены', 'tool:wall', PRICE.wall], ['door', 'door', 'Дверь', 'tool:door', PRICE.door], ['room', 'stairs', ROOMS.stairs.name, 'room:stairs', PRICE.stairs]],
   rooms: () => Object.keys(ROOMS).filter(k => k !== 'stairs').map(k => ['room', k, ROOMS[k].name, 'room:' + k, PRICE.room * ROOMS[k].min[0] * ROOMS[k].min[1]]),
-  items: () => { const have = new Set(L.s.rooms.filter(r => r.f === floorNow()).map(r => r.type)); return Object.entries(ITEMS).filter(([, D]) => D.any || D.rooms.some(r => have.has(r))).map(([k, D]) => ['item', k, D.name, k, D.cost, L.s.rooms.filter(r => r.f === floorNow()).reduce((n, r) => n + Math.max(0, (ROOMS[r.type].need[k] || 0) - L.have(r, k)), 0)]); },
-  out: () => Object.entries(OUT).map(([k, D]) => ['out', k, D.name, k, D.cost]),
+  walls: () => { const l = Object.entries(ITEMS).filter(([, D]) => D.place === 'wall').map(([k, D]) => ['hang', k, D.name, k, D.cost, k === 'door' ? L.s.rooms.filter(r => r.f === floorNow() && noDoor(r)).length : 0]); return groups([['Окна и двери', 'door', l.filter(t => ITEMS[t[1]].through)], ['Украшения', 'poster', l.filter(t => !ITEMS[t[1]].through)]]); },
+  items: () => { const have = new Set(L.s.rooms.filter(r => r.f === floorNow()).map(r => r.type)); const l = Object.entries(ITEMS).filter(([, D]) => D.place !== 'wall' && (!D.rooms || D.rooms.some(r => have.has(r)))).map(([k, D]) => ['item', k, D.name, k, D.cost, L.s.rooms.filter(r => r.f === floorNow()).reduce((n, r) => n + Math.max(0, (ROOMS[r.type].need[k] || 0) - L.have(r, k)), 0)]);
+    return groups([...[...have].filter(t => t !== 'stairs').map(t => [ROOMS[t].name, 'room:' + t, l.filter(i => ITEMS[i[1]].rooms?.includes(t))]), ['Везде', 'plant', l.filter(i => !ITEMS[i[1]].rooms)]]); },
+  out: () => { const l = Object.entries(OUT).map(([k, D]) => ['out', k, D.name, k, D.cost]), kind = k => OUT[k].road || OUT[k].paint ? 2 : OUT[k].play || OUT[k].use ? 0 : 1; return groups([['Игры', 'swing', 0], ['Красота', 'tree', 1], ['Дороги', 'busstop', 2]].map(([n, th, i]) => [n, th, l.filter(t => kind(t[1]) === i)])); },
 };
+// A tray is one row of big tiles. More of them come in groups with a tab each, and in pages with arrows.
+const PAGE = 7, open = ([tool, k]) => { return tool === 'hang' && k === 'door' || L.unlocked(k); };
+const groups = l => { l = l.map(([n, th, t]) => [n, th, t.filter(open)]).filter(g => g[2].length); const all = [...new Map(l.flatMap(g => g[2]).map(t => [t[1], t])).values()]; return all.length <= PAGE ? all : { l }; };
+function drawTray(a, T) {
+  if (!G.tray) return put(tray, ''); let L0 = inTray[G.tray](), tabs = '';
+  const has = t => t[1] === a[1] && !T;
+  if (L0.l) { const l = L0.l, hot = l.findIndex(g => g[2].some(has)); if (G.group == null || !l[G.group]) G.group = Math.max(0, hot);
+    tabs = `<div class="groups">${l.map(([n, th, t], i) => btn('group:' + i, `${i === G.group ? 'on' : ''} ${i !== G.group && hot >= 0 && !l[G.group][2].some(has) && i === hot ? 'pulse' : ''}`, pic(th) + `<span>${n}</span>` + (i !== G.group && t.some(q => q[5]) ? '<em class="dot">!</em>' : ''))).join('')}</div>`; L0 = l[G.group][2]; }
+  else L0 = L0.filter(open);
+  const n = Math.ceil(L0.length / PAGE), at = L0.findIndex(has); if (G.page == null) G.page = Math.max(0, Math.floor(at / PAGE)); G.page = Math.max(0, Math.min(G.page, n - 1));
+  const arrow = (d, ic) => n > 1 ? btn('page:' + d, 'tile arrow ' + (at >= 0 && Math.sign(Math.floor(at / PAGE) - G.page) === d ? 'pulse' : ''), ic, G.page + d < 0 || G.page + d >= n) : '';
+  put(tray, tabs + `<div class="tiles">${arrow(-1, icon.left)}${L0.slice(G.page * PAGE, G.page * PAGE + PAGE).map(([tool, k, name, th, cost, miss]) => btn(`pick:${tool}:${k}`, `tile ${T?.key === k ? 'on' : ''} ${a[1] === k && !T ? 'pulse' : ''}`, pic(th) + `<span>${name}</span>` + (cost ? coins(cost) : '') + (miss ? `<em class="dot">${miss}</em>` : ''))).join('')}${arrow(1, icon.right)}${T && (T.tool === 'item' || T.tool === 'out') && canTurn(T.key) ? btn('turn', 'tile turnit', icon.turn + '<b>R</b>') : ''}</div>`);
+}
 export function updateHud(dt) {
   const s = L.s, on = G.started; document.body.classList.toggle('playing', on); if (!on) return;
   const clock = G.sim.clock, a = aim(), T = G.tool;
@@ -36,19 +52,20 @@ export function updateHud(dt) {
   const lead = s.teachers[0]?.look, hot = k => a[0] === k && G.tray !== k && G.panel !== k && !(T && G.tray === k) ? 'pulse' : '';
   const blank = L.unlocked('c:plan') && s.classes.some(c => c.plan.some(p => !p));
   put(bar, CATS.map(([k, name, th]) => !L.unlocked('c:' + k) ? '<span class="later"></span>' : btn('cat:' + k, `cat c-${k} ${hot(k)} ${G.tray === k || G.panel === k ? 'on' : ''}`, (th ? pic(th) : k === 'plan' ? icon.plan : `<span class="kidsic">${icon.kids}</span>`) + `<span>${name}</span>` + (k === 'plan' && blank ? '<em class="dot">!</em>' : ''))).join('')
-    + (L.unlocked('c:build') ? '<div class="gap"></div>' + btn('cat:erase', 'cat c-erase ' + (T?.tool === 'erase' ? 'on' : ''), pic('tool:erase') + '<span>Снести</span>') + btn('undo', 'cat c-undo', icon.undo + '<span>Отменить</span>', !L.canUndo()) : ''));
-  put(tray, G.tray ? inTray[G.tray]().filter(i => L.unlocked(i[1])).map(([tool, k, name, th, cost, miss]) => btn(`pick:${tool}:${k}`, `tile ${T?.key === k ? 'on' : ''} ${a[1] === k && !T ? 'pulse' : ''}`, pic(th) + `<span>${name}</span>` + coins(cost) + (miss ? `<em class="dot">${miss}</em>` : ''))).join('') : '');
+    + (L.unlocked('c:build') ? '<div class="gap"></div>' + btn('cat:erase', 'cat c-erase ' + (T?.tool === 'erase' ? 'on' : ''), pic('tool:erase') + '<span>Снести</span>') + btn('undo', 'cat c-undo ' + (G.oops > performance.now() && L.canUndo() ? 'pulse' : ''), icon.undo + '<span>Отменить</span>', !L.canUndo()) : ''));
+  drawTray(a, T);
   tray.style.display = G.tray ? 'flex' : 'none';
-  tray.classList.toggle('slim', !!T || !!G.placed); tray.classList.toggle('many', tray.children.length > 11); // while something is being placed, and after it, the tray leaves the view free
-  drawMarks(); drawGift();
+  tray.classList.toggle('slim', !!T || !!G.placed); // while something is being placed, and after it, the tray leaves the view free
+  clearTray(tray, chalk.getBoundingClientRect().bottom); drawMarks(); drawGift();
 }
 // On the back wall of a room, where nothing stands: what is missing, or an empty class that waits for children.
 const onWall = (r, f, w) => { // the free stretch of w cells nearest to the middle
-  let best = r.x, bb = 1e9; for (let x = r.x; x <= r.x + r.w - w; x++) { let bad = Math.abs(x + w / 2 - r.x - r.w / 2); for (let i = 0; i < w; i++) if (L.thingAt(f, x + i, r.z)) bad += 20; if (bad < bb) { bb = bad; best = x; } }
+  let best = r.x, bb = 1e9; for (let x = r.x; x <= r.x + r.w - w; x++) { let bad = Math.abs(x + w / 2 - r.x - r.w / 2); for (let i = 0; i < w; i++) if (!L.inRoom(r, x + i, r.z)) bad += 99; else if (L.thingAt(f, x + i, r.z)) bad += 20; if (bad < bb) { bb = bad; best = x; } }
   return G.world.toScreen(best + w / 2, f * 2.2 + 1.1, r.z);
 };
 function drawMarks() {
   const f = floorNow(), list = paused() || G.tool || G.world.view === 'out' ? [] : L.s.rooms.filter(r => r.f === f && r.type !== 'stairs').map(r => {
+    if (noDoor(r)) return [r, pic('door') + '<b>?</b>', ''];
     if (!L.furnished(r)) { const k = Object.entries(ROOMS[r.type].need).find(([t, n]) => L.have(r, t) < n)[0]; return [r, pic(k) + '<b>?</b>', '']; }
     return r.type === 'class' && !L.classOf(r) && L.unlocked('open') ? [r, '<b>Открыть</b>', 'pulse go'] : null;
   }).filter(Boolean);

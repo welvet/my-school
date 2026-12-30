@@ -12,10 +12,30 @@ export const lookAt = (x, z, d) => { G.world.focus(x, z); if (d) { G.world.zoom(
 export function showSchool(least = 26, lost) {
   const c = Object.keys(L.s.floors[0].cells).map(k => k.split(',').map(Number)); if (!c.length) return lookAt(22, 15, 40);
   const side = i => { const v = c.map(q => q[i]); return [Math.min(...v), Math.max(...v) + 1]; }, [a, b] = side(0), [n, m] = side(1);
+  G.lift = null;
   if (G.world.view === 'out') return lookAt((a + b) / 2, (n + m) / 2 + 1, Math.max(least, ((m - n + 3) * .79 + (L.s.floors.length * 2.2 + 3) * .62) / .36, (b - a + 6) / .8));
   const p = G.world.toScreen((a + b) / 2, floorNow() * 2.2, (n + m) / 2), x = p.px / innerWidth, y = p.py / innerHeight; if (lost && x > .2 && x < .8 && y > .2 && y < .7) return;
   const h = floorNow() * 2.2; // a higher storey is nearer to the camera and further up on the screen
   lookAt((a + b) / 2, (n + m) / 2 + .5 - h * .78, Math.max(least, (m - n + 3) / .46, (b - a + 4) / .85) + h * .79);
+}
+// The child moved the camera: it stays there.
+export const moved = () => { G.follow = G.lift = null; };
+// Where the camera looks: the point of the screen's middle on two heights gives the slope, and so the point on the floor.
+function camera() {
+  const W = innerWidth / 2, H = innerHeight / 2, at = G.world.toScreen, near = G.world.ground(W, H).wz, on = y => { let a = near - 8, b = near + 8; for (let i = 0; i < 30; i++) { const z = (a + b) / 2; at(0, y, z).py < H ? a = z : b = z; } return a; };
+  const z = on(3), p = at(0, 3, z).px, q = at(1, 3, z).px; return { x: (W - p) / (q - p), z: z - (on(4) - z) * (3 - floorNow() * 2.2), d: G.world.stats().distance };
+}
+// An open tray must not hide the school: the camera moves it into the free part above, and back when the tray closes.
+let trayWas = '', trayTop = 0, home = null, homeUntil = 0;
+export function clearTray(tray, board) {
+  const w = G.world, out = w.view === 'out', key = G.tray && !out ? G.tray + w.view : '', top = key ? tray.offsetTop : 0, now = performance.now(); if (G.follow || !key && !trayWas || key === trayWas && top >= trayTop - 4) return;
+  trayWas = key; trayTop = top;
+  if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; if (G.panel === 'room') return G.eye = { wx: h.x, wz: h.z, d: h.d }; home = h; homeUntil = now + 900; return lookAt(h.x, h.z, h.d); }
+  const c = Object.keys(L.s.floors[floorNow()]?.cells || {}).map(k => k.split(',').map(Number)); if (!c.length) return;
+  const xs = c.map(q => q[0]), zs = c.map(q => q[1]), y = floorNow() * 2.2, m = Math.max(...zs) + .9, a = w.toScreen(Math.min(...xs) + .1, y, m), b = w.toScreen(Math.max(...xs) + .9, y, m), up = w.toScreen(xs[0], y + 1.9, Math.min(...zs));
+  const back = now < homeUntil ? home : null, d = w.stats().distance, yard = G.tray === 'out' && d < 40; if (b.px - a.px > innerWidth && !yard) return; // the child came close on purpose
+  if (!G.lift && !back && !yard && a.py < top - 14 && up.py > board - 4 && a.px > 0 && b.px < innerWidth) return;
+  G.lift ||= back || camera(); w.fit(yard ? 44 : G.lift.d, { l: .05, r: .92, t: (board + 10) / innerHeight, b: (top - 24) / innerHeight });
 }
 export const paused = () => !G.started || !!G.panel;
 // The part of the task the finger should point at now: [category, key] or ['view', floor]. Looks at what is still missing,
@@ -41,5 +61,6 @@ export function aim() {
   }
   return p;
 }
-const furnishing = r => { if (r.f !== floorNow()) return ['view', r.f]; const m = Object.entries(ROOMS[r.type].need).find(([k, n]) => L.have(r, k) < n); return m ? ['items', m[0]] : []; };
-const roomAim = k => { const r = L.s.rooms.find(r => r.type === k && !L.furnished(r)); return r ? furnishing(r) : ['rooms', k]; };
+export const noDoor = r => r.type !== 'stairs' && !L.doorsOf(r).length;
+const furnishing = r => { if (r.f !== floorNow()) return ['view', r.f]; if (noDoor(r)) return ['walls', 'door']; const m = Object.entries(ROOMS[r.type].need).find(([k, n]) => L.have(r, k) < n); return m ? ['items', m[0]] : []; };
+const roomAim = k => { const r = L.s.rooms.find(r => r.type === k && (!L.furnished(r) || noDoor(r))); return r ? furnishing(r) : ['rooms', k]; };

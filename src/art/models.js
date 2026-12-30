@@ -133,10 +133,6 @@ const M = {
   flowers(k) { k.cyl(.44, .47, .14, 0, .07, 0, C.rock, { seg: 12 }); k.cyl(.38, .38, .03, 0, .14, 0, C.soil, { seg: 12 }); const R = seeded(21), col = [C.red, C.yellow, '#ffffff', C.orange, '#e35d9b']; for (let i = 0; i < 17; i++) { const a = i * 2.4, r = .34 * Math.sqrt(i / 17), x = Math.sin(a) * r, z = Math.cos(a) * r, h = .3 + R() * .1; k.bar([x, .14, z], [x, h, z], .01, C.leaf, { seg: 4 }); k.ball(.055, x, h, z, col[i % 5], { seg: 7, s: [1, .6, 1] }); k.ball(.022, x, h + .03, z, C.yellow, { rough: 1 }); if (i % 2) k.ball(.08, x + .04, .18, z, C.leaf, { rough: 1, s: [1, .6, 1] }); } },
   seat(k) { for (const z of [-.02, .14, .29]) k.box(1.7, .045, .13, 0, .24, z - .05, C.wood); for (const y of [.4, .55]) k.box(1.7, .12, .045, 0, y, -.21, C.wood, { rx: -.15 }); for (const s of [-1, 1]) { k.box(.07, .24, .46, s * .64, .12, .06, C.dark); k.box(.06, .5, .05, s * .64, .38, -.25, C.dark, { rx: -.15 }); k.box(.06, .04, .4, s * .82, .42, .03, C.dark); k.box(.05, .2, .05, s * .82, .32, .2, C.dark); } },
   obin(k) { k.box(.4, .56, .4, 0, .32, 0, C.green, { r: .03 }); k.box(.46, .09, .46, 0, .66, 0, C.dark, { r: .03 }); k.box(.24, .11, .02, 0, .5, .2, '#16202a', { r: .004 }); k.box(.3, .06, .3, 0, .03, 0, C.metalDark); k.slab(.14, .14, .012, 0, .3, .205, '#fff'); },
-  fountain(k) {
-    k.cyl(1.36, 1.4, .3, 0, .15, 0, C.rock, { seg: 28 }); k.cyl(1.42, 1.42, .07, 0, .32, 0, '#b8b9b6', { seg: 28 }); k.cyl(1.2, 1.2, .02, 0, .355, 0, C.water, { seg: 28 }); for (const r of [.55, .9]) k.ring(r, .02, 0, .365, 0, '#a7dcf0', { rx: PI / 2, seg: 4, n: 28 }); k.cyl(.16, .24, .6, 0, .6, 0, '#b8b9b6', { seg: 10 }); k.cyl(.55, .2, .2, 0, .95, 0, C.rock, { seg: 18 }); k.cyl(.48, .48, .02, 0, 1.05, 0, C.water, { seg: 18 }); k.cyl(.05, .08, .4, 0, 1.2, 0, '#b8b9b6', { seg: 8 });
-    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; let p = null; for (let j = 0; j <= 5; j++) { const t = j / 5, r = .52 + t * .36, q = [Math.sin(a) * r, 1.04 - t * t * .66, Math.cos(a) * r]; if (p) k.bar(p, q, .028, '#c6eaf6', { seg: 5 }); p = q; } } for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; let p = null; for (let j = 0; j <= 5; j++) { const t = j / 5, q = [Math.sin(a) * t * .32, 1.4 + Math.sin(t * 2.6) * .26 - t * .3, Math.cos(a) * t * .32]; if (p) k.bar(p, q, .022, '#dff4fb', { seg: 4 }); p = q; } }
-  },
   rink(k) { // skating line: ellipse 3.2 x 1.7; the gate is in the south
     const N = 44, pt = (i, g = 0) => { const a = i / N * TAU, c = Math.cos(a), s = Math.sin(a), q = 1 / (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** .2; return [c * q * (3.85 + g), s * q * (2.35 + g)]; };
     k.slab(8, .02, 5, 0, .01, 0, '#c3ccd0'); const sh = new THREE.Shape(Array.from({ length: N }, (_, i) => new THREE.Vector2(...pt(i)))); k.add(new THREE.ShapeGeometry(sh), '#e3f3fa', 0, .026, 0, { rx: -PI / 2 });
@@ -245,21 +241,29 @@ const PARTS = {
 const piece = fn => { const k = new Kit(); fn(k); return k.build(0); };
 const cache = new Map(), pcache = new Map(), FLAT = { stadium: 0, truck: 0, cars: 0, busstop: 0, mat: 0, rink: 0, pond: 0, snowman: .08 };
 // Things live in src/things, one file each, and win over an older model with the same name (door)
-const thingOf = key => THINGS[key];
+// 'town:trampoline' is the neighbours' trampoline, 'trampoline' the thing
+const thingOf = key => THINGS[key], townOf = (T, key) => T[key.replace('town:', '')];
 export function model(key, color) {
   const id = color ? key + color : key; if (cache.has(id)) return cache.get(id);
-  const thing = thingOf(key), fn = M[key] || TOWN[key] || M['v:' + key]; let g;
+  const thing = thingOf(key), fn = M[key] || townOf(TOWN, key) || M['v:' + key]; let g;
   if (thing) { const k = thingKit(); g = assemble([thing.model(k)], thing.place === 'wall' ? 0 : .2); }
   else { const k = new Kit(); if (fn) fn(k, color); else { console.warn('no model', key); k.box(.8, .8, .8, 0, .4, 0, '#c0c'); } g = k.build(FLAT[key] ?? (TOWN[key] ? .1 : .2)); }
   cache.set(id, g); return g;
 }
 export function parts(key) {
-  if (pcache.has(key)) return pcache.get(key); const thing = thingOf(key); let list = [];
-  if (thing?.parts) list = Object.entries(thing.parts(thingKit())).map(([name, p]) => { if (Array.isArray(p)) p = { model: p }; const [x, y, z] = p.at || [0, 0, 0]; return { name, geometry: assemble([p.model], 0), x, y, z }; });
-  else if (PARTS[key]) list = PARTS[key](); else if (TOWN_PARTS[key]) list = Object.entries(TOWN_PARTS[key]).map(([name, p]) => ({ name, geometry: piece(p.model), x: p.at[0], y: p.at[1], z: p.at[2] }));
+  if (pcache.has(key)) return pcache.get(key); const thing = thingOf(key), town = townOf(TOWN_PARTS, key); let list = [];
+  if (thing?.parts) {
+    list = Object.entries(thing.parts(thingKit())).map(([name, p]) => { if (Array.isArray(p)) p = { model: p }; return { name, on: p.on, at: p.at || [0, 0, 0], geometry: assemble([p.model], 0) }; });
+    for (const p of list) { [p.x, p.y, p.z] = p.at; for (let q = p, n = 0; q.on && n < 9; n++) { q = list.find(o => o.name === q.on); p.x += q.at[0]; p.y += q.at[1]; p.z += q.at[2]; } } // where it is while nothing moves
+  } else if (PARTS[key]) list = PARTS[key](); else if (town) list = Object.entries(town).map(([name, p]) => ({ name, geometry: piece(p.model), x: p.at[0], y: p.at[1], z: p.at[2] }));
   pcache.set(key, list); return list;
 }
-// Where the moving parts are at time t (seconds): { name: { x y z (added to the place), rx ry rz, s } } or null
-export const motion = (key, t, busy = false) => { const thing = thingOf(key), f = thing ? thing.move : TOWN_MOVE[key]; return f ? f(t, busy) : null; };
-export function pose(object, part, m = {}) { object.position.set(part.x + (m.x || 0), part.y + (m.y || 0), part.z + (m.z || 0)); object.rotation.set(m.rx || 0, (part.rot || 0) + (m.ry || 0), m.rz || 0, 'YXZ'); object.scale.setScalar(m.s ?? 1); }
+// Where the moving parts are at time t (seconds): { name: { x y z (added to the place), rx ry rz, s } } or null.
+// A part that hangs on another one gets a matrix instead, pose() knows both.
+export function motion(key, t, busy = false) {
+  const thing = thingOf(key), f = thing ? thing.move : townOf(TOWN_MOVE, key); if (!f) return null; const m = f(t, busy); if (!thing || !parts(key).some(p => p.on)) return m;
+  const all = parts(key), done = {}, full = p => done[p.name] ??= (() => { const q = m[p.name] || {}, k = Math.max(.001, q.s ?? 1), own = new THREE.Matrix4().compose(new THREE.Vector3(p.at[0] + (q.x || 0), p.at[1] + (q.y || 0), p.at[2] + (q.z || 0)), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.rx || 0, q.ry || 0, q.rz || 0, 'YXZ')), new THREE.Vector3(k, k, k)); return p.on ? own.premultiply(full(all.find(o => o.name === p.on))) : own; })();
+  const out = { ...m }; for (const p of all) if (p.on) out[p.name] = { matrix: full(p) }; return out;
+}
+export function pose(object, part, m = {}) { if (m.matrix) { m.matrix.decompose(object.position, object.quaternion, object.scale); return; } object.position.set(part.x + (m.x || 0), part.y + (m.y || 0), part.z + (m.z || 0)); object.rotation.set(m.rx || 0, (part.rot || 0) + (m.ry || 0), m.rz || 0, 'YXZ'); object.scale.setScalar(Math.max(.001, m.s ?? 1)); }
 export const KEYS = Object.keys(M);

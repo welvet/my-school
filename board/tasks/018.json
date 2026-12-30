@@ -1,0 +1,21 @@
+{
+  "id": 18,
+  "title": "Round 3: thirty decorations",
+  "status": "done",
+  "owner": "decor",
+  "owns": [
+    "src/things/"
+  ],
+  "needs": [],
+  "body": "Only through wiki/add-a-thing.md, as a stranger: note every place where that page let you down. Do not change the 8 existing things. Make about 30 new ones a child of 8 in a Swedish school would grin at. Inside: maps, alphabet or number line, clock, coat hooks with odd hats, aquarium, class hamster, skeleton, bookshelf corner with cushions, piano-free ukulele rack, trophy case, Lucia crown, school photo, cactus, lost-property box, table tennis, foosball, robot. Outside: hopscotch, basketball hoop, flagpole, maypole, mailbox, picnic table, bee hotel, vegetable bed, bicycle rack, snow lantern, dog, hedgehog, big chess, football goal, ice cream cart, trampoline. Most need a small movement or something children do with it (use). Funny beats correct. Low triangle counts, consistent look with src/art.",
+  "notes": [
+    {
+      "by": "decor",
+      "text": "35 new things in src/things (18 indoors, 17 yard), checker says good for all 43 files; every new one looked at in thing-page, 6 redrawn after looking; not played inside the game. Weak: bigchess 2772 triangles; table tennis ball is not in time with the rackets; fountain 9, flagpole 8, volcano 7 moving parts each.\nWhere add-a-thing.md let me down: (1) camera is 52 degrees from above, so signs under eaves, cups on shelves and faces under caps vanish: page should say it. (2) k.text silently skips Q W X Z. (3) rot 0 / Math.PI given, but not that rot = Math.atan2(dx, dz) turns to a point, nor the rotation order YXZ. (4) every/at works only with kick; jump and tennis cannot be timed with move. (5) which anims bring a tool (dig spade, eat bread, tennis racket, plane) and that sit without seat sits on the ground is not said. (6) unlock 'g3': possible values not listed. (7) check limits the resting size, not how far move carries a part; page does not say whether going outside the cells is allowed (mine do), nor who keeps cells free where spots stand outside. (8) one part cannot hang on another: dog head and tail had to be computed. A parent: 'dog' would help. (9) s: 0.001 is the way to hide a part; not said. (10) flag emoji show as letters on Windows. (11) thing-page freezes a random moment and draws big things small; a --time and a zoom would help."
+    },
+    {
+      "by": "decor",
+      "text": "(12) add-a-thing.md does not say that a name has at most 2 words (npm test, 'texts are short'), and check-thing does not check it: my 'Отель для пчёл' passed as good and broke the test. Now 'Отель пчёл'; all other names have 1 or 2 words. Put the limit on the page and into check-thing."
+    }
+  ]
+}

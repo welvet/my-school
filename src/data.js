@@ -1,34 +1,37 @@
+import { THINGS } from './things/index.js';
 // All game content lives here: change prices, names and tasks without touching the rules.
 export const ROOMS = {
-  class:   { name: 'Класс', icon: '🏫', min: [4, 4], color: '#f6cf8b', need: { board: 1, tdesk: 1, desk: 4 }, auto: { board: 1, tdesk: 1, desk: 8, shelf: 1, plant: 1 }, to: 'в класс', about: 'Тут учатся дети' },
-  wc:      { name: 'Туалет', icon: '🚽', min: [2, 2], color: '#a9dcf2', need: { toilet: 1, sink: 1 }, auto: { toilet: 2, sink: 1 }, to: 'в туалет', about: 'Нужен всем' },
-  canteen: { name: 'Столовая', icon: '🍽️', min: [4, 4], color: '#ffc6a5', need: { table: 2 }, auto: { table: 6, plant: 1 }, to: 'в столовую', about: 'Тут едят' },
-  dish:    { name: 'Маленькая кухня', icon: '🧼', min: [2, 3], color: '#cfe3ea', need: { counter: 1, sink: 1 }, auto: { counter: 1, sink: 1 }, to: 'в маленькую кухню', about: 'Еду привозят. Тут моют посуду' },
-  kitchen: { name: 'Большая кухня', icon: '🍳', min: [3, 4], color: '#d9ecd0', need: { stove: 1, fridge: 1, sink: 1 }, auto: { stove: 1, fridge: 1, sink: 1, counter: 1 }, to: 'в большую кухню', about: 'Повар готовит сам. Еда дешевле' },
-  staff:   { name: 'Учительская', icon: '☕', min: [3, 3], color: '#d9c2ec', need: { sofa: 1 }, auto: { sofa: 1, shelf: 1, plant: 1 }, to: 'в учительскую', about: 'Тут учителя отдыхают' },
-  gym:     { name: 'Спортзал', icon: '🏀', min: [5, 6], color: '#f0a765', need: { hoop: 1, mat: 2 }, auto: { hoop: 1, mat: 3 }, to: 'в спортзал', about: 'Для спорта, с 5 класса' },
-  music:   { name: 'Музыка', icon: '🎵', min: [4, 4], color: '#f3b5d0', need: { piano: 1, chair: 4 }, auto: { piano: 1, chair: 8, plant: 1 }, to: 'в кабинет музыки', about: 'Для музыки, с 5 класса' },
-  work:    { name: 'Мастерская', icon: '🔨', min: [4, 4], color: '#cdb79c', need: { bench: 4 }, auto: { bench: 8, shelf: 1 }, to: 'в мастерскую', about: 'Дерево и металл, с 5 класса' },
-  stairs:  { name: 'Лестница', icon: '🪜', min: [2, 3], color: '#c9ced6', need: {}, auto: {}, about: 'Путь на второй этаж', fixed: true },
+  class:   { name: 'Класс', icon: '🏫', min: [3, 3], color: '#f6cf8b', need: { board: 1, tdesk: 1, desk: 4 }, to: 'в класс', about: 'Тут учатся дети' },
+  wc:      { name: 'Туалет', icon: '🚽', min: [2, 2], color: '#a9dcf2', need: { toilet: 1, sink: 1 }, to: 'в туалет', about: 'Нужен всем' },
+  canteen: { name: 'Столовая', icon: '🍽️', min: [4, 4], color: '#ffc6a5', need: { table: 2 }, to: 'в столовую', about: 'Тут едят' },
+  dish:    { name: 'Маленькая кухня', icon: '🧼', min: [2, 3], color: '#cfe3ea', need: { counter: 1, sink: 1 }, to: 'в маленькую кухню', about: 'Еду привозят. Тут моют посуду' },
+  kitchen: { name: 'Большая кухня', icon: '🍳', min: [3, 4], color: '#d9ecd0', need: { stove: 1, fridge: 1, sink: 1 }, to: 'в большую кухню', about: 'Повар готовит сам. Еда дешевле' },
+  staff:   { name: 'Учительская', icon: '☕', min: [3, 3], color: '#d9c2ec', need: { sofa: 1 }, to: 'в учительскую', about: 'Тут учителя отдыхают' },
+  gym:     { name: 'Спортзал', icon: '🏀', min: [5, 6], color: '#f0a765', need: { hoop: 1, mat: 2 }, to: 'в спортзал', about: 'Для спорта, с 5 класса' },
+  music:   { name: 'Музыка', icon: '🎵', min: [4, 4], color: '#f3b5d0', need: { piano: 1, chair: 4 }, to: 'в кабинет музыки', about: 'Для музыки, с 5 класса' },
+  work:    { name: 'Мастерская', icon: '🔨', min: [4, 4], color: '#cdb79c', need: { bench: 4 }, to: 'в мастерскую', about: 'Дерево и металл, с 5 класса' },
+  rektor:  { name: 'Директор', icon: '👔', min: [3, 3], color: '#b8c7dc', need: { tdesk: 1, sofa: 1, plant: 1 }, to: 'в кабинет директора', about: 'Тут работает директор' },
+  stairs:  { name: 'Лестница', icon: '🪜', min: [2, 3], color: '#c9ced6', need: {}, about: 'Путь на второй этаж', fixed: true },
 };
-// w,d: size in cells. wall: stands at the back wall. any: may also stand in a corridor.
+// w,d: size in cells before turning. back: stands with its back to a wall. hang: also covers that piece of the wall. max: per room.
+// rooms left out: everywhere, the corridor too. Things from src/things are added below.
 export const ITEMS = {
   desk:    { name: 'Парта', cost: 20, w: 1, d: 1, rooms: ['class'] },
-  board:   { name: 'Доска', cost: 60, w: 2, d: 1, rooms: ['class'], wall: 1, thin: 1 },
-  tdesk:   { name: 'Стол учителя', cost: 40, w: 1, d: 1, rooms: ['class'] },
-  shelf:   { name: 'Шкаф', cost: 30, w: 1, d: 1, rooms: ['class', 'staff', 'work'], wall: 1, decor: 1 },
-  plant:   { name: 'Цветок', cost: 15, w: 1, d: 1, any: 1, decor: 1 },
-  bin:     { name: 'Урна', cost: 15, w: 1, d: 1, any: 1 },
-  toilet:  { name: 'Унитаз', cost: 40, w: 1, d: 1, rooms: ['wc'], wall: 1 },
-  sink:    { name: 'Раковина', cost: 30, w: 1, d: 1, rooms: ['wc', 'dish', 'kitchen'], wall: 1 },
+  board:   { name: 'Доска', cost: 60, w: 2, d: 1, rooms: ['class'], back: 1, hang: 1, max: 1, thin: 1 },
+  tdesk:   { name: 'Стол учителя', cost: 40, w: 1, d: 1, max: 1, rooms: ['class', 'rektor'] },
+  shelf:   { name: 'Шкаф', cost: 30, w: 1, d: 1, rooms: ['class', 'staff', 'work', 'rektor'], back: 1, decor: 1 },
+  plant:   { name: 'Цветок', cost: 15, w: 1, d: 1, decor: 1 },
+  bin:     { name: 'Урна', cost: 15, w: 1, d: 1 },
+  toilet:  { name: 'Унитаз', cost: 40, w: 1, d: 1, rooms: ['wc'], back: 1 },
+  sink:    { name: 'Раковина', cost: 30, w: 1, d: 1, rooms: ['wc', 'dish', 'kitchen'], back: 1 },
   table:   { name: 'Обеденный стол', cost: 50, w: 2, d: 2, rooms: ['canteen'] },
-  counter: { name: 'Кухонный стол', cost: 40, w: 1, d: 1, rooms: ['dish', 'kitchen'], wall: 1 },
-  stove:   { name: 'Плита', cost: 120, w: 1, d: 1, rooms: ['kitchen'], wall: 1 },
-  fridge:  { name: 'Холодильник', cost: 90, w: 1, d: 1, rooms: ['kitchen'], wall: 1 },
-  sofa:    { name: 'Диван', cost: 60, w: 2, d: 1, rooms: ['staff'], wall: 1 },
-  hoop:    { name: 'Кольцо', cost: 80, w: 1, d: 1, rooms: ['gym'], wall: 1 },
+  counter: { name: 'Кухонный стол', cost: 40, w: 1, d: 1, rooms: ['dish', 'kitchen'], back: 1 },
+  stove:   { name: 'Плита', cost: 120, w: 1, d: 1, rooms: ['kitchen'], back: 1 },
+  fridge:  { name: 'Холодильник', cost: 90, w: 1, d: 1, rooms: ['kitchen'], back: 1 },
+  sofa:    { name: 'Диван', cost: 60, w: 2, d: 1, rooms: ['staff', 'rektor'], back: 1 },
+  hoop:    { name: 'Кольцо', cost: 80, w: 1, d: 1, rooms: ['gym'], back: 1, hang: 1 },
   mat:     { name: 'Мат', cost: 30, w: 1, d: 1, rooms: ['gym'], flat: 1 },
-  piano:   { name: 'Пианино', cost: 200, w: 2, d: 1, rooms: ['music'], wall: 1 },
+  piano:   { name: 'Пианино', cost: 200, w: 2, d: 1, rooms: ['music'], back: 1 },
   chair:   { name: 'Стул', cost: 15, w: 1, d: 1, rooms: ['music'] },
   bench:   { name: 'Верстак', cost: 45, w: 1, d: 1, rooms: ['work'] },
 };
@@ -46,13 +49,20 @@ export const OUT = {
   flowers:  { name: 'Клумба', cost: 10, w: 1, d: 1, decor: 1, solid: 1 },
   seat:     { name: 'Скамейка', cost: 25, w: 2, d: 1, solid: 1, decor: 1 },
   obin:     { name: 'Урна', cost: 15, w: 1, d: 1, solid: 1 },
-  fountain: { name: 'Фонтан', cost: 400, w: 3, d: 3, solid: 1, decor: 1 },
   rink:     { name: 'Каток', cost: 1500, w: 8, d: 5, play: 8 },
   climb:    { name: 'Скалодром', cost: 1200, w: 4, d: 2, play: 4 },
   pond:     { name: 'Пруд', cost: 800, w: 4, d: 3, solid: 1, decor: 1 },
   moose:    { name: 'Статуя лося', cost: 2000, w: 2, d: 2, solid: 1, decor: 1 },
   path:     { name: 'Дорожка', cost: 2, w: 1, d: 1, paint: 1 },
 };
+// One file per thing in src/things: they become ordinary ITEMS (place 'floor' or 'wall') and OUT (place 'yard').
+for (const o of Object.values(ITEMS)) o.place = 'floor'; for (const o of Object.values(OUT)) o.place = 'yard';
+for (const [k, T] of Object.entries(THINGS)) {
+  const { name, cost, place, size, rooms, back, max, solid, unlock, use, through, outer } = T, D = { name, cost, place, w: size[0], d: size[1] || 1, thing: 1, ...(through ? {} : { decor: 1 }) };
+  for (const [q, v] of Object.entries({ rooms, back, max, unlock, use, through, outer })) if (v !== undefined && v !== false) D[q] = v;
+  if (place === 'floor' && !solid) D.flat = 1; if (place === 'yard' && solid) D.solid = 1;
+  (place === 'yard' ? OUT : ITEMS)[k] = D;
+}
 export const PRICE = { floor: 5, wall: 5, door: 50, room: 8, stairs: 150 };
 export const SUBJ = {
   math:  { name: 'Математика', icon: '➕', color: '#4f8df0', fx: ['➕', '✖️', '🔢'] },
@@ -77,9 +87,10 @@ export const FOOD = {
   pizza: { name: 'Тако', icon: '🌮', cost: 12, joy: 14, smart: 0 },
 };
 export const WORKERS = {
-  washer:  { name: 'Мойщик посуды', icon: '🧼', pay: 40, about: 'Для маленькой кухни' },
-  cook:    { name: 'Повар', icon: '👨‍🍳', pay: 70, about: 'Для большой кухни' },
-  cleaner: { name: 'Уборщик', icon: '🧹', pay: 40, about: 'Собирает мусор' },
+  washer:  { name: 'Мойщик посуды', icon: '🧼', pay: 40, max: 2, about: 'Для маленькой кухни' },
+  cook:    { name: 'Повар', icon: '👨‍🍳', pay: 70, max: 2, about: 'Для большой кухни' },
+  rektor:  { name: 'Директор', icon: '👔', pay: 90, max: 1, about: 'Помогает всем учиться' },
+  cleaner: { name: 'Уборщик', icon: '🧹', pay: 40, max: 3, about: 'Собирает мусор' },
 };
 const n = (s, pred) => s.classes.filter(pred || (() => true)).length;
 const has = (c, b) => [c ? 1 : 0, 1, b];
@@ -95,15 +106,19 @@ export const TASKS = [
   { text: 'Подними все стены', check: (s, L) => has(L.wallsDone(0)), pay: 50, unlock: ['wall'], point: shell(['build', 'wall']) },
   { text: 'Поставь входную дверь', check: s => has(s.doors.length), pay: 50, unlock: ['door'], point: shell(['build', 'door']) },
   { text: 'Построй первый класс', check: (s, L) => has(L.count('class')), pay: 50, unlock: ['c:rooms', 'class'], point: shell(['rooms', 'class']) },
+  { text: 'Поставь дверь в класс', check: (s, L) => has(s.rooms.some(r => r.type === 'class' && L.linked(r))), pay: 50, unlock: ['c:walls'], point: shell(['walls', 'door']) },
+  { text: 'Повесь 2 окна', check: s => [s.wall.filter(w => w.t === 'window').length, 2], pay: 50, unlock: [], point: ['walls', 'window'] },
   { text: 'Поставь доску, стол и 4 парты', check: (s, L) => has(L.ready('class')), pay: 100, unlock: ['c:items', 'desk', 'board', 'tdesk', 'shelf', 'plant'], point: ['items', 'desk'] },
-  { text: 'Найми двух учителей', check: s => [s.teachers.length, 2], pay: 100, unlock: ['c:people'], point: ['people'] },
-  { text: 'Нажми на класс. Открой 1A', check: s => [n(s), 1], pay: 100, unlock: ['open'] },
-  { text: 'План: 3 урока и игры', check: s => [Math.max(0, ...s.classes.map(lessonsAndPlay)), 4], pay: 100, unlock: ['c:plan'], point: ['plan'] },
+  { text: 'Найми двух учителей', check: s => [s.teachers.length, 2], pay: 100, unlock: ['c:people'], staff: 2, point: ['people'] },
+  { text: 'Нажми на класс. Открой 1A', check: s => [n(s), 1], pay: 100, staff: 2, unlock: ['open'] },
+  { text: 'План: 3 урока и игры', check: s => [Math.max(0, ...s.classes.map(lessonsAndPlay)), 4], pay: 100, staff: 2, unlock: ['c:plan'], point: ['plan'] },
   { text: 'Начни первый день', check: s => has(s.day > 1 || s.min != null), pay: 150, unlock: ['day', 'bin', 'cleaner'], point: ['day'] },
+  { text: 'Укрась класс: 3 вещи', check: (s, L) => [Math.max(0, ...s.classes.map(c => L.decorIn(c))), 3], pay: 100, unlock: [], point: ['walls', 'poster'] },
   { text: 'Поставь 2 игры во дворе', check: (s, L) => [L.outs(o => ['sandbox', 'swing', 'slide', 'carousel'].includes(o.t)), 2], pay: 150, unlock: ['c:out', 'sandbox', 'swing', 'slide', 'tree', 'flowers', 'path', 'obin'], point: ['out', 'swing'] },
   { text: 'Найми уборщика и поставь урну', skip: s => s.opts.litter === 'none', check: (s, L) => [worker(s, 'cleaner') + (L.outs(o => o.t === 'obin') + s.items.filter(i => i.t === 'bin').length ? 1 : 0), 2], pay: 150, unlock: [], point: s => worker(s, 'cleaner') ? ['out', 'obin'] : ['people', 'cleaner'] },
   { text: 'Построй остановку для автобуса', check: (s, L) => [L.outs(o => o.t === 'busstop'), 1], pay: 150, unlock: ['busstop', 'seat'], point: ['out', 'busstop'] },
   { text: 'Сделай туалет с раковиной', check: (s, L) => has(L.ready('wc')), pay: 150, unlock: ['wc', 'toilet', 'sink'], point: ['rooms', 'wc'] },
+  { text: 'Построй учительскую', check: (s, L) => has(L.ready('staff')), pay: 150, unlock: ['staff', 'sofa'], point: ['rooms', 'staff'] },
   { text: 'Открой ещё один класс', check: s => [n(s), 2], pay: 250, unlock: ['g2'], point: ['rooms', 'class'] },
   { text: 'Построй парковку для грузовика', check: (s, L) => [L.outs(o => o.t === 'truck'), 1], pay: 150, unlock: ['truck'], point: ['out', 'truck'] },
   { text: 'Столовая, маленькая кухня и мойщик', check: (s, L) => [(L.ready('canteen') ? 1 : 0) + (L.ready('dish') || L.ready('kitchen') ? 1 : 0) + (s.workers.some(w => w.role !== 'cleaner') ? 1 : 0), 3], pay: 300, unlock: ['canteen', 'dish', 'table', 'counter', 'washer'], point: ['rooms', 'canteen'] },
@@ -111,11 +126,12 @@ export const TASKS = [
   { text: 'Построй лестницу', check: s => has(s.stairs), pay: 150, unlock: ['stairs'], point: ['build', 'stairs'] },
   { text: 'Построй второй этаж', check: (s, L) => has(L.cells(1) > 20 && L.wallsDone(1)), pay: 300, unlock: [], point: ['build', 'floor'] },
   { text: 'Пусть будет 3 класса', check: s => [n(s), 3], pay: 300, unlock: ['g4', 'fountain'], point: ['rooms', 'class'] },
-  { text: 'Построй учительскую и парковку машин', check: (s, L) => [(L.ready('staff') ? 1 : 0) + (L.outs(o => o.t === 'cars') ? 1 : 0), 2], pay: 250, unlock: ['staff', 'sofa', 'cars'], point: ['rooms', 'staff'] },
+  { text: 'Построй парковку для машин', check: (s, L) => [L.outs(o => o.t === 'cars'), 1], pay: 200, unlock: ['cars'], point: ['out', 'cars'] },
   { text: 'Коммуна просит: настроение 5 звёзд', check: (s, L) => [L.avgHappyStars(), 5], pay: 300, unlock: [], point: ['out'] },
   { text: 'Построй спортзал', check: (s, L) => has(L.ready('gym')), pay: 350, unlock: ['gym', 'hoop', 'mat'], point: ['rooms', 'gym'] },
   { text: 'Открой класс 5A', check: s => [Math.min(1, n(s, c => c.grade >= 5)), 1], pay: 400, unlock: ['g5'], point: ['rooms', 'class'] },
   { text: 'Большая кухня и повар', check: (s, L) => [(L.ready('kitchen') ? 1 : 0) + worker(s, 'cook'), 2], pay: 350, unlock: ['kitchen', 'stove', 'fridge', 'cook'], point: ['rooms', 'kitchen'] },
+  { text: 'Сделай кабинет и найми директора', check: (s, L) => [(L.ready('rektor') ? 1 : 0) + worker(s, 'rektor'), 2], pay: 350, unlock: ['rektor'], point: (s, L) => L.ready('rektor') ? ['people', 'rektor'] : ['rooms', 'rektor'] },
   { text: 'Коммуна просит: 2 чистых дня', start: s => { s.clean = 0; }, skip: s => s.opts.litter === 'none', check: s => [s.clean || 0, 2], pay: 300, unlock: [], point: ['people'] },
   { text: 'Построй кабинет музыки', check: (s, L) => has(L.ready('music')), pay: 350, unlock: ['music', 'piano', 'chair', 'g6'], point: ['rooms', 'music'] },
   { text: 'Построй мастерскую', check: (s, L) => has(L.ready('work')), pay: 350, unlock: ['work', 'bench', 'g7'], point: ['rooms', 'work'] },
@@ -125,6 +141,8 @@ export const TASKS = [
   { text: 'Открой класс 9A', check: s => [n(s, c => c.grade === 9), 1], pay: 700, unlock: ['g9'], point: ['rooms', 'class'] },
   { text: 'Построй все 5 этажей', check: (s, L) => [[0, 1, 2, 3, 4].filter(f => L.cells(f) > 20 && L.wallsDone(f)).length, 5], pay: 2000, unlock: [], point: ['build', 'floor'] },
 ];
+// Where the tasks of a first-version save (33 of them) are now.
+export const V1_TASKS = [0, 1, 2, 3, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 33, 34, 35, 36, 37, 38];
 // Rare small choices. One choice is always free. money, happy and smart are added; no money field means free.
 export const EVENTS = [
   { id: 'snow',   icon: '🌨️', text: 'Много снега!', choices: [{ icon: '⛄', text: 'Лепить', happy: 15, after: 'Во дворе снеговики' }, { icon: '📖', text: 'Учиться', smart: 6, after: 'В классах тепло' }] },

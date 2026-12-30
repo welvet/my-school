@@ -1,16 +1,16 @@
 // Everything a click can do. Buttons carry data-do="name:a:b".
 import { ROOMS, WORKERS, ACT } from '../data.js';
-import { G, save, saved, floorNow, paused, showSchool } from './game.js';
+import { G, moved, save, saved, floorNow, paused, showSchool } from './game.js';
 import { el, put } from './dom.js';
 import { play, speak, toggleSound } from './sound.js';
-import { pickTool, drop } from './tools.js';
+import { pickTool, drop, turn } from './tools.js';
 import { scroller } from './panels.js';
 const L = G.L; let toastEl, toastT, bubble, talk = null;
 export const hush = () => toastEl?.classList.remove('on');
 // Before the day starts only a plan that teaches nothing is worth a question.
 const morningTip = () => { if (!L.s.classes.length) return { icon: '🏫', text: 'Нет ни одного класса', point: ['rooms', 'class'] }; 
   const c = L.s.classes.find(c => c.plan.some(p => !p) || c.plan.filter(p => p?.k === 'lesson').length < 2);
-  return c && ((L.advice?.() || []).find(a => /lessons|teachers/.test(a.key)) || { icon: '📅', text: 'План не готов: ' + L.className(c), point: ['plan'], cls: c.id }); };
+  return c && ((L.advice?.() || []).find(a => /door|lessons|teachers/.test(a.key)) || { icon: '📅', text: 'План не готов: ' + L.className(c), point: ['plan'], cls: c.id }); };
 export const setup = { litter: 'grow', all: '' };
 export function toast(msg) { toastEl ||= el('toast'); toastEl.textContent = msg; toastEl.classList.remove('on'); void toastEl.offsetWidth; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2600); }
 const room = () => L.s.rooms.find(r => r.id === G.arg), cls = () => L.s.classes.find(c => c.id === G.cls) || L.s.classes[0];
@@ -18,7 +18,6 @@ const show = (panel, arg = null) => { drop(); G.tray = null; G.panel = panel; G.
 const change = () => { G.sim.sync(); G.dirty = true; };
 function begin(state) { L.load(state); G.started = true; G.cls = G.hint = G.follow = null; G.slot = 0; const min = state.min; show(null); G.sim.sync(); G.world.setView(0); showSchool(); if (min) { G.sim.clock.speed = 1; G.sim.startDay({ min }); } save(); }
 const asks = {
-  eraseRoom: id => ({ text: 'Снести со всей мебелью?', yes: 'Снести', do() { const r = L.s.rooms.find(q => q.id === id), i = L.itemsIn(r); let c = [r.x, r.z]; for (let z = r.z; z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x++) if (!i.some(q => L.thingAt(r.f, x, z))) c = [x, z]; for (let z = r.z; z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x++) if (!L.thingAt(r.f, x, z)) c = [x, z]; const p = L.erase(r.f, ...c); play(p.ok ? 'erase' : 'no'); if (!p.ok) toast(p.msg); } }),
   fire: id => ({ text: `${[...L.s.teachers, ...L.s.workers].find(t => t.id === id)?.name} уйдёт из школы?`, yes: 'Да, уйдёт', do() { L.fire(id); play('erase'); change(); } }),
   closeClass: id => ({ text: 'Класс уйдёт из школы?', yes: 'Да, уйдёт', do() { L.closeClass(L.s.classes.find(c => c.id === id)); play('erase'); change(); } }),
   newGame: () => ({ text: 'Старая школа пропадёт.', yes: 'Начать новую', no: 'Нет, стой', do() { G.back = null; act.create(); } }),
@@ -26,19 +25,21 @@ const asks = {
 export const asking = () => asks[G.arg.what](G.arg.id);
 
 export const act = {
-  cat(k) { G.placed = false;
+  cat(k) { G.placed = false; G.group = G.page = G.sel = null;
     play('click'); if (k === 'people' || k === 'plan') { const was = G.panel === k; show(was ? null : k); if (k === 'plan' && !was) act.first(); return; }
     if (k === 'erase') { G.tray = null; G.panel = null; return pickTool('erase'); }
-    drop(); G.panel = null; G.tray = G.tray === k ? null : k; if (G.tray === 'out' && G.world.stats().distance < 40) showSchool(44); // room for the yard
-    if (G.tray && G.tray !== 'out' && L.cells(0)) showSchool(34, true);
+    drop(); G.panel = null; G.tray = G.tray === k ? null : k;
   },
+  group(i) { play('click'); G.group = +i; G.page = 0; }, page(d) { play('click'); G.page += +d; },
+  turn() { turn(); },
+  shrink(id) { play('click'); G.panel = null; pickTool('shrink'); G.teach = +id; }, bigger(k, id) { G.panel = null; G.tray = 'rooms'; G.group = G.page = null; act.pick('room', k); G.teach = +id; },
   pick(tool, k) { play('click'); G.panel = null; G.hint = null; G.follow = null; pickTool(tool, k); },
   back() { if (!G.started) { if (G.panel === 'ask') return act.no(); if (G.panel === 'options') G.panel = 'start'; return; } if (G.panel === 'ask') return act.no(); if (G.panel === 'evening' || G.panel === 'event' || G.panel === 'trophy') return; if (G.panel) return act.close(); if (G.tool) return drop(); G.tray = null; },
   finale() { show('trophy'); G.world.setView('out'); showSchool(); G.world.focus?.(G.world.ground(innerWidth * .36, innerHeight / 2).wx, G.world.ground(innerWidth / 2, innerHeight / 2).wz); G.sim.party?.(); G.world.fireworks?.(25); play('party'); },
   close() { play('click'); G.panel = null; G.hint = null; },
-  undo() { if (G.sim && L.undo()) { play('erase'); G.dirty = true; if (floorNow() >= L.s.floors.length) G.world.setView(L.s.floors.length - 1); } else play('no'); },
-  view(v) { play('click'); drop(); G.follow = null; if (v === 'out') { G.world.setView('out'); return showSchool(); } v = +v; if (G.hint?.[0] === 'view') G.hint = null; const far = G.world.view === 'out'; if (!L.s.floors[v]) { if (!L.canFloor(v)) return toast('Сначала достань стены'); L.openFloor(v); G.dirty = true; play('build'); } G.world.setView(v); far ? showSchool() : showSchool(26, true); },
-  zoom(d) { G.world.zoom(d > 0 ? 1.25 : .8, innerWidth / 2, innerHeight / 2); },
+  undo() { if (G.sim && L.undo()) { play('erase'); G.oops = 0; G.sel = null; G.sim.sync(); G.dirty = true; if (floorNow() >= L.s.floors.length) G.world.setView(L.s.floors.length - 1); } else play('no'); },
+  view(v) { play('click'); drop(); G.follow = null; if (v === 'out') return G.world.setView('out'); v = +v; if (G.hint?.[0] === 'view') G.hint = null; const far = G.world.view === 'out'; if (!L.s.floors[v]) { if (!L.canFloor(v)) return toast('Сначала достань стены'); L.openFloor(v); G.dirty = true; play('build'); } G.world.setView(v); far ? showSchool() : showSchool(26, true); },
+  zoom(d) { moved(); G.world.zoom(d > 0 ? 1.25 : .8, innerWidth / 2, innerHeight / 2); },
   mute() { toggleSound(); play('click'); }, say() { speak(L.task()?.text || ''); },
   menu() { play('click'); save(); show('menu'); },
   reward() { const n = L.claim(); if (!n) return; play('win'); setTimeout(() => play('coin'), 700); G.dirty = true; G.gift = { n, t: performance.now() }; if (G.panel !== 'evening') G.panel = null; drop(); G.tray = G.hint = null; if (L.finale?.()) act.finale(); },
@@ -47,7 +48,7 @@ export const act = {
     if (k === 'day' || !k) return act.close(); play('click'); G.hint = v ? [k, v] : [k];
     if (k === 'people' || k === 'plan') { show(k); if (k === 'plan') { if (+v) G.cls = +v; G.hint = null; act.first(); } return; }
     if (k === 'view') return show(null), act.view(v); if (k === 'room') return G.hint = null, act.room(v);
-    show(null); G.tray = k; showSchool(k === 'out' ? 44 : 34, k !== 'out');
+    show(null); G.tray = k; G.group = G.page = null;
   },
   day() {
     const w = morningTip(); if (w) { play('no'); return show('warn', w); } act.start_day();
@@ -64,7 +65,7 @@ export const act = {
   open(g) { const c = L.openClass(room(), +g); if (!c) return play('no'); play('win'); G.cls = c.id; change(); },
   food(k) { L.s.food = k; play('pick'); G.dirty = true; },
   toPlan(id) { play('click'); G.cls = +id; show('plan'); act.first(); },
-  hire(id) { G.hint = null; L.hire(+id); play('coin'); change(); }, work(role) { G.hint = null; L.hireWorker(role); play('coin'); change(); },
+  hire(id) { G.hint = null; L.hire(+id); play('coin'); change(); }, work(role) { G.hint = null; const r = L.hireWorker(role); if (r?.ok === false) { play('no'); return toast(r.msg); } play('coin'); change(); },
   tab(id) { G.cls = +id; play('click'); act.first(); },
   first() { const i = cls()?.plan.findIndex(p => !p) ?? 0; G.slot = i < 0 ? 0 : i; },
   slot(i) { G.slot = +i; play('click'); },
@@ -74,8 +75,8 @@ export const act = {
   },
   clear(i) { cls().plan[i] = null; G.slot = +i; play('erase'); G.dirty = true; },
   more() { const e = scroller(); e?.scrollBy({ top: e.clientHeight * .7, behavior: 'smooth' }); },
-  ask(what, id) { play('click'); drop(); G.back = [G.panel, G.arg]; G.asked = what; G.panel = 'ask'; G.arg = { what, id: +id }; },
-  yes() { const a = asking(), b = G.back; [G.panel, G.arg] = b; const w = G.asked; a.do(); G.dirty = true; if (w === 'eraseRoom') pickTool('erase'); }, no() { play('click'); [G.panel, G.arg] = G.back; if (G.asked === 'eraseRoom') pickTool('erase'); },
+  ask(what, id) { play('click'); drop(); G.back = [G.panel, G.arg]; G.panel = 'ask'; G.arg = { what, id: +id }; },
+  yes() { const a = asking(), b = G.back; [G.panel, G.arg] = b; a.do(); G.dirty = true; }, no() { play('click'); [G.panel, G.arg] = G.back; },
   next() { play('click'); G.panel = null; }, 
   options() { play('click'); G.panel = 'options'; }, set(k, v) { setup[k] = v; play('click'); },
   start() { play('click'); G.panel = 'start'; },

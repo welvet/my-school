@@ -1,0 +1,18 @@
+{
+  "id": 17,
+  "title": "Round 3: interface",
+  "status": "done",
+  "owner": "interface",
+  "owns": [
+    "src/main.js",
+    "src/ui/"
+  ],
+  "needs": [],
+  "body": "round-3 page. A new category for walls (windows, doors, pictures; tiles grow with src/things by themselves, trays need groups or pages once there are 40 things, still big tiles); turning with R and a big turn button near the mouse; drawing a room next to an existing one makes it bigger, say so with a small picture; shrinking; erasing a bridge shows in red what goes, no question, Undo pulses afterwards; applicants limited, with 'завтра придут новые'; no shuffle; test that undo restores a class. The hand must teach window and door hanging. Real-mouse run from an empty save to the first lesson, at 1366x768.",
+  "notes": [
+    {
+      "by": "interface",
+      "text": "Works, real mouse at 1366x768 from an empty save to the first lesson: hanging a door and windows exactly where the hand points, turning (R, tray button, round button on a clicked thing), trays in groups and pages, limited applicants with 'Завтра придут новые', bigger and smaller rooms, cut bridge shown in red with 'Пропадёт: 1B', Undo blinks and brings the class back (same children). Wall things move and come down. Same build tools also run at 1920x1080. Weak: a freshly opened tray can cover the entrance; the shrink button in the room panel was opened but not dragged with (the eraser drag was); no play past the first lesson, only a script-built school."
+    }
+  ]
+}

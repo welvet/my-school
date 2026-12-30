@@ -1,0 +1,19 @@
+{
+  "id": 16,
+  "title": "Round 3: a living day",
+  "status": "done",
+  "owner": "sim",
+  "owns": [
+    "src/sim.js",
+    "src/spots.js",
+    "test/sim.test.js"
+  ],
+  "needs": [],
+  "body": "round-3 page, People: parents for grades 1 to 3 (foot, bicycle, car, on the bus), hug or wave at the entrance, collecting in the afternoon, no small child ever alone outside the lot; head teacher; children using things through their use.spots (rot respected) in games, free time and between lessons, so the school feels alive and every decoration earns a glance; rooms of any shape, doors placed by hand, resized rooms mid-day. Extend the randomised test with all of this and with 'small child alone' as a failure. Keep each test file under a minute.",
+  "notes": [
+    {
+      "by": "sim",
+      "text": "Works: parents for grades 1-3 (foot, bike, car, bus; hug or wave; collecting), no small child alone outside the lot, things used through use.spots with rot, head teacher, rooms of any shape, doors by hand, rooms resized mid-day. Checked: 40 tests pass, sim file 19 s, 270 random days clean on the final code, pictures looked at. Weak: in a room with two or more doors other teachers may walk through a lesson (not tested there, request to rules); about 7 puffs per random day of some 250 edits; about 10 of 42 things not used in the test day; entrance is crowded at collecting time."
+    }
+  ]
+}

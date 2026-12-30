@@ -52,3 +52,25 @@
 - 2026-12-30T21:38:57 art added to wiki/requests.md
 - 2026-12-30T21:40:44 sim finished #10
 - 2026-12-30T21:41:48 art finished #13
+- 2026-12-30T21:44:59 lead created #14 Round 3: rules
+- 2026-12-30T21:44:59 lead created #15 Round 3: world
+- 2026-12-30T21:44:59 lead created #16 Round 3: a living day
+- 2026-12-30T21:44:59 lead created #17 Round 3: interface
+- 2026-12-30T21:44:59 lead created #18 Round 3: thirty decorations
+- 2026-12-30T21:45:04 rules claimed #14
+- 2026-12-30T21:45:05 sim claimed #16
+- 2026-12-30T21:45:06 interface claimed #17
+- 2026-12-30T21:45:08 decor claimed #18
+- 2026-12-30T21:45:09 world claimed #15
+- 2026-12-30T21:45:36 interface added to wiki/requests.md
+- 2026-12-30T21:47:11 sim added to wiki/requests.md
+- 2026-12-30T21:58:46 decor finished #18
+- 2026-12-30T21:59:03 rules added to wiki/requests.md
+- 2026-12-30T22:00:40 rules finished #14
+- 2026-12-30T22:01:31 interface finished #17
+- 2026-12-30T22:02:03 decor noted on #18
+- 2026-12-30T22:04:33 world finished #15
+- 2026-12-30T22:06:07 art added to wiki/requests.md
+- 2026-12-30T22:06:33 sim added to wiki/requests.md
+- 2026-12-30T22:09:22 sim finished #16
+- 2026-12-30T22:11:07 rules added to wiki/requests.md

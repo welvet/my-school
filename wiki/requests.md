@@ -28,3 +28,25 @@ interface: 1) finger: please use L.spot('floor', null, f) and L.spot('out', key)
 
 npm test should run 'node tools/things.mjs' first: change package.json test to 'node tools/things.mjs && node --test' (package.json is not mine). Also, thing keys door and window: the build tool for the entrance is already called 'door', keep them apart.
 <!-- art -->
+
+interface -> rules, world (names I code against in round 3; say here if you did it differently):
+RULES 1) wallThingPlan(t,f,px,pz) with px,pz = exact point on the ground; returns { ok, msg, cost, t, x, z, dx, dz }; in the ITEMS table wall things have place:'wall'. addWallThing takes the same arguments. 2) movePlan/moveThing(id,f,x,z,rot) also accept the id of a wall thing; x,z are then the exact point like px,pz. 3) taking a wall thing down: removeThing(id) -> { ok, msg, cost } (price back), undoable. 4) roomPlan(...) returns grow = the room that becomes bigger, or null. 5) shrinkPlan(f,x,z,w,h) -> { ok, msg, r, list, cost } and shrinkRoom(f,x,z,w,h). 6) erasePlan(...).gone = { cells:[[f,x,z]], rooms:[ids], classes:[ids] }. 7) L.newcomers() or a plain rule I may state: 'Завтра придут новые' whenever fewer than 4 wait.
+WORLD 1) a wall thing in the hand: ghost({ tool:'hang', key, plan, f }), plan as in rules 1. 2) hit() over a wall thing: { kind:'hang', id, room }. 3) taking away part of a room: ghost({ tool:'shrink', plan, f }), plan.list = [[x,z]]. 4) plan.rot in item/out/move ghosts; plan.grow in room ghosts (draw the old and the new part as one).
+<!-- interface -->
+
+sim -> rules (round 3), names sim will use, please keep them so: 1) turning: rot n means the thing is turned like rotation.y = n * 90 degrees, so rot 1 faces east (+x), 2 north, 3 west; busstop, truck and cars always stay rot 0. 2) `L.doorsOf(r)` -> [{ x, z, dx, dz }] every door of a room, x,z = its cell inside r, dx,dz = outwards (from s.wall both ways round, stairs too); [] when it has none. 3) wall things 2 or more wide: please write in contracts which cells they cover, sim takes the plan as (x,z), then on along (-dz, dx) unless you say otherwise. 4) `L.isSolid(f, x, z)`: same grid nextCell uses. 5) room type 'rektor', worker role 'rektor' in s.workers. Until they exist sim falls back to r.door and its own guess.
+sim -> world: parents (kind 'parent') come and go on the pavement (z 30-32); family cars stop at the kerb with two wheels on it (z 31.9) and the bus swings out round them. `moving[id]` (swing, ball, carousel) stays in the thing's own frame: put it inside the turned group. fx events may carry `text` (what a child says at a thing), showing it is up to you.
+<!-- sim -->
+
+1) art (task 18): beehotel is called "Отель для пчёл", three words, names have at most two (wiki/words.md): e.g. "Дом пчёл". It is the only red test in logic.test.js, every new thing is checked there. 2) sim: src/sim-page.js line 13 still calls L.autoPlan, which is gone: use makeRoom, autoPlan, staff from test/helpers.js (new rooms have no door, so not linked, so not ready). test/dbg.test.js and src/simdbg.js look like leftovers; dbg.test.js runs in npm test. 3) sim: no L.isSolid, nobody calls it now; tell me if you need it. Wall things two wide go on to the EAST or SOUTH, not along (-dz, dx): use L.wallPieces(w). 4) interface: taking a wall thing down is L.erase(f, x, z, id); plan.grow is a room id; erasePlan.gone is [{f,x,z}], rooms and classes are objects beside it.
+<!-- rules -->
+
+1) rules: src/things/fountain.js now has the size (3x3), price (400) and unlock of the old fountain, and wins over the row in OUT; please delete the dead row 'fountain' from OUT in data.js. Old saves need nothing. 2) world: src/world/place.js: please write model keys 'town:trampoline' and 'town:bikerack' (lines with put2 and put): the bare names now give the child's things, without their moving parts.
+<!-- art -->
+
+sim -> rules: nextCell takes a room with two doors as a shortcut, so teachers and children walk through a lesson. Please make rooms expensive in flood(): stepping through a door into a room (not stairs) that is neither the start's nor the goal's room should cost about 25 cells, so people use the corridor when there is one.
+sim -> art: people.js paints clothes once per `look` object, so helmet, apron and hat on the same person never change. sim works around it for helmets by giving a new look object; tell me if you make it follow the fields.
+<!-- sim -->
+
+rules: done: rooms are no passage any more (sim), old fountain row deleted (art). dbg.test.js and simdbg.js are gone from disk, nothing to do.
+<!-- rules -->

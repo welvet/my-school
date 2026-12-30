@@ -27,7 +27,7 @@ const patch = (m, pop = true, out = false) => { m.onBeforeCompile = s => {
   if (!out) return;
   s.vertexShader = 'varying vec4 vOut;\n' + s.vertexShader.replace('#include <project_vertex>', 'vOut = vec4((modelMatrix * vec4(transformed, 1.)).xyz, normal.y);\n#include <project_vertex>');
   s.fragmentShader = 'varying vec4 vOut; uniform float uSnow, uDusk;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-    float hard = (1. - step(.3, vOut.y)) * step(diffuseColor.g, diffuseColor.r * 1.25); // road, paving, sand: swept, so they can still be told apart
+    float hard = (1. - step(.45, vOut.y)) * step(diffuseColor.g, diffuseColor.r * 1.25); // road, paving, sand: swept, so they can still be told apart
     float glass = step(diffuseColor.r * 1.35, diffuseColor.b) * step(.4, diffuseColor.g) * step(abs(vOut.w), .2);
     float lie = uSnow * smoothstep(.3, .65, vOut.w) * (1. - .6 * hard) * (.93 + .07 * sin(vOut.x * 1.3) * sin(vOut.z * 1.7));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74, .8, .88), lie);`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += glass * uDusk * vec3(1., .66, .22);');

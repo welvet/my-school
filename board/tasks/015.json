@@ -1,0 +1,20 @@
+{
+  "id": 15,
+  "title": "Round 3: world",
+  "status": "done",
+  "owner": "world",
+  "owns": [
+    "src/world.js",
+    "src/world/",
+    "src/world-page.js",
+    "src/ground.js"
+  ],
+  "needs": [],
+  "body": "round-3 page. Ground that rises and falls; walls drawn from s.wall (empty at first, real holes for windows and doors, pictures and shelves on the right side, also readable on low walls while a wall thing is in hand); rooms of any shape; rot everywhere; the red ghost for gone cells and rooms; things with parts/move; the new neighbourhood from src/art/town.js and a school exterior from art's 11 pieces that looks like a real Swedish school. Shapes are still rough and surroundings dry: compare with your own idea of a real Täby street, several rounds of screenshots. Budget: under 700k triangles with 72 children.",
+  "notes": [
+    {
+      "by": "world",
+      "text": "Works: ground with rises (.37 at most) and hills outside, stream with bridge, Taby street (villas with gardens, shops, tennis, station where the train stops, church, crane), school outside with porch, clock gable, bell tower, gutters, solar; walls only from s.wall with real holes, rooms of any shape, rot, red ghost for everything that goes, moving parts, hit on wall things. Checked: about 60 screenshots, npm tests pass incl. new test/ground.test.js. Triangles 490k from far with 54 people (shadows every third picture there), 420k near. Weak: placing one thing rebuilds the storey in 15-20 ms; low side walls with many windows look busy; not tried on a slow laptop; fx text from sim is not shown."
+    }
+  ]
+}

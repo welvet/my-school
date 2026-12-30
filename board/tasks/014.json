@@ -1,0 +1,19 @@
+{
+  "id": 14,
+  "title": "Round 3: rules",
+  "status": "done",
+  "owner": "rules",
+  "owns": [
+    "src/data.js",
+    "src/logic.js",
+    "test/logic.test.js"
+  ],
+  "needs": [],
+  "body": "round-3 page, in the order given under 'Decided later'. Shared names first with working simple versions, since world, sim and interface start at the same time. Merge src/things/index.js into ITEMS and OUT; key door of things and the build tool door stay apart. Remove furnish and autoPlan from logic.js (move to a test helper). Rooms: any connected shape, class from 3x3 upward, resizable with a class inside as long as desks stay. Teachers' room early in the story, rektor room and head teacher later; a task or two about windows and decorating, and an advice key when a class has no window. Test 15 (advice/auto plan) fails about 1 run in 8 by chance: make tests seeded. Load a v1 save in a test.",
+  "notes": [
+    {
+      "by": "rules",
+      "text": "Round 3 rules work: things in ITEMS/OUT, rot, rooms of any shape, s.wall, bridge removal with undo, limited hiring, rektor, new tasks, v1 saves. furnish/autoPlan moved to test/helpers.js. Checked: seeded suite 3 times the same, 46 of 47 (red: name 'Отель для пчёл' has 3 words, art's file); 100+ clumsy stories; 5773 random actions with undo exact. Weak: not seen in the browser; src/sim-page.js still calls removed functions; balance of the new tasks only played by a bot; a full-size rectangle beside a room of the same type makes a second room, it does not grow the first."
+    }
+  ]
+}

@@ -124,3 +124,47 @@ Moving parts: tennis ball, church hands, crane arm and load: `parts` + `motion`.
 
 **Outside of the school**, pieces for world: wall pieces (origin on the wall's face, ground line of the floor, wall at z < 0): `school:pipe` (downpipe, one floor), `school:lamp`; `school:gutter` (1 long, origin at the eaves), `school:clock` (origin = its middle, + moving hands), `school:porch` (3 x 1.6 in front of the entrance, columns, gable, SKOLA). On the roof (origin on the roof): `school:chimney vent skylight solar belltower`; skylight and solar lie flat, tilt them to the slope.
 `ROOM_FLOOR.rektor` and thumb `room:rektor` exist.
+
+## Added by rules, round 3 (working in logic.js now)
+**v2 state.** Rooms: `{ id, type, f, cells: {'x,z': 1}, x, z, w, h, door }`; `door` = first of `doorsOf(r)` or **null**: a new room has no door, test for it. Items and out: `rot`. `s.wall`: `{ id, t, f, x, z, dx, dz }`. The entrance stays in `s.doors`.
+- ITEMS and OUT hold everything, things included; `place` 'floor' | 'wall' | 'yard'. ITEMS also has wall things now: filter by `place`. `D.wall` and `D.any` are gone: `D.back` (stands at a wall), `rooms` missing = everywhere. `D.hang` (board, hoop) covers the wall behind it.
+- `dims(t, rot)` [w, d] · `FRONT[rot]` [dx, dz] · rot 0 south, 1 east, 2 north, 3 west (angle rot * PI / 2).
+- `itemPlan`: x, z = corner of the size `dims(t, rot)`. The plan answers with the nearest place that fits (x, z, rot): draw that. With rot left out a `back` thing chooses its wall; with rot given, the nearest wall on that side.
+- Walls: `hasWall(f,x,z,dx,dz)`, `wallThingPlan(t,f,px,pz)` → { ok, msg, cost, t, f, x, z, dx, dz }, `addWallThing`, `wallThingAt(f,px,pz)`, `wallPieces(w)`, `wallMiddle(w)` (exact middle on the wall line), `wallIn(room)`. A two-wide thing starts at x,z and goes on to the east or south. `movePlan/moveThing(id,f,px,pz)` move wall things too, with the exact point.
+- Rooms: `inRoom`, `doorsOf(r)` [{x,z,dx,dz}] seen from inside, `linked(r)` = one can walk in from the street; `ready` and `openClass` need it. `roomPlan` gives `list` (new cells) and `grow` (id of the room that gets bigger). It grows when the rectangle overlaps a room of that type, or touches one and is too small to be a room itself; a full-size rectangle beside it is a new room, so two classes can stand side by side. `shrinkPlan(id,x,z,w,h)` / `shrinkRoom(...)`.
+- `erasePlan(f,x,z,id)`: id = a wall thing that was hit. For floor: `gone` [{f,x,z}] on all storeys, `rooms`, `classes`, `things`, `walls`, `doors`. A room can be erased with its class in it (`classes` says so). Undo brings the class back. The outer wall closes by itself after a cut.
+- When a wall disappears, what hung on it is paid back; furniture with a back moves to the nearest wall.
+- Hiring: `hire(id)` and `hireWorker(role)` → { ok, msg }; `canHireWorker(role)`; WORKERS[role].max. Applicants come in endDay.
+- New: room and worker `rektor`; category key **`walls`** (`unlocked('c:walls')`), advice keys `door`, `window`; `spot('hang', 'door' | 'window' | any, f)` → { x, z } exact point.
+- `unlocked(key)` works for things. `unlocked('door')` is the entrance tool; the door of a room (ITEMS.door) comes with 'c:walls'.
+- furnish and autoPlan are gone. For tests and show pages: `test/helpers.js` (`makeRoom` with door, furniture, windows; `giveDoor`, `giveWindows`, `furnish`, `autoPlan`, `staff(n)`, `seeded`).
+
+## Added by sim, round 3
+- `agents` now also holds kind `parent`: `with` = child id, `kid`, `stage` come > bye > off (brings) or fetch > meet > home (collects), `trip` foot | bike | car | bus. They exist only while on the way; many ids per day. Grades 1 to 3 never go alone. Family cars are vehicles of kind 'car' at the kerb (z 31.9).
+- Somebody at a thing: `a.deed` true, `a.place.thing.id` = the thing, `a.words` = what they say now (thought() gives it too). fx events may carry `text`.
+- Yard things: spots beyond the lot (z >= 30), in a wall or inside another thing are not used.
+- Head teacher: worker role `rektor`; `say` 'boss'. A class without a door: children and teacher wait in the corridor, thought 🚪.
+- `helmet` changes give the agent a new `look` object (art paints clothes once per look).
+<!-- sim -->
+
+### world, round 3
+- `src/ground.js`: `height(x, z)`, pure. Level (0) under floors, big things in the yard, the street and the railway; a 1 x 1 thing (tree, flowers) stands on its rise. The world lifts people, cars, litter, fx and `toScreen` by itself: everybody else goes on using y as on flat ground.
+- Everything around the school stands in `src/world/street.js` as numbers (key, x, z, turn): change the neighbourhood there, the ground levels itself under it.
+- `s.wall` is all that is drawn on walls: no window or room door appears by itself. Things on a south wall lean on its low top and look at the child; low walls rise behind things that hang on a side or north wall.
+- `ghost`: `room` (plan.grow = one shape with the old room), `shrink`, `erase` (gone, rooms, things, walls all red, on every storey), wall things under any tool name (`hang`, `item`, `move`) when plan has dx, dz. `plan.rot` turns the ghost.
+- `hit()` → { kind:'hang', id, room } for a thing on a wall, doors and windows too.
+- Moving parts run for things inside, outside and on walls. busy = an agent whose `place.thing` it is; a door opens when anybody is within .8.
+- `sim.moving[id]` is in the thing's own frame (it turns with the thing).
+- People of the shops, station and tennis court come from `townsfolk`; they are not in the sim and cannot be clicked.
+- Pictures: `ONE=shapes,west,g5 node tools/shot.mjs world-page --steps src/world/round3.mjs`.
+<!-- world -->
+
+### Added by art after task #18
+- A part may hang on another: `on: 'dog'`. `motion()` then gives `{ matrix }` for it and `pose()` understands that, so whoever uses `pose()` need not change.
+- Spots with `every`, `at` work for `TIMED` (people.js): jump kick tennis raise cheer wave sway hammer eat dig sweep cook wash hug.
+- `fountain` is now only a thing (3 x 3, 400, comes with the task as before); the old model is gone from models.js.
+- `model('town:trampoline')`, `model('town:bikerack')` are the neighbours' ones; the bare names are the things a child can place, whose moving parts are not in `model()`.
+
+**Walking (rules, after round 3).** `nextCell` never uses a room as a passage: a path enters a room only when the goal is in it or the walker starts in it; stairs are free. Only when there is no other way (a room behind a room) it goes through.
+- After round 3: something nobody has looked at yet is looked at first (new things within the next break; after loading everything is new). A thing whose own `use.spots` are all blocked is looked at from the nearest free cell. Parents wait beside the path and along the edge of the lot and walk round everything that stands or lies in the yard.
+<!-- sim -->
