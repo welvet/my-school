@@ -10,11 +10,13 @@ const wild = (x, z) => smooth(.5, 9, lot(x, z)) * smooth(0, 5, Math.max(ROAD[0] 
 const hills = (x, z) => .5 + sin(x * .13 + 1.2) * sin(z * .17 + .5) * .75 + sin(x * .27 - z * .11) * .35
   + smooth(-22, -44, z) * (3.6 + 1.6 * sin(x * .09)) + smooth(-9, -34, x) * 1.7 + smooth(60, 84, x) * 2 + smooth(48, 62, z) * (1.2 + .5 * sin(x * .12));
 const raw = (x, z) => wild(x, z) * hills(x, z);
+// the cycle path behind the school lies as level as a street
+const track = (x, z) => 1 - (1 - smooth(1, 2.6, Math.abs(z + 1.7))) * smooth(-9.5, -6.5, x) * (1 - smooth(45, 48, x));
 const pads = PLACES.map(p => { const c = Math.abs(sin(p.rot)) > .7, w = (c ? p.d : p.w) / 2, d = (c ? p.w : p.d) / 2; return { x0: p.x - w, x1: p.x + w, z0: p.z - d, z1: p.z + d, y: p.key === 'station' ? 0 : raw(p.x, p.z) }; });
 // outside the fence; never changes
 function land(x, z) {
   let h = raw(x, z); for (const p of pads) if (x > p.x0 - 3 && x < p.x1 + 3 && z > p.z0 - 3 && z < p.z1 + 3) h += (p.y - h) * (1 - smooth(0, 3, away(x, z, p.x0, p.z0, p.x1, p.z1)));
-  h *= smooth(0, 1.4, Math.max(ROAD[0] - z, z - ROAD[1])) * smooth(0, 1.2, Math.max(RAIL[0] - z, z - RAIL[1])); // the street and the railway stay level whatever stands beside them
+  h *= smooth(0, 1.4, Math.max(ROAD[0] - z, z - ROAD[1])) * smooth(0, 1.2, Math.max(RAIL[0] - z, z - RAIL[1]))* track(x, z); // the street, the railway and the cycle path stay level whatever stands beside them
   if (Math.abs(x + 5) < 6 && inStream(z)) h -= .75 * (1 - smooth(.35, 1.9, Math.abs(x - stream(z)))); return h;
 }
 export const water = z => land(stream(z), z) + .3; // the surface of the stream

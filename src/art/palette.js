@@ -1,9 +1,9 @@
 // Every colour of the world in one place: "Summer morning". Why these: wiki/style/colour.md.
 // The larger the area, the calmer its colour. Strong colours belong to things a child can carry.
 export const C = {
-  line: '#f1eee6', porcelain: '#faf8f4', skirting: '#faf8f5', grass: '#9bc286', grassDark: '#70a073', soil: '#9b785b', path: '#e6d5bb', asphalt: '#999491', pavement: '#d4cdc3',
-  sand: '#efd8a4', sky: '#bee6f3', water: '#58bad6', falu: '#a9443c', faluDark: '#89312f', white: '#f9f6f2', yellow: '#f8c653', cream: '#f6e7bf', brick: '#ca7f68',
-  roof: '#877e7c', roofRed: '#b46752', flagBlue: '#346aac', flagYellow: '#f9cf55', red: '#dc4d42', blue: '#3e80c8', teal: '#29868f', orange: '#f4924c', green: '#459f5d',
+  line: '#f1eee6', porcelain: '#faf8f4', skirting: '#f4efe9', grass: '#9bc286', grassDark: '#70a073', soil: '#9b785b', path: '#e6d5bb', asphalt: '#999491', pavement: '#d4cdc3',
+  sand: '#efd8a4', sky: '#bee6f3', water: '#58bad6', falu: '#a9443c', faluDark: '#89312f', white: '#f6f3ee', yellow: '#f8c653', cream: '#f6e7bf', brick: '#ca7f68',
+  roof: '#877e7c', roofRed: '#b06c59', flagBlue: '#346aac', flagYellow: '#f9cf55', red: '#dc4d42', blue: '#3e80c8', teal: '#29868f', orange: '#f4924c', green: '#459f5d',
   wood: '#d5ac7c', woodLight: '#ebd4af', woodDark: '#9b6b4d', metal: '#b2b7c3', metalDark: '#697284', dark: '#30374d', rubber: '#292c40', board: '#366652', glass: '#b1dff7',
   glassDark: '#536c82', leaf: '#609b53', leafLight: '#abbf68', pine: '#44795f', birch: '#f3eee6', rock: '#aaa9b3', floor: '#e8d8c2', wallIn: '#f6eee9', good: '#52ab69',
   bad: '#d9453e',
@@ -24,13 +24,12 @@ export const LOOK = {
   facade: '#f6cf78', facade2: '#edc06b', plinth: '#b08779', glass2: '#94c9e8', waterLight: '#a8dbe6', stones: ['#e0d6c8', '#d7ccbf', '#e7e1d4', '#e0d1c7'],
   back: '#bee6f3', fog: '#cbecf0', sun: '#fff0ac', sunEarly: '#fde8c6', sunLate: '#fdcda0', night: '#8b92e7', snow: '#ebf5fe', shade: '#e3e2ff', bounce: '#f3e1d0', power: 2.08, fill: 1.98,
 };
-// The menus. Every key is a CSS variable (--ink, --board-deep ...). White or chalk words only on board, green, red and blue; ink on all the rest. -side: the lower edge.
+// The menus. Every key is a CSS variable in src/ui/ui.css. Chalk-coloured words only on board, yes, no and blue; ink on all the rest. -side: the lower edge.
 export const UI = {
-  ink: '#343950', paper: '#fcf8f0', side: '#dbcbb5', line: '#e7ddcd', lip: '#f4e6ce', 'lip-side': '#cfb694',
-  quiet: '#e8e0d3', 'quiet-side': '#c8bcaa', 'ink-soft': '#565a6c', board: '#2e5d4a', 'board-deep': '#204938', chalk: '#fbf7ec',
-  frame: '#e0b580', 'frame-side': '#b48457', sun: '#f6cb64', 'sun-side': '#cb923f', yes: '#348149', 'yes-side': '#1d5b30',
-  no: '#c2423b', 'no-side': '#902824', green: '#348149', 'green-side': '#1d5b30', red: '#c2423b', 'red-side': '#902824',
-  blue: '#356daf', 'blue-side': '#224a7f',
+  ink: '#343950', paper: '#fcf8f0', side: '#dbcbb5', lip: '#f4e6ce', 'lip-light': '#faf0de', 'lip-side': '#cfb694',
+  board: '#2e5d4a', deep: '#204938', chalk: '#fbf7ec', chalk2: '#c5dccf', frame: '#e0b580', 'frame-side': '#b48457',
+  sun: '#f6cb64', 'sun-side': '#cb923f', 'sun-in': '#e6ae48', yes: '#33804a', 'yes-side': '#1d5b30', no: '#c2423b', 'no-side': '#902824', blue: '#356daf', 'blue-side': '#224a7f',
+  off: '#e8e0d3', 'off-side': '#c8bcaa', 'off-ink': '#565a6c', shade: '44,46,72',
 };
 // Colours typed by hand in the models are led into the palette: hue -> [chroma allowed, turn of the hue]. Palette colours, white and skin pass untouched.
 const BAND = [[0, .13, 2], [30, .18, -2], [55, .145, 0], [85, .142, 2], [110, .12, 8], [142, .125, 4], [165, .095, 0], [195, .09, 0], [225, .10, -5], [252, .13, 0], [285, .115, 10], [310, .11, 0], [340, .12, 8]], KEEP = new Set(), done = new Map();

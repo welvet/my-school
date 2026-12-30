@@ -5,21 +5,22 @@ import { ITEMS, OUT, ROOMS } from './data.js';
 import { height } from './ground.js';
 import { model, parts, motion, pose, People, personHeight, MAT } from './world/art.js';
 import { Movers } from './world/movers.js';
-import { Batch, Layer, at, time, snow, dusk, popOutMat, DROP, TILE } from './world/mesh.js';
-import { createBuilding, FH, TOP, SLOPE, CAP } from './world/building.js';
+import { Batch, Layer, inHand, at, col, shade, time, snow, dusk, popOutMat, DROP, TILE } from './world/mesh.js';
+import { createBuilding, FH, TOP, SLOPE, CAP, FRONT, IN, stand } from './world/building.js';
 import { createPlace } from './world/place.js';
+import { touch, T as TOUCH, createBits } from './world/touch.js'; import { LOOK, LIGHT, C } from './world/look.js'; import { pad, Shade } from './world/bricks.js'; import { outline } from './world/art.js';
 import { createSky } from './world/sky.js';
 import { guests } from './world/guests.js';
 import { emojiMat } from './world/signs.js';
-import { createHand } from './world/hand.js'; import { onWall, TURN } from './world/hang.js';
+import { createBoards } from './world/chalk.js'; import { createHand } from './world/hand.js'; import { onWall, TURN } from './world/hang.js';
 
 const PITCH = 52 * Math.PI / 180, MIN = 13, MAX = 74, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 export function createWorld(canvas) {
-  const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.info.autoReset = false; let frame = 0, tris = 0;
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe6ee'); scene.fog = new THREE.Fog('#cfe3e2', 90, 190);
+  const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.shadowMap.autoUpdate = false; R.info.autoReset = false; let frame = 0, tris = 0;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(LOOK.back); scene.fog = new THREE.Fog(LOOK.fog, 90, 190);
   const cam = new THREE.PerspectiveCamera(30, 1, 1, 260); cam.rotation.x = -PITCH;
-  const sun = new THREE.DirectionalLight('#fff', 2.6), sky = new THREE.HemisphereLight('#dcecff', '#c9b58e', 1.55); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; scene.add(sun, sun.target, sky);
-  const place = createPlace(scene), building = createBuilding(scene), yard = new Layer(scene, popOutMat), sky2 = createSky(scene), people = new People(scene, 160);
+  const sun = new THREE.DirectionalLight('#fff', LOOK.power), sky = new THREE.HemisphereLight(LOOK.shade, LOOK.bounce, LOOK.fill); sun.castShadow = true; sun.shadow.mapSize.set(LIGHT.shadow, LIGHT.shadow); sun.shadow.radius = LIGHT.blur; sun.shadow.intensity = LIGHT.dark; sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; scene.add(sun, sun.target, sky);
+  const place = createPlace(scene), building = createBuilding(scene), yard = new Layer(scene, popOutMat), sky2 = createSky(scene), people = new People(scene, 160), chalk = createBoards(scene);
   const now = { x: 22, z: 17, y: 0, d: 34 }, goal = { ...now }; let W = 1, H = 1, view = 0, seen = -1, state = null, simNow = null, min = 585, T = 0, lifted = null, liftNow = null, today = null, back = null, yardSig = '', landSig = '', last = { x: 0, z: 0 };
 
   /* ---------- camera ---------- */
@@ -36,7 +37,9 @@ export function createWorld(canvas) {
       if (d >= MAX || box[1] - box[0] <= 2 * (free.r - free.l) && box[3] - box[2] <= 2 * (free.b - free.t)) { goal.x = x; goal.z = z; goal.d = Math.min(d, MAX); return; } }
   }
   function aim() { cam.position.set(now.x, now.y + Math.sin(PITCH) * now.d, now.z + Math.cos(PITCH) * now.d); cam.updateMatrixWorld(); }
-  function resize() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); aim(); }
+  // Weak graphics: when pictures come too slowly for a while, draw fewer pixels (2, 1.5, 1.25, 1), and at the end shadows every second picture
+  let fine = 2, lazy = 1, slow = 0, lastT = 0; function pace() { const t = performance.now(), d = t - lastT; lastT = t; if (d > 120) return; slow = clamp(slow + (d > 19 ? 1 : -.7), 0, 90); if (slow < 90) return; slow = 0; const now = Math.min(devicePixelRatio || 1, fine); if (now > 1) { fine = now > 1.5 ? 1.5 : now > 1.25 ? 1.25 : 1; resize(); } else lazy = 2; }
+  function resize() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, fine)); R.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); aim(); }
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), P = new THREE.Vector3(), V = new THREE.Vector3();
   const shoot = (px, py) => { ray.setFromCamera(v2.set(px / W * 2 - 1, 1 - py / H * 2), cam); return ray.ray; };
   const onPlane = (r, y) => { const t = (y - r.origin.y) / r.direction.y; return [r.origin.x + r.direction.x * t, r.origin.z + r.direction.z * t]; };
@@ -52,7 +55,7 @@ export function createWorld(canvas) {
   // the wall thing whose picture is under the mouse; the one nearest to the child wins
   function hungAt(px, py, f) {
     let best = null; for (const w of L.s.wall) if (w.f === f && !(best && best.z > w.z)) {
-      const inner = L.isFloor(f, w.x + w.dx, w.z + w.dz), low = w.t === 'window' && w.dz >= 0, m = onWall(w, f * FH, inner, inner ? .76 : .46), g = model(w.t); if (!g.boundingBox) g.computeBoundingBox(); const { min: a, max: b } = g.boundingBox, q = [1e9, -1e9, 1e9, -1e9];
+      const inner = L.isFloor(f, w.x + w.dx, w.z + w.dz), low = w.t === 'window' && w.dz >= 0, m = onWall(w, f * FH, inner, inner ? IN : FRONT), g = model(w.t); if (!g.boundingBox) g.computeBoundingBox(); const { min: a, max: b } = g.boundingBox, q = [1e9, -1e9, 1e9, -1e9];
       for (const X of [a.x, b.x]) for (const Y of low ? [w.dz ? .4 : .7, w.dz ? .65 : 1] : [a.y, b.y]) for (const Z of [a.z, b.z]) { const p = V.set(X, Y, Z).applyMatrix4(m), s = project(p.x, p.y, p.z); q[0] = Math.min(q[0], s.px); q[1] = Math.max(q[1], s.px); q[2] = Math.min(q[2], s.py); q[3] = Math.max(q[3], s.py); }
       if (px > q[0] - 3 && px < q[1] + 3 && py > q[2] - 3 && py < q[3] + 3) best = w;
     } return best;
@@ -73,13 +76,22 @@ export function createWorld(canvas) {
 
   /* ---------- things outside: standing ones in one mesh, moving parts apart ---------- */
   const mid = o => { const [w, d] = L.dims(o.t, o.rot || 0); return [o.x + w / 2, o.z + d / 2]; };
-  const yardMovers = new Movers(scene);
+  const sight = new THREE.Frustum(), PM = new THREE.Matrix4(), toSun = new THREE.Vector3(), ball = new THREE.Sphere();
+  const yardMovers = new Movers(scene), box = t => { const g = model(t); if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox; };
+  // a path: a bed of gravel with round ends where it stops, fat stones on it
+  const way = (x, z) => !!L.s.paths[x + ',' + z] || L.isFloor(0, x, z), trodden = (x, z) => [way(x - 1, z), way(x + 1, z), way(x, z - 1), way(x, z + 1)].map(Number).join('');
+  function paving(b, x, z) {
+    const [w, e, n, s] = [way(x - 1, z), way(x + 1, z), way(x, z - 1), way(x, z + 1)], g = .04, x0 = x - (w ? 0 : g), x1 = x + 1 + (e ? 0 : g), z0 = z - (n ? 0 : g), z1 = z + 1 + (s ? 0 : g), R = .3, P = outline([[x0, z0, w || n ? .001 : R], [x1, z0, e || n ? .001 : R], [x1, z1, e || s ? .001 : R], [x0, z1, w || s ? .001 : R]], R), c = col(shade(C.path, .93)), a = b.n;
+    b.vert(x + .5, height(x + .5, z + .5) + .024, z + .5, 0, 1, 0, c); for (const [px, pz, nx, nz] of P) { b.vert(px, height(px, pz) + .024, pz, 0, 1, 0, c); const o = (nx > .5 && e || nx < -.5 && w || nz > .5 && s || nz < -.5 && n) ? 0 : .07; b.vert(px + nx * o, height(px, pz) - .02, pz + nz * o, nx * .8, .6, nz * .8, c); }
+    for (let i = 0; i < P.length; i++) { const p = a + 1 + i * 2, q = a + 1 + (i + 1) % P.length * 2; b.idx.push(a, q, p, p, q, p + 1, q, q + 1, p + 1); }
+    const k = (x * 3 + z) % 4; [[.3, .26, .5, .4], [.79, .26, .32, .4], [.21, .74, .32, .4], [.69, .74, .5, .4]].forEach(([u, v, W, D], i) => pad(b, W, .06, D, x + (k % 2 ? 1 - u : u), height(x + u, z + v) + .004, z + v, LOOK.stones[(i + k) % 4], { r: .024, R: .11, n: 1, nR: 2 })); b.now.b = b.n;
+  }
   function buildYard(animate) {
-    const b = new Batch(), list = [];
-    for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number), n = b.n; b.piece('q' + k, x + .5, height(x + .5, z + .5), z + .5, TILE); const c = (x * 3 + z) % 4; for (const [i, a, e, g, h] of [[0, .03, .03, .62, .47], [1, .66, .03, .97, .47], [2, .03, .51, .36, .97], [3, .4, .51, .97, .97]]) b.box(x + a, -.02, z + e, x + g, .022, z + h, ['#d9cfb9', '#cfc4ac', '#e2d9c6', '#d3c8b2'][(i + c) % 4]); for (let i = n; i < b.n; i++) b.pos[i * 3 + 1] += height(b.pos[i * 3], b.pos[i * 3 + 2]) + .012; } // stones follow the ground
-    for (const o of L.s.out) if (o.id !== lifted) { const [x, z] = mid(o), y = height(x, z) + .012, rot = (o.rot || 0) * TURN; b.piece(`y${o.id}:${o.x},${o.z},${o.rot || 0}`, x, y, z, DROP).geo(model(o.t), at(x, y, z, rot)); list.push({ id: o.id, key: o.t, m: at(x, y, z, rot).clone() }); }
+    const b = new Batch(), list = []; b.shade = new Shade();
+for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q' + k + trodden(x, z), x + .5, height(x + .5, z + .5), z + .5, TILE); paving(b, x, z); }
+    for (const o of L.s.out) if (o.id !== lifted) { const [x, z] = mid(o), y = height(x, z) + .012, rot = (o.rot || 0) * TURN; const B = box(o.t), c = Math.cos(rot), q = Math.sin(rot), u = (B.min.x + B.max.x) / 2, v = (B.min.z + B.max.z) / 2, tree = B.max.y > 1.4 && o.t === 'tree', w = tree ? .5 : Math.min(B.max.x - B.min.x, 3.6), d = tree ? .5 : Math.min(B.max.z - B.min.z, 3.6); b.piece(`y${o.id}:${o.x},${o.z},${o.rot || 0}`, x, y, z, DROP).who(o.id, rot, Math.min(1.2, Math.hypot(B.max.x - B.min.x, B.max.z - B.min.z) / 2.6)).geo(model(o.t), at(x, y, z, rot)); if (B.max.y > .12 && (B.max.x - B.min.x) * (B.max.z - B.min.z) < 9) b.shade.under(x + u * c + v * q, (a, e) => height(a, e) + .012, z - u * q + v * c, w, d, rot, tree ? .75 : 1, tree ? .5 : LIGHT.reach); list.push({ id: o.id, key: o.t, m: at(x, y, z, rot).clone() }); }
     guests().snowmen.forEach((q, i) => { const y = height(q.x, q.z); b.piece(`snowman${i}:${q.x},${q.z}`, q.x, y, q.z, DROP, i * .15).geo(model('snowman'), at(q.x, y + .012, q.z, q.rot)); });
-    yard.set(b, animate); yardMovers.set(list, animate);
+    yard.set(b, animate); yardMovers.set(list, animate, yard.fates);
   }
 
   let elk = null; // the live moose of today: it turns its head end slowly and is not impressed
@@ -109,7 +121,7 @@ export function createWorld(canvas) {
   const ease = t => 1 - (1 - t) ** 2;
 
   /* ---------- what the tool in the hand would do ---------- */
-  const hand = createHand(scene, up), grid = place.grid; let handSig = '', gridOn = false, openNow = '', opened = '';
+  const hand = createHand(scene, up), drawBits = createBits(scene, [C.white, C.woodLight, C.path]), grid = place.grid; let handSig = '', gridOn = false, openNow = '', opened = '';
   // the walls between a room and the piece that would make it bigger
   const between = ({ plan: p, f = 0 }) => { const r = p.ok && p.grow && L.s.rooms.find(q => q.id === p.grow); return r ? p.list.flatMap(([x, z]) => [[0, 1], [1, 0], [-1, 0], [0, -1]].filter(([a, c]) => L.inRoom(r, x + a, z + c)).map(([a, c]) => f + L.edgeKey(x, z, a, c))).join('|') : ''; };
   function ghost(g) {
@@ -117,12 +129,18 @@ export function createWorld(canvas) {
     hand.show(sig ? g : null, last);
   }
 
+  /* ---------- a thing under the mouse rises a little ---------- */
+  let hovered = null, over = null;
+  function hovering(dt) { const v = touch.uniforms.uHover.value; if (over !== hovered) { v.z = Math.max(0, v.z - dt / TOUCH.hover.s * 2); if (!v.z) { over = hovered; const i = L.s.items.find(q => q.id === over), o = !i && L.s.out.find(q => q.id === over), w = !i && !o && L.s.wall.find(q => q.id === over), p = i ? stand(i) : o ? mid(o) : w ? [L.wallMiddle(w).x, L.wallMiddle(w).z] : null; p ? v.set(p[0], p[1], 0, 0) : v.set(-99, 0, 0, 0); } } else if (over != null && !hand.held) v.z += (1 - v.z) * (1 - Math.exp(-dt / (TOUCH.hover.s / 3))); else v.z = 0; }
+  // children nearby look at what is carried past them
+  const watch = all => { const h = hand.held; if (!h || h.x == null) return; for (const a of all) if (a.kind === 'kid' && (a.anim === 'idle' || a.anim === 'stand') && Math.abs(a.x - h.x) < 4 && Math.abs(a.z - h.z) < 4) a.rot = Math.atan2(h.x - a.x, h.z - a.z); };
+
   /* ---------- light: low northern sun going from east to west behind the camera ---------- */
-  const noon = new THREE.Color('#fff6e6'), warm = new THREE.Color('#ffc98a'), dawn = new THREE.Color('#ffe2b8'), day = new THREE.Color('#dcecff'), night = new THREE.Color('#5a74d6');
+  const K = Object.fromEntries(['sun', 'sunEarly', 'sunLate', 'shade', 'night'].map(k => [k, new THREE.Color(LOOK[k])]));
   function light(dt, clock) {
-    const want = clock?.on ? clock.min : 585; min += (want - min) * (1 - Math.exp(-dt * 1.5)); const t = clamp((min - 450) / 450, 0, 1), az = mix(.95, -1.05, t), el = mix(.5, .72, Math.sin(t * Math.PI));
-    sun.color.copy(noon).lerp(t < .5 ? dawn : warm, Math.abs(t - .5) ** 1.6 * 2.6); sun.intensity = mix(2.5, 2.85, Math.sin(t * Math.PI)) * (1 - .7 * dusk.value) * (1 - .12 * snow.value); sky.intensity = 1.55 * (1 - .2 * dusk.value); sky.color.copy(day).lerp(night, dusk.value);
-    const s = clamp(now.d * .55, 12, 40), tx = s * 2 / 2048; sun.shadow.camera.left = sun.shadow.camera.bottom = -s; sun.shadow.camera.right = sun.shadow.camera.top = s; sun.shadow.camera.near = 1; sun.shadow.camera.far = 150; sun.shadow.camera.updateProjectionMatrix();
+    const want = clock?.on ? clock.min : 585; min += (want - min) * (1 - Math.exp(-dt * 1.5)); const t = clamp((min - 450) / 450, 0, 1), az = mix(LIGHT.east, LIGHT.west, t), rise = Math.sin(t * Math.PI), el = mix(LIGHT.low, LIGHT.high, rise);
+    sun.color.copy(K.sun).lerp(t < .5 ? K.sunEarly : K.sunLate, clamp(Math.abs(t - .5) ** 1.6 * 2.6, 0, 1)); sun.intensity = LOOK.power * mix(1, LIGHT.noon, rise) * (1 - .5 * dusk.value); sky.intensity = LOOK.fill; sky.color.copy(K.shade).lerp(K.night, dusk.value);
+    const s = clamp(now.d * .55, 12, 40), tx = s * 2 / LIGHT.shadow; sun.shadow.camera.left = sun.shadow.camera.bottom = -s; sun.shadow.camera.right = sun.shadow.camera.top = s; sun.shadow.camera.near = 1; sun.shadow.camera.far = 150; sun.shadow.camera.updateProjectionMatrix();
     const cx = Math.round(now.x / tx / 8) * tx * 8, cz = Math.round((now.z - 2) / tx / 8) * tx * 8; sun.target.position.set(cx, now.y, cz); sun.position.set(cx + Math.sin(az) * Math.cos(el) * 70, now.y + Math.sin(el) * 70, cz + Math.cos(az) * Math.cos(el) * 70);
   }
 
@@ -135,17 +153,19 @@ export function createWorld(canvas) {
     render(dt, sim) {
       dt = Math.min(dt, .1); T += dt; time.value = T; simNow = sim; if (!L.s) return;
       const fresh = state !== L.s, changed = fresh || seen !== L.version || lifted !== liftNow || opened !== openNow || today !== L.s.today;
-      if (changed) { if (fresh) born.clear(); lifted = liftNow; today = L.s.today; building.lift(lifted); opened = openNow; building.open(opened ? opened.split('|') : []); const y = JSON.stringify([L.s.out, L.s.paths, lifted, guests().snowmen]); if (fresh || y !== yardSig) { yardSig = y; buildYard(true); } const land = JSON.stringify([L.s.floors[0].cells, L.s.out, L.s.paths]); if (fresh || land !== landSig) { landSig = land; place.refresh(); } state = L.s; seen = L.version; }
+      if (changed) { if (fresh) born.clear(); lifted = liftNow; inHand(lifted); today = L.s.today; building.lift(lifted); opened = openNow; building.open(opened ? opened.split('|') : []); const y = JSON.stringify([L.s.out, L.s.paths, lifted, guests().snowmen]); if (fresh || y !== yardSig) { yardSig = y; buildYard(true); } const land = JSON.stringify([L.s.floors[0].cells, L.s.out, L.s.paths]); if (fresh || land !== landSig) { landSig = land; place.refresh(); } state = L.s; seen = L.version; }
       building.update(dt, changed, fresh, now.d); place.update(dt, T); goal.y = level(); drawGuests(dt); dusk.value = sky2.update(dt, now.x, now.y, now.z, now.d); sky2.snowfall(T, snow.value, now.x, now.y, now.z);
       const k = 1 - Math.exp(-dt * 9); for (const i in now) now[i] += (goal[i] - now[i]) * k; aim(); light(dt, sim?.clock);
-      const all = [...(sim?.agents || []), ...place.folk(T)], flat = all.map(a => a.y); // the simulation is flat: lift everybody for the picture only
-      for (const a of all) { a.y = feet(a); if (a.bike) a.bike.y = height(a.bike.x, a.bike.z); } people.update(all, T, visible); all.forEach((a, i) => { a.y = flat[i]; });
+      const all = [...(sim?.agents || []), ...place.folk(T)], flat = all.map(a => a.y), turned = all.map(a => a.rot); watch(all); // the simulation is flat: lift everybody for the picture only
+      for (const a of all) { a.y = feet(a); if (a.bike) a.bike.y = height(a.bike.x, a.bike.z); } people.update(all, T, visible); all.forEach((a, i) => { a.y = flat[i]; a.rot = turned[i]; });
       const used = new Set(), told = id => sim?.moving?.[id]; for (const a of all) if (a.place?.thing) used.add(a.place.thing.id);
-      const busy = (id, key, p) => used.has(id) || key === 'door' && all.some(a => !a.hidden && Math.abs(a.x - p.x) < .8 && Math.abs(a.z - p.z) < .8 && Math.abs(a.y - p.y) < 1); yardMovers.update(told, busy); building.movers(told, busy); drawCars(sim?.vehicles || []); drawLitter(); drawFx(dt);
-      hand.pulse(T); grid.material.opacity += ((gridOn && view === 0 ? .3 : 0) - grid.material.opacity) * k; grid.visible = grid.material.opacity > .01;
-      R.shadowMap.needsUpdate = now.d < 45 || ++frame % 3 === 0; R.info.reset(); R.render(scene, cam); tris += (R.info.render.triangles - tris) * .1; // from far away shadows may be two pictures old
+      const busy = (id, key, p) => used.has(id) || key === 'door' && all.some(a => !a.hidden && Math.abs(a.x - p.x) < .8 && Math.abs(a.z - p.z) < .8 && Math.abs(a.y - p.y) < 1); yardMovers.update(told, busy); building.movers(told, busy); chalk.update(sim?.boards, view, lifted); drawCars(sim?.vehicles || []); drawLitter(); drawFx(dt);
+      hand.pulse(T, dt); drawBits(); hovering(dt); grid.material.opacity += ((gridOn && view === 0 ? .3 : 0) - grid.material.opacity) * k; grid.visible = grid.material.opacity > .01;
+      cam.updateMatrixWorld(); sight.setFromProjectionMatrix(PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); toSun.subVectors(sun.position, sun.target.position).normalize(); for (const m of place.casters) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere); ball.center.addScaledVector(toSun, -4); ball.radius += 4; m.castShadow = sight.intersectsSphere(ball); } // houses out of sight need no shadow
+      pace(); R.shadowMap.needsUpdate = ++frame % (now.d < 45 ? lazy : 3) === 0; R.info.reset(); R.render(scene, cam); tris += (R.info.render.triangles - tris) * .1; // from far away shadows may be two pictures old
     },
-    ground, hit, ghost, fx, resize, people, fit, fireworks: s => sky2.fireworks(s),
+    hover: h => { hovered = h?.id ?? null; }, nope: () => hand.nope(), // the interface says: the mouse is over this thing; a click where it may not land
+    scene, renderer: R, sun, ground, hit, ghost, fx, resize, people, fit, fireworks: s => sky2.fireworks(s),
     pan(dx, dz) { goal.x += dx; goal.z += dz; limit(); },
     zoom(k, px, py) { const d0 = goal.d; goal.d = clamp(goal.d / k, MIN, MAX); if (px != null) { const [wx, wz] = onPlane(shoot(px, py), goal.y), q = 1 - goal.d / d0; goal.x += (wx - goal.x) * q; goal.z += (wz - goal.z) * q; } limit(); },
     focus(x, z) { goal.x = x; goal.z = z; limit(); },

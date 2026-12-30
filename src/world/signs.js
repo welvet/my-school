@@ -1,22 +1,26 @@
 // Small painted boards with words, the only textures in the world.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { cookie } from './art.js';
+import { calm } from './look.js';
+import { popMat } from './mesh.js';
 const cache = new Map();
 // The school font may arrive after the first signs: paint them again then.
 export const fontReady = document.fonts?.load?.('900 92px Nunito', 'SKOLA').then(l => { if (!l.length) return false; cache.clear(); return true; });
-export function board(text, bg = '#ffffff', ink = '#23303c', edge = '#23303c') {
-  const k = text + bg + ink; if (cache.has(k)) return cache.get(k);
-  const c = document.createElement('canvas'), g = c.getContext('2d'), font = '900 92px Nunito, "Arial Rounded MT Bold", Arial, sans-serif'; g.font = font;
-  const w = Math.max(128, Math.ceil(g.measureText(text).width) + 56); c.width = w; c.height = 128; g.font = font;
-  g.fillStyle = edge; g.beginPath(); g.roundRect(0, 0, w, 128, 26); g.fill(); g.fillStyle = bg; g.beginPath(); g.roundRect(8, 8, w - 16, 112, 19); g.fill();
-  g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 70);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const r = { t, ratio: w / 128 }; cache.set(k, r); return r;
+function words(text, ink) {
+  const k = text + ink; if (cache.has(k)) return cache.get(k);
+  const c = document.createElement('canvas'), g = c.getContext('2d'), font = '900 104px Nunito, "Arial Rounded MT Bold", Arial, sans-serif'; g.font = font;
+  const w = Math.ceil(g.measureText(text).width) + 36; c.width = w; c.height = 128; g.font = font; g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 71);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const r = { t, ratio: w / 128 }; cache.set(k, r); return r;
 }
-const geo = new THREE.PlaneGeometry(1, 1);
-export function sign(text, h, bg, ink, edge) {
-  const b = board(text, bg, ink, edge), m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: b.t, transparent: true, alphaTest: .5, toneMapped: false }));
-  m.scale.set(h * b.ratio, h, 1); return m;
+// A painted wooden plaque with a word. Its origin is the middle of its upper edge, there it hangs. size = its width and height
+const wood = new Map(), paint = new Map();
+export function plaque(text, h, bg, ink, edge) {
+  const b = words(text, ink), w = h * Math.max(1.15, b.ratio * .86), k = [w.toFixed(2), h, bg, edge].join(), g = new THREE.Group();
+  if (!wood.has(k)) { const kit = [[w, h, .07, edge, 0, .04], [w - .11, h - .11, .035, bg, .07, .03]].map(([a, c, d, color, z, r]) => { const q = cookie([[-a / 2, -c / 2], [a / 2, -c / 2], [a / 2, c / 2], [-a / 2, c / 2]], d, { r: Math.min(r, d * .48), R: Math.min(.17, c * .3) }).translate(0, -h / 2, z ? z + d / 2 - .012 : d / 2); return tinted(q, color); }); for (const s of [-1, 1]) kit.push(tinted(new THREE.SphereGeometry(.035, 8, 6).translate(s * (w / 2 - .12), -.065, .1).deleteAttribute('uv'), edge)); wood.set(k, mergeGeometries(kit)); }
+  const board = new THREE.Mesh(wood.get(k), popMat), t = new THREE.Mesh(flat, paint.get(b.t) || paint.set(b.t, new THREE.MeshLambertMaterial({ map: b.t, transparent: true })).get(b.t)); board.receiveShadow = t.receiveShadow = true; const q = h * .8; t.scale.set(q * b.ratio, q, 1); t.position.set(0, -h / 2, .1); g.add(board, t); g.userData.size = [w, h]; return g;
 }
+const flat = new THREE.PlaneGeometry(1, 1), tinted = (g, color) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), c = new THREE.Color(calm(color)); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 const emoji = new Map();
 export function emojiMat(icon) {
   if (emoji.has(icon)) return emoji.get(icon);

@@ -1,0 +1,5 @@
+// The same as tools/shot.mjs with steps, on the graphics inside the processor: node src/world/weak.mjs src/world/speed-steps.mjs
+import puppeteer from 'puppeteer-core'; import { page as build } from '../../build.mjs'; import { writeFileSync, mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
+const dir = mkdtempSync(join(tmpdir(), 'school-')), f = join(dir, 'p.html'); writeFileSync(f, await build('world-page'));
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--ignore-gpu-blocklist', '--force_low_power_gpu', '--force-low-power-gpu'], protocolTimeout: 300000 });
+try { const p = await b.newPage(); p.on('pageerror', e => console.log('PAGE ERROR', e.message)); await p.goto(pathToFileURL(f).href); await new Promise(r => setTimeout(r, 1500)); await (await import(pathToFileURL(resolve(process.argv[2])).href)).default(p, n => p.screenshot({ path: `shots/${n}.png` })); } finally { await b.close(); rmSync(dir, { recursive: true, force: true }); }
