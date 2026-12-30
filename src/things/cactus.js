@@ -2,12 +2,17 @@
 export default {
   name: 'Кактус', cost: 25,
   place: 'floor', size: [1, 1], solid: true,
-  model: k => [k.cyl(.27, .2, .28, 0, .14, 0, k.C.brick, { seg: 11 }), k.cyl(.3, .3, .07, 0, .29, 0, k.C.brick, { seg: 11 }), k.cyl(.26, .26, .02, 0, .325, 0, k.C.soil, { seg: 11 }), [0, 1, 2, 3, 4].map(i => k.slab(.07, .07, .015, Math.sin(i * .5 - 1) * .245, .16, Math.cos(i * .5 - 1) * .245, k.C.flagYellow, { ry: i * .5 - 1, rz: Math.PI / 4 }))],
+  model: k => {
+    const { C } = k;
+    return [k.cyl(.32, .23, .3, 0, .16, 0, C.brick, { seg: 18, r: .05 }), k.ring(.3, .055, 0, .31, 0, C.orange, { rx: Math.PI / 2, seg: 8, n: 20 }), k.cyl(.28, .28, .02, 0, .32, 0, C.soil, { seg: 16 }), [-1, 0, 1].map(i => k.pillow(.11, .11, .05, Math.sin(i * .55) * .28, .15, Math.cos(i * .55) * .28, C.flagYellow, { p: 1.8, sx: 7, sy: 5, ry: i * .55 }))];
+  },
   parts: k => {
-    const { C } = k, G = C.leaf, spike = Array.from({ length: 15 }, (_, i) => { const a = i * 2.4, y = .1 + i * .05; return k.slab(.012, .012, .05, Math.sin(a) * .19, y, Math.cos(a) * .19, '#fff', { ry: a }); });
+    const { C } = k, G = C.leaf, q = { own: 1, seg: 10 }, arm = (s, y) => [k.bar([s * .16, y, 0], [s * .33, y + .02, 0], .082, G, q), k.bar([s * .34, y + .02, 0], [s * .35, y + .2, 0], .085, G, q)], cross = (x, y, z) => [-1, 1].map(s => k.slab(.055, .013, .012, x, y, z, C.white, { rz: s * .8 }));
     return {
-      body: { at: [0, .32, 0], model: [k.cyl(.18, .16, .68, 0, .34, 0, G, { seg: 9 }), k.ball(.18, 0, .68, 0, G, { seg: 9 }), [-1, 1].map(s => [k.bar([s * .15, .3 + (s > 0 ? .1 : 0), 0], [s * .32, .32 + (s > 0 ? .1 : 0), 0], .06, G), k.ball(.062, s * .32, .32 + (s > 0 ? .1 : 0), 0, G, { seg: 7 }), k.bar([s * .32, .32 + (s > 0 ? .1 : 0), 0], [s * .33, .56 + (s > 0 ? .1 : 0), 0], .06, G), k.ball(.062, s * .33, .56 + (s > 0 ? .1 : 0), 0, G, { seg: 7 })]), spike, [-1, 1].map(s => [k.ball(.04, s * .035, .43, .175, C.woodDark, { seg: 7, s: [1.2, .7, .7] }), k.cyl(0, .026, .1, s * .105, .45, .165, C.woodDark, { seg: 5, rz: -s * 1.1 })]), [0, 1, 2, 3, 4].map(i => k.ball(.045, .07 + Math.sin(i * 1.257) * .05, .85, Math.cos(i * 1.257) * .05, '#e8488a', { rough: 1 })), k.ball(.035, .07, .875, 0, C.flagYellow, { rough: 1 })] },
-      glasses: { at: [0, .93, .19], model: [[-1, 1].map(s => k.box(.13, .095, .03, s * .08, 0, 0, C.dark, { r: .012 })), k.slab(.06, .022, .02, 0, .02, 0, C.dark), [-1, 1].map(s => k.slab(.045, .014, .006, s * .08 - .02, .02, .018, '#fff', { rz: .6 }))] },
+      body: { at: [0, .32, 0], model: [k.pillow(.5, .92, .44, 0, .4, 0, G, { p: 2.7, sx: 16, sy: 11 }), arm(-1, .3), arm(1, .42), cross(-.13, .3, .215), cross(.1, .22, .215), cross(.02, .7, .185), cross(-.17, .72, .13), cross(.15, .33, .2),
+        k.ring(.062, .015, 0, .42, .2, C.dark, { arc: Math.PI, rz: Math.PI, n: 9, rx: -.1 }), [-1, 1].map(s => k.pillow(.09, .055, .03, s * .13, .43, .195, C.red, { p: 2, sx: 7, sy: 4, ry: s * .4 })),
+        [0, 1, 2, 3, 4].map(i => k.pillow(.13, .07, .13, .06 + Math.sin(i * 1.257) * .08, .88, Math.cos(i * 1.257) * .08, C.red, { p: 2, sx: 7, sy: 4 })), k.ball(.05, .06, .91, 0, C.flagYellow, { seg: 8 })] },
+      glasses: { at: [0, .93, .2], model: [[-1, 1].map(s => [k.box(.19, .15, .055, s * .105, 0, 0, C.dark, { r: .02, R: .055, n: 1 }), k.slab(.07, .02, .006, s * .105 - .03, .03, .03, C.white, { rz: .6 })]), k.slab(.08, .035, .03, 0, .03, 0, C.dark)] },
     };
   },
   move: (t, busy) => { const r = Math.sin(t * (busy ? 7 : 1.5)) * (busy ? .1 : .035), slip = busy ? .5 + Math.sin(t * 3) * .5 : 0; return { body: { rz: r }, glasses: { x: -Math.sin(r) * .61, y: -slip * .06, rz: r, rx: slip * .3 } }; },

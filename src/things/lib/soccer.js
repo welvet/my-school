@@ -1,0 +1,2 @@
+// The white football with dark spots that the goal and the box of balls share.
+export const soccer = (k, r) => [k.ball(r, 0, 0, 0, k.C.white, { seg: 12 }), [[0, 1, 0], [.95, .05, .4], [-.95, .05, .4], [0, .25, .97], [.6, .05, -.8], [-.6, .05, -.8]].map(([x, y, z]) => { const q = r * .95 / Math.hypot(x, y, z); return k.pillow(r * .74, r * .16, r * .74, x * q, y * q, z * q, k.C.dark, { p: 2.2, sx: 7, sy: 4, ry: Math.atan2(x, z), rx: Math.acos(y * q / r / .95) }); })];

@@ -1,22 +1,24 @@
+import { face } from './lib/face.js';
 // Carrots, cabbages, a pumpkin. A rabbit has also signed up for gardening.
 export default {
   name: 'Огород', cost: 35,
   place: 'yard', size: [2, 1], solid: true,
   model: k => {
-    const { C } = k, tuft = (x, y, z) => [-1, 0, 1].map(i => k.cyl(0, .022, .14, x + i * .03, y + .06, z, C.leafLight, { seg: 4, rz: -i * .4 }));
+    const { C } = k, o = { p: 2.3, sx: 8, sy: 5 }, leaves = (x, y, z, q = 1) => [-1, 0, 1].map(i => k.pillow(.055 * q, .19 * q, .05 * q, x + i * .045 * q, y + .08 * q, z, i ? C.leaf : C.leafLight, { p: 2, sx: 5, sy: 4, rz: -i * .5 }));
     return [
-      [-1, 1].map(s => [k.box(1.9, .22, .06, 0, .11, s * .44, C.wood), k.box(.06, .22, .88, s * .93, .11, 0, C.wood), [-1, 1].map(q => k.slab(.08, .27, .08, s * .92, .135, q * .43, C.woodDark))]), k.slab(1.82, .16, .84, 0, .09, 0, C.soil), [-.22, .2].map(z => k.box(1.76, .07, .24, 0, .18, z, '#77563a', { r: .03 })),
-      [-.78, -.58, -.38].map(x => [k.ball(.04, x, .215, .2, C.orange, { seg: 6 }), tuft(x, .23, .2)]),
-      [-.7, -.36].map(x => [k.ball(.11, x, .28, -.22, C.leafLight, { seg: 7 }), [0, 1, 2, 3].map(i => k.ball(.09, x + Math.sin(i * 1.57) * .08, .26, -.22 + Math.cos(i * 1.57) * .08, C.leaf, { rough: 1, s: [1, .8, 1] }))]),
-      [0, 1, 2, 3, 4].map(i => k.ball(.12, .62 + Math.sin(i * 1.257) * .07, .29, -.12 + Math.cos(i * 1.257) * .07, C.orange, { seg: 7 })), k.cyl(.02, .03, .1, .62, .43, -.12, C.leaf, { seg: 5, rz: .3 }), k.slab(.1, .012, .08, .5, .4, -.05, C.leaf, { ry: .5 }),
-      k.slab(.03, .36, .02, .86, .36, .3, C.woodDark), k.slab(.24, .17, .02, .8, .5, .31, '#fff'), k.cyl(.035, .004, .11, .79, .49, .325, C.orange, { seg: 5, rz: .3 }), k.slab(.06, .025, .01, .77, .55, .325, C.leaf),
+      [-1, 1].map(s => [k.box(1.92, .26, .13, 0, .13, s * .42, C.wood, { r: .05, n: 1 }), k.box(.13, .26, .8, s * .89, .13, 0, C.wood, { r: .05, n: 1 })]), [-1, 1].map(s => [-1, 1].map(b => k.cyl(.085, .09, .31, s * .87, .155, b * .4, C.woodDark, { seg: 6 }))),
+      k.slab(1.74, .16, .76, 0, .1, 0, C.soil), [-.2, .2].map(z => k.pillow(1.7, .14, .3, 0, .19, z, C.soil, { p: 4, sx: 8, sy: 3 })),
+      [-.72, -.46, -.2].map(x => [k.pillow(.12, .1, .12, x, .26, .2, C.orange, { p: 2, sx: 6, sy: 3 }), leaves(x, .28, .2)]),
+      // cabbages, and a pumpkin that is proud of itself
+      [-.66, -.28].map(x => [k.pillow(.24, .22, .24, x, .32, -.2, C.leafLight, o), [0, 1, 2, 3].map(i => k.pillow(.2, .17, .09, x + Math.sin(i * 1.57 + .4) * .115, .29, -.2 + Math.cos(i * 1.57 + .4) * .115, C.leaf, { p: 2.2, sx: 6, sy: 4, ry: i * 1.57 + .4, rx: .3 }))]),
+      [0, 1, 2, 3, 4, 5].map(i => k.pillow(.23, .34, .23, .55 + Math.sin(i * 1.047) * .1, .36, -.04 + Math.cos(i * 1.047) * .09, C.orange, { p: 2.3, sx: 7, sy: 5 })), k.bar([.55, .5, -.04], [.58, .62, -.05], .04, C.leaf, { own: 1, t2: .03, seg: 6 }), face(k, .55, .4, .158, .3, { nose: false }), k.pillow(.16, .05, .12, .45, .54, -.03, C.leaf, { p: 2.2, sx: 6, sy: 4, ry: .5 }),
     ];
   },
   parts: k => {
-    const { C } = k, F = '#a89278';
+    const { C } = k, F = C.rock, leaves = (x, y, z, q) => [-1, 0, 1].map(i => k.pillow(.055 * q, .19 * q, .05 * q, x + i * .045 * q, y + .08 * q, z, i ? C.leaf : C.leafLight, { p: 2, sx: 5, sy: 4, rz: -i * .5 })), o = { p: 2.3, sx: 8, sy: 5 };
     return {
-      rabbit: { at: [.08, .16, -.2], model: [k.ball(.1, 0, .03, 0, F, { seg: 8 }), k.ball(.095, 0, .16, .02, F, { seg: 8 }), k.ball(.04, 0, .135, .1, '#fff', { seg: 6 }), k.ball(.014, 0, .155, .137, '#e35d7b', { rough: 1 }), k.slab(.03, .03, .01, 0, .1, .135, '#fff'), [-1, 1].map(s => [k.ball(.045, s * .045, .32, 0, F, { seg: 6, s: [.7, 2.4, .5] }), k.ball(.028, s * .045, .32, .013, '#f0a9b0', { seg: 5, s: [.6, 2.4, .5] }), k.ball(.015, s * .045, .19, .095, C.dark, { rough: 1 })])] },
-      carrot: { at: [.2, .2, .2], model: [k.cyl(.065, .008, .32, 0, -.1, 0, C.orange, { seg: 7 }), [-1, 0, 1].map(i => k.cyl(0, .025, .18, i * .035, .12, 0, C.leafLight, { seg: 4, rz: -i * .4 }))] },
+      rabbit: { at: [.1, .16, -.2], model: [k.pillow(.24, .2, .2, 0, .04, 0, F, { ...o, sy: 5 }), k.pillow(.27, .24, .22, 0, .2, .02, F, o), k.pillow(.14, .1, .07, 0, .17, .12, C.white, { ...o, sx: 7, sy: 4 }), [-1, 1].map(s => [k.pillow(.085, .25, .06, s * .065, .39, 0, F, { ...o, sx: 7, sy: 5, rz: -s * .15 }), k.pillow(.045, .17, .03, s * .065, .385, .025, C.brick, { p: 2.2, sx: 6, sy: 4, rz: -s * .15 }), k.pillow(.08, .06, .08, s * .08, .11, .12, F, { p: 2.2, sx: 6, sy: 4 })]), face(k, 0, .235, .128, .24, { nose: C.red, mouth: false }), k.slab(.035, .04, .012, 0, .14, .155, C.porcelain)] },
+      carrot: { at: [.2, .2, .2], model: [k.pillow(.17, .14, .17, 0, .03, 0, C.orange, { p: 2.2, sx: 8, sy: 4 }), k.bar([0, .02, 0], [0, -.17, 0], .075, C.orange, { own: 1, t2: .025, seg: 8 }), leaves(0, .07, 0, 1.2)] },
     };
   },
   move: (t, busy) => { const up = Math.max(0, Math.min(1, Math.sin(t * .8) * 3)); return { rabbit: busy ? { y: -.36, s: .8 } : { y: (up - 1) * .36, ry: Math.sin(t * 1.7) * .6, s: up ? 1 : .8 }, carrot: busy ? { y: Math.max(0, Math.sin(t * 2.2)) * .5, ry: t * 4 } : {} }; },

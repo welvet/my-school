@@ -1,15 +1,16 @@
+import { soccer } from './lib/soccer.js';
 // A basket of balls and one loose ball. Two children kick it to each other.
 export default {
   name: 'Мячи', cost: 40,
   place: 'yard', size: [3, 2],
   model: k => {
-    const { C } = k, R = k.random(6);
+    const { C } = k, q = { own: 1, seg: 7 }, z = -.62;
     return [
-      [-1, 1].map(a => [-1, 1].map(b => k.bar([a * .3, 0, -.7 + b * .2], [a * .34, .5, -.7 + b * .23], .02, C.metalDark))), [.12, .3, .48].map(y => [[-1, 1].map(s => k.bar([-.33, y, -.7 + s * .22], [.33, y, -.7 + s * .22], .014, C.metal)), [-1, 1].map(s => k.bar([s * .33, y, -.92], [s * .33, y, -.48], .014, C.metal))]),
-      [C.red, '#ffffff', C.flagYellow, C.blue, C.orange, C.green, '#ffffff'].map((c, i) => k.ball(.13, -.2 + (i % 3) * .2, .16 + Math.floor(i / 3) * .2, -.7 + (R() - .5) * .14, c, { seg: 9 })),
+      k.box(.94, .1, .62, 0, .1, z, C.blue, { r: .045, R: .16, n: 1 }), [-1, 1].map(s => k.box(.98, .2, .1, 0, .24, z + s * .28, C.blue, { r: .045, n: 1 })), [-1, 1].map(s => k.box(.1, .2, .62, s * .45, .24, z, C.blue, { r: .045, n: 1 })), [-1, 1].map(a => [-1, 1].map(b => k.ball(.065, a * .36, .06, z + b * .2, C.dark, { seg: 7 }))), k.bar([-.47, .33, z], [-.56, .66, z], .04, C.metal, q), k.bar([-.56, .66, z - .16], [-.56, .66, z + .16], .045, C.red, q), k.box(.36, .13, .03, 0, .245, z + .335, C.white, { r: .01, R: .05, n: 1, nR: 1 }), k.text('BOLL', 0, .245, z + .352, .016, C.dark),
+      [[-.27, .3, -.1, C.red], [.0, .3, -.12, C.flagYellow], [.27, .3, -.1, C.green], [-.24, .32, .13, C.orange], [.05, .34, .12, C.teal], [.29, .3, .12, C.red], [-.08, .5, 0, C.white], [.2, .49, -.02, C.orange]].map(([x, y, a, c], i) => [k.ball(.15, x, y, z + a, c, { seg: 9 }), i % 3 === 0 ? k.ring(.147, .014, x, y, z + a, C.white, { rx: 1 + i * .3, ry: i, seg: 5, n: 12 }) : []]),
     ];
   },
-  parts: k => ({ ball: { at: [0, .13, .35], model: [k.ball(.13, 0, 0, 0, '#ffffff', { seg: 12 }), [[0, 1, 0], [.9, -.2, .3], [-.9, -.2, .3], [0, -.2, 1], [.4, -.3, -.9], [-.4, -.4, -.8]].map(([x, y, z]) => k.ball(.05, x * .092, y * .092, z * .092, k.C.dark, { rough: 1 }))] } }),
+  parts: k => ({ ball: { at: [0, .16, .35], model: soccer(k, .16) } }),
   // there and back again in 2 seconds, low bounces
   move: (t, busy) => { if (!busy) return { ball: {} }; const u = t % 2, a = u < 1 ? u : 2 - u; return { ball: { x: -.85 + a * 1.7, y: Math.abs(Math.sin(u * Math.PI)) * .32, rz: -a * 9 } }; },
   use: { spots: [{ x: -1.15, z: .35, rot: Math.PI / 2, anim: 'kick', every: 2, at: 0 }, { x: 1.15, z: .35, rot: -Math.PI / 2, anim: 'kick', every: 2, at: 1 }], seconds: 8, icon: '⚽', say: ['Лови!', 'Мне!'] },

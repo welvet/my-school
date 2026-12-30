@@ -127,3 +127,5 @@
 - 2026-12-30T23:37:27 people finished #27
 - 2026-12-30T23:37:39 world added to wiki/requests.md
 - 2026-12-30T23:40:38 people noted on #27
+- 2026-12-30T23:45:11 decor finished #26
+- 2026-12-30T23:45:11 decor added to wiki/requests.md

@@ -1,22 +1,22 @@
+import { face } from './lib/face.js';
 // The lost-property box. A forgotten teddy looks out: is anybody coming for me?
 export default {
   name: 'Потеряшки', cost: 20,
   place: 'floor', size: [1, 1], solid: true,
   model: k => {
-    const { C } = k;
+    const { C } = k, n = { n: 1, nR: 1 };
     return [
-      k.slab(.8, .04, .56, 0, .03, 0, C.wood), [.1, .24, .38].map(y => [[-1, 1].map(s => k.slab(.84, .11, .03, 0, y, s * .29, s > 0 ? C.woodLight : C.wood)), [-1, 1].map(s => k.slab(.03, .11, .56, s * .4, y, 0, C.woodLight))]), [-1, 1].map(a => [-1, 1].map(b => k.slab(.05, .46, .05, a * .4, .23, b * .28, C.woodDark))),
-      k.slab(.26, .26, .012, -.16, .25, .312, '#fff'), k.ring(.05, .016, -.16, .28, .322, C.red, { arc: Math.PI * 1.35, rz: -.75, seg: 4, n: 9 }), k.slab(.03, .06, .014, -.16, .22, .322, C.red), k.slab(.03, .03, .014, -.16, .16, .322, C.red),
-      k.slab(.74, .1, .5, 0, .34, 0, C.blue), k.ball(.14, -.25, .4, -.1, C.orange, { rough: 2, s: [1.3, .7, 1] }), k.ball(.13, .1, .4, .14, C.green, { rough: 2, s: [1.4, .7, 1] }),
-      // boot, umbrella, mitten on the edge, long scarf over the side
-      k.cyl(.065, .06, .22, .27, .55, -.12, C.red, { seg: 8, rz: -.25 }), k.box(.18, .09, .11, .32, .43, -.12, C.red, { r: .03 }), k.bar([-.3, .35, -.18], [-.42, .92, -.22], .014, C.woodDark), k.cyl(.02, .07, .36, -.365, .67, -.2, C.teal, { seg: 7, rz: .2 }), k.ring(.04, .013, -.46, .92, -.22, C.woodDark, { arc: Math.PI, seg: 4, n: 7 }),
-      [0, 1, 2, 3, 4].map(i => k.slab(.13, .075, .025, .2, .44 - i * .075, .325, i % 2 ? '#fff' : C.red)), k.slab(.13, .025, .16, .2, .47, .24, '#fff'),
-      k.box(.1, .13, .05, -.31, .5, .27, C.flagYellow, { r: .03 }), k.box(.04, .07, .045, -.24, .49, .27, C.flagYellow, { r: .015 }), k.slab(.09, .03, .055, -.31, .43, .27, C.blue),
+      [.13, .33].map((y, i) => [[-1, 1].map(s => k.box(.88, .18, .09, 0, y, s * .29, i ? C.woodLight : C.wood, { r: .035, ...n })), [-1, 1].map(s => k.box(.09, .18, .56, s * .41, y, 0, i ? C.woodLight : C.wood, { r: .035, ...n }))]), [-1, 1].map(a => [-1, 1].map(b => k.bar([a * .41, .05, b * .29], [a * .41, .45, b * .29], .062, C.woodDark, { own: 1, seg: 7 }))),
+      k.box(.3, .32, .03, -.17, .25, .345, C.white, { r: .01, R: .05, n: 1, nR: 2 }), k.text('?', -.17, .25, .368, .046, C.red),
+      k.slab(.76, .06, .5, 0, .3, 0, C.blue), k.pillow(.4, .24, .32, -.22, .38, .06, C.orange, { p: 2.5, sx: 9, sy: 6 }), k.pillow(.4, .22, .3, .16, .38, .13, C.green, { p: 2.5, sx: 9, sy: 6 }),
+      // boot, umbrella, mitten on the edge, scarf over the side
+      k.box(.15, .27, .15, .28, .56, -.12, C.red, { r: .05, R: .07, rz: -.25, n: 1 }), k.pillow(.27, .14, .16, .33, .43, -.1, C.red, { p: 3, sx: 8, sy: 5 }), k.bar([-.29, .4, -.16], [-.38, .8, -.2], .085, C.teal, { own: 1, t2: .035, seg: 8 }), k.bar([-.38, .8, -.2], [-.41, .93, -.21], .022, C.woodDark, { own: 1, seg: 6 }), k.ring(.05, .022, -.46, .94, -.21, C.woodDark, { arc: Math.PI, n: 7 }),
+      [0, 1, 2].map(i => k.box(.19, .11, .05, .2, .42 - i * .1, .36, i % 2 ? C.white : C.red, { r: .02, ...n })), k.box(.19, .06, .2, .2, .455, .28, C.white, { r: .025, ...n }), k.pillow(.15, .2, .1, -.32, .53, .28, C.flagYellow, { p: 2.6, sx: 8, sy: 5 }), k.pillow(.07, .11, .08, -.22, .5, .28, C.flagYellow, { p: 2.4, sx: 6, sy: 4, rz: -.5 }),
     ];
   },
   parts: k => {
-    const { C } = k, F = '#c58a4c';
-    return { teddy: { at: [-.02, .3, -.02], model: [k.ball(.12, 0, .02, 0, F, { seg: 8 }), k.ball(.115, 0, .19, 0, F, { seg: 9 }), k.ball(.05, 0, .17, .095, C.woodLight, { seg: 7 }), k.ball(.018, 0, .185, .14, C.dark, { rough: 1 }), [-1, 1].map(s => [k.ball(.045, s * .09, .285, 0, F, { seg: 6 }), k.ball(.018, s * .045, .22, .1, C.dark, { rough: 1 }), k.bar([s * .09, .08, .03], [s * .16, .2, .08], .035, F, { seg: 6 })]), k.slab(.05, .05, .02, .06, .25, .085, C.red, { rz: .3, rx: -.4 })] } };
+    const { C } = k, F = C.woodDark, o = { p: 2.4, sx: 9, sy: 6 };
+    return { teddy: { at: [-.02, .3, -.04], model: [k.pillow(.25, .24, .2, 0, .02, 0, F, { ...o, sy: 5 }), k.pillow(.32, .28, .26, 0, .22, 0, F, { ...o, sx: 11, sy: 7 }), k.pillow(.15, .11, .08, 0, .19, .12, C.woodLight, { ...o, sx: 8, sy: 5 }), [-1, 1].map(s => [k.pillow(.13, .13, .07, s * .13, .35, 0, F, { p: 2, sx: 7, sy: 5 }), k.bar([s * .11, .06, .04], [s * .2, .2, .1], .05, F, { own: 1, seg: 7 })]), face(k, 0, .265, .125, .26, { cheeks: false })] } };
   },
   move: (t, busy) => busy ? { teddy: { y: .16 + Math.abs(Math.sin(t * 6)) * .1, rz: Math.sin(t * 6) * .2 } } : { teddy: { y: Math.max(-.1, Math.min(.16, Math.sin(t * .9) * .4)), ry: Math.sin(t * .9 + 1) * .7 } },
   use: { spots: [{ x: -.2, z: .8, rot: Math.PI, anim: 'wash' }, { x: .85, z: .1, rot: -Math.PI / 2, anim: 'raise' }], seconds: 5, icon: '🧤', say: ['Моя варежка!', 'Чей сапог?'] },

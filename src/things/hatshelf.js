@@ -3,15 +3,15 @@ export default {
   name: 'Вешалка', cost: 30,
   place: 'wall', size: [2],
   model: k => {
-    const { C } = k, coat = (x, c, s) => [k.box(.24, .4, .1, x, .86, .12, c, { r: .03, top: [.7, .8] }), [-1, 1].map(q => k.bar([x + q * .09, 1, .12], [x + q * .15, .74, .13], .035, c)), k.slab(.015, .38, .01, x, .85, .175, s), k.ball(.05, x, 1.06, .1, s, { rough: 1 })];
-    const hat = (x, c, p) => [k.ball(.115, x, 1.36, .15, c, { seg: 8, s: [1, .8, 1] }), k.cyl(.12, .12, .05, x, 1.31, .15, p, { seg: 8 }), k.ball(.04, x, 1.47, .15, p, { rough: 1 })];
+    const { C } = k, q = { n: 1, nR: 1 }, coat = (x, c, s) => [k.box(.34, .46, .17, x, .83, .13, c, { r: .07, R: .1, top: [.72, .85], n: 1 }), [-1, 1].map(a => k.bar([x + a * .12, .98, .13], [x + a * .2, .7, .17], .055, c, { own: 1, seg: 7 })), k.pillow(.2, .09, .16, x, 1.07, .13, s, { p: 2.4, sx: 9, sy: 4 }), [0, 1].map(i => k.disc(.026, x, .9 - i * .14, .222, s, { seg: 8 }))];
+    const hat = (x, c, p) => [k.pillow(.32, .28, .28, x, 1.43, .19, c, { p: 2.3, sx: 10, sy: 6 }), k.ring(.135, .045, x, 1.36, .19, p, { rx: Math.PI / 2, seg: 6, n: 10, s: [1.05, .95, 1] }), k.ball(.07, x, 1.6, .19, p, { seg: 8 })];
+    const boot = (x, c) => [-1, 1].map(s => [k.cyl(.058, .055, .17, x + s * .08, .33, .13, c, { r: 0 }), k.pillow(.125, .11, .23, x + s * .08, .26, .19, c, { p: 2.6, sx: 7, sy: 4 }), k.disc(.043, x + s * .08, .417, .13, C.dark, { rx: -Math.PI / 2, seg: 9 })]);
     return [
-      k.slab(1.9, .06, .04, 0, 1.1, .02, C.wood), [0, 1, 2].map(i => k.bar([-.95, 1.27, .05 + i * .1], [.95, 1.27, .05 + i * .1], .014, C.metal)), [-.9, 0, .9].map(x => [k.slab(.03, .26, .03, x, 1.2, .02, C.metalDark), k.bar([x, 1.1, .02], [x, 1.27, .27], .012, C.metalDark)]),
-      [-.75, -.45, -.15, .15, .45, .75].map(x => k.bar([x, 1.1, .04], [x, 1.07, .1], .014, C.metalDark)),
-      coat(-.75, C.red, '#fff'), coat(-.45, C.blue, C.flagYellow), coat(.15, C.green, C.orange), coat(.75, C.flagYellow, C.blue),
-      hat(-.7, C.teal, '#fff'), hat(-.05, C.red, C.flagYellow), hat(.35, C.flagBlue, C.red), k.cyl(.1, .13, .1, .74, 1.34, .15, C.woodDark, { seg: 10 }), k.cyl(.17, .17, .015, .74, 1.29, .15, C.woodDark, { seg: 12 }),
-      k.slab(1.9, .04, .3, 0, .16, .16, C.woodLight), [-.85, .85].map(x => k.slab(.04, .16, .28, x, .08, .16, C.woodDark)),
-      [[-.7, C.flagYellow], [-.3, C.red], [.2, C.teal], [.62, C.dark]].map(([x, c]) => [-1, 1].map(s => [k.cyl(.04, .04, .15, x + s * .06, .26, .12, c, { seg: 7 }), k.box(.075, .06, .15, x + s * .06, .21, .16, c, { r: .02 })])),
+      k.box(1.94, .16, .08, 0, 1.08, .04, C.woodLight, { r: .035, ...q }), k.box(1.94, .09, .32, 0, 1.27, .19, C.wood, { r: .04, R: .1, n: 1 }), k.bar([.32, 1.1, .06], [.32, 1.12, .17], .035, C.red, { own: 1, seg: 7 }),
+      coat(-.62, C.red, C.flagYellow), coat(-.02, C.blue, C.white), coat(.64, C.flagYellow, C.teal), hat(-.6, C.teal, C.white), hat(-.08, C.orange, C.flagYellow),
+      // a forgotten mitten pair and a straw hat
+      k.pad(.44, .06, .32, .56, 1.34, .19, C.sand, { R: .16, r: .025, nR: 3 }), k.pillow(.25, .2, .22, .56, 1.42, .19, C.sand, { p: 2.6, sx: 10, sy: 6 }), k.cyl(.125, .13, .045, .56, 1.38, .19, C.red, { seg: 12, open: 1 }),
+      k.box(1.94, .1, .36, 0, .16, .2, C.woodLight, { r: .045, R: .1, n: 1 }), [-.8, .8].map(x => k.box(.12, .14, .28, x, .07, .19, C.woodDark, { r: 0 })), boot(-.6, C.green), boot(.0, C.red), boot(.55, C.blue),
     ];
   },
   use: { spots: [{ x: -.45, z: .45, rot: Math.PI, anim: 'raise' }, { x: .45, z: .45, rot: Math.PI, anim: 'raise' }], seconds: 2, icon: '🧢', say: ['Где моя шапка?'] },

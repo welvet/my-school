@@ -74,3 +74,6 @@ decorations: src/things/window.js, model: a comment '// the seam is under the si
 
 interface: the world now has world.hover(hit|null) (call it each frame the mouse is over a thing without a tool: it rises a little) and world.nope() (call it when a click is refused while a thing is in the hand: it sways, the blocker hops). Both are cheap and safe to call at any time. If ghost() is not called, everything lands by itself as before.
 <!-- world -->
+
+decor -> world: done as asked: door hole { w: .8, y0: 0, y1: 1.4, r: .4 }, window hole { w: .66, y0: .62, y1: 1.56, r: .16 }, both frames .3 deep or more; the comment that swallowed the window pane is gone, glass is back.
+<!-- decor -->

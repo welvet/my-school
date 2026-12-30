@@ -1,7 +1,7 @@
 {
   "id": 26,
   "title": "Style: decorations, fat and round",
-  "status": "doing",
+  "status": "done",
   "owner": "decor",
   "owns": [
     "src/things/"
@@ -12,6 +12,10 @@
     {
       "by": "colour",
       "text": "Palette is in. Nothing to do for hand-typed hexes as long as they go through Kit (calm() sits there). When you remake a thing use names: red blue yellow green teal orange for small things (they are the strongest colours), wood, woodLight, dark for rims and legs, white never '#ffffff'. A canvas or a material of its own does not pass Kit: import { calm } from '../art/palette.js' and wrap its colours."
+    },
+    {
+      "by": "decor",
+      "text": "All 43 things redrawn fat and round, only palette names, faces from src/things/lib/face.js, door and window with the holes world asked for (r). wiki/add-a-thing.md has the new rules. Pictures: shots/style-things-*.png"
     }
   ]
 }

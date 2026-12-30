@@ -3,16 +3,17 @@ export default {
   name: 'Майский шест', cost: 90,
   place: 'yard', size: [3, 3],
   model: k => {
-    const { C } = k, F = [C.red, C.flagYellow, '#fff', C.blue, '#e8488a'], R = k.random(5);
+    const { C } = k, F = [C.red, C.flagYellow, C.white, C.blue, C.orange], fl = (x, y, z, c, q = 1, o = {}) => k.pillow(.13 * q, .1 * q, .13 * q, x, y, z, c, { p: 2, sx: 6, sy: 3, ...o });
     return [
-      k.cyl(.3, .34, .08, 0, .04, 0, C.rock, { seg: 10 }), k.bar([0, .05, 0], [0, 2.75, 0], .075, C.leaf, { seg: 8 }), k.bar([-.86, 2.15, 0], [.86, 2.15, 0], .06, C.leaf), [-1, 1].map(s => k.bar([0, 2.6, 0], [s * .82, 2.15, 0], .035, C.leafLight, { seg: 5 })), Array.from({ length: 13 }, (_, i) => k.ball(.09, (R() - .5) * .08, .35 + i * .185, (R() - .5) * .08, i % 3 ? C.leaf : C.leafLight, { rough: 1 })),
-      Array.from({ length: 11 }, (_, i) => k.ball(.045, Math.sin(i * 2.2) * .1, .5 + i * .2, Math.abs(Math.cos(i * 2.2)) * .06 + .06, F[i % 5], { rough: 1 })), [-.6, -.3, .3, .6].map((x, i) => k.ball(.05, x, 2.17, .06, F[i], { rough: 1 })),
-      k.slab(.16, .24, .015, -.09, 2.88, 0, C.flagBlue, { rz: .5 }), k.slab(.16, .24, .015, .09, 2.88, 0, C.flagYellow, { rz: -.5 }), k.ball(.07, 0, 2.78, 0, C.red, { seg: 7 }),
-      Array.from({ length: 9 }, (_, i) => { const a = i * .7 + .2, r = .5 + R() * .25; return k.ball(.045, Math.sin(a) * r, .04, Math.cos(a) * r, F[i % 5], { rough: 1 }); }),
+      k.cyl(.36, .42, .14, 0, .07, 0, C.rock, { seg: 18, r: .05 }), k.bar([0, .1, 0], [0, 2.7, 0], .1, C.leaf, { own: 1, seg: 10 }), k.bar([-.88, 2.15, 0], [.88, 2.15, 0], .085, C.leaf, { own: 1, seg: 9 }), [-1, 1].map(s => k.bar([0, 2.62, 0], [s * .8, 2.17, 0], .055, C.leafLight, { own: 1, seg: 7 })),
+      // a ribbon winds up the pole, flowers sit between
+      Array.from({ length: 5 }, (_, i) => k.ring(.105, .038, 0, .4 + i * .36, 0, i % 2 ? C.flagYellow : C.white, { rx: Math.PI / 2 + .35, seg: 6, n: 10 })), Array.from({ length: 5 }, (_, i) => fl(Math.sin(i * 1.3) * .08, .58 + i * .36, .1, F[i], 1.15)), [-.62, -.32, .32, .62].map((x, i) => fl(x, 2.19, .075, F[i], 1.3)),
+      k.box(.24, .32, .06, -.12, 2.95, 0, C.flagBlue, { rz: .5, r: .025, n: 1, nR: 1 }), k.box(.24, .32, .06, .12, 2.95, 0, C.flagYellow, { rz: -.5, r: .025, n: 1, nR: 1 }), k.ball(.12, 0, 2.78, 0, C.red, { seg: 9 }),
+      Array.from({ length: 7 }, (_, i) => { const a = i * .9 + .2, r = .58 + (i % 3) * .11; return [k.pillow(.17, .06, .17, Math.sin(a) * r, .02, Math.cos(a) * r, C.leaf, { p: 2, sx: 6, sy: 3 }), fl(Math.sin(a) * r, .07, Math.cos(a) * r, F[i % 5])]; }),
     ];
   },
   parts: k => {
-    const { C } = k, F = [C.red, C.flagYellow, '#fff', C.blue], wreath = s => ({ at: [s * .72, 2.12, 0], model: [k.ring(.21, .05, 0, -.32, 0, C.leaf, { seg: 5, n: 12 }), Array.from({ length: 6 }, (_, i) => k.ball(.045, Math.sin(i * 1.05) * .21, -.32 + Math.cos(i * 1.05) * .21, .04, F[i % 4], { rough: 1 })), k.slab(.03, .12, .02, 0, -.06, 0, C.red), k.slab(.035, .3, .01, -.03, -.66, 0, C.flagBlue), k.slab(.035, .26, .01, .03, -.64, 0, C.flagYellow)] });
+    const { C } = k, F = [C.red, C.flagYellow, C.white, C.blue], wreath = s => ({ at: [s * .72, 2.12, 0], model: [k.ring(.21, .075, 0, -.34, 0, C.leaf, { seg: 7, n: 14 }), Array.from({ length: 6 }, (_, i) => k.pillow(.12, .12, .09, Math.sin(i * 1.05) * .21, -.34 + Math.cos(i * 1.05) * .21, .06, F[i % 4], { p: 2, sx: 6, sy: 3 })), [-1, 1].map(a => k.pillow(.14, .11, .07, a * .065, -.66, .03, C.red, { p: 2, sx: 6, sy: 4, rz: a * .5 })), k.box(.065, .28, .04, -.055, -.81, 0, C.flagBlue, { r: 0, rz: -.12 }), k.box(.065, .24, .04, .055, -.79, 0, C.flagYellow, { r: 0, rz: .12 })] });
     return { left: wreath(-1), right: wreath(1) };
   },
   move: (t, busy) => ({ left: { rz: Math.sin(t * (busy ? 4 : 1.3)) * (busy ? .3 : .1), ry: Math.sin(t * .8) * .4 }, right: { rz: Math.sin(t * (busy ? 4 : 1.3) + .8) * (busy ? .3 : .1), ry: Math.sin(t * .8 + 1) * .4 } }),

@@ -1,14 +1,15 @@
+import { face } from './lib/face.js';
 // The flag, and a gull that thinks the pole was built for it.
-const W = [.29, .14, .19, .19, .19], X = W.map((_, i) => W.slice(0, i).reduce((a, b) => a + b, 0));
+const W = [.28, .14, .18, .18, .18], X = W.map((_, i) => W.slice(0, i).reduce((a, b) => a + b, 0));
 export default {
   name: 'Флаг', cost: 50,
   place: 'yard', size: [1, 1], solid: true,
-  model: k => [k.cyl(.15, .2, .12, -.42, .06, 0, k.C.rock, { seg: 9 }), k.bar([-.42, .1, 0], [-.42, 3.1, 0], .032, '#fff', { seg: 8 }), k.ball(.065, -.42, 3.14, 0, k.C.flagYellow, { seg: 8 }), k.bar([-.38, .5, .035], [-.38, 3, .035], .007, k.C.metal, { seg: 3 }), k.slab(.05, .1, .04, -.4, .62, .05, k.C.metalDark)],
+  model: k => { const { C } = k; return [k.cyl(.15, .2, .18, -.42, .09, 0, C.rock, { seg: 14, r: .05 }), k.bar([-.42, .1, 0], [-.42, 3.1, 0], .055, C.white, { own: 1, seg: 10 }), k.ball(.1, -.42, 3.12, 0, C.flagYellow, { seg: 11 }), k.box(.08, .16, .08, -.35, .62, .03, C.red, { r: .03, n: 1, nR: 1 }), [[-.46, .3, C.red], [-.15, .22, C.flagYellow]].map(([x, z, c]) => [k.pillow(.2, .12, .18, x, .05, z, C.leaf, { p: 2.3, sx: 7, sy: 4 }), k.pillow(.13, .09, .13, x, .14, z, c, { p: 2, sx: 7, sy: 4 })])]; },
   parts: k => {
-    const { C } = k;
+    const { C } = k, o = { p: 2.3, sx: 9, sy: 6 }, B = (w, h, x, y, c) => k.box(w + .02, h, .05, x, y, 0, c, { r: 0 });
     return {
-      ...Object.fromEntries(W.map((w, i) => ['f' + i, { at: [-.39 + X[i], 2.7, 0], model: i === 1 ? [k.slab(w + .012, .66, .02, w / 2, 0, 0, C.flagYellow)] : [k.slab(w + .012, .265, .02, w / 2, .1975, 0, C.flagBlue), k.slab(w + .012, .13, .02, w / 2, 0, 0, C.flagYellow), k.slab(w + .012, .265, .02, w / 2, -.1975, 0, C.flagBlue)] }])),
-      gull: { at: [-.42, 3.2, 0], model: [k.ball(.09, 0, .1, 0, '#fff', { seg: 8, s: [.85, .8, 1.35] }), k.ball(.055, 0, .2, .09, '#fff', { seg: 7 }), k.cyl(0, .02, .08, 0, .19, .17, C.orange, { rx: Math.PI / 2, seg: 5 }), [-1, 1].map(s => [k.slab(.025, .07, .2, s * .075, .12, -.03, C.metal), k.ball(.01, s * .035, .215, .13, C.dark, { rough: 1 }), k.bar([s * .03, 0, 0], [s * .03, .05, 0], .008, C.orange, { seg: 4 })])] },
+      ...Object.fromEntries(W.map((w, i) => ['f' + i, { at: [-.37 + X[i], 2.68, 0], model: i === 1 ? [B(w, .7, w / 2, 0, C.flagYellow)] : [B(w, .28, w / 2, .21, C.flagBlue), B(w, .14, w / 2, 0, C.flagYellow), B(w, .28, w / 2, -.21, C.flagBlue)] }])),
+      gull: { at: [-.42, 3.2, 0], model: [k.pillow(.23, .2, .34, 0, .13, -.02, C.white, o), k.pillow(.21, .19, .2, 0, .29, .09, C.white, o), k.pillow(.07, .06, .13, 0, .265, .22, C.orange, { p: 2, sx: 7, sy: 4 }), [-1, 1].map(s => [k.pillow(.07, .13, .28, s * .115, .15, -.05, C.metal, { p: 2.3, sx: 7, sy: 4 }), k.slab(.03, .06, .03, s * .045, .02, 0, C.orange)]), k.pillow(.11, .05, .13, 0, .15, -.2, C.dark, { p: 2.4, sx: 7, sy: 4 }), face(k, 0, .32, .17, .22, { nose: false, mouth: false, cheeks: false })] },
     };
   },
   move: (t, busy) => {

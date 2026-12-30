@@ -19,15 +19,16 @@ export default {
   name: 'Карта мира', cost: 25,
   place: 'wall', size: [2],
   model: k => {
-    const { C } = k, paint = { N: C.orange, S: C.leafLight, G: '#fff', E: C.blue, F: C.flagYellow, A: C.leaf, O: C.red };
+    const { C } = k, land = (c, ...p) => k.cookie(p.map(([x, y]) => [x * 1.02, y]), .045, 0, 1.2, .075, c, { r: .018, R: .025, n: 1, nR: 2 });
     return [
-      k.slab(1.84, 1, .02, 0, 1.2, .012, C.white), k.slab(1.74, .9, .02, 0, 1.2, .02, '#5cc0ea'), [-1, 1].map(s => k.bar([-.95, 1.2 + s * .5, .03], [.95, 1.2 + s * .5, .03], .025, C.woodDark)),
-      MAP.map((row, y) => [...row.matchAll(/([A-Z])\1*/g)].map(m => k.slab(Q * m[0].length, Q, .012, (m.index + m[0].length / 2 - 15) * Q, 1.21 + (7 - y) * Q, .034, paint[m[1]]))),
-      
-      k.ball(.04, -.03, 1.55, .08, C.red, { seg: 7 }), k.slab(.012, .012, .05, -.03, 1.55, .055, C.dark),
+      k.box(1.86, 1.02, .06, 0, 1.2, .045, C.white, { r: .015, R: .06 }), k.box(1.74, .9, .03, 0, 1.2, .068, C.water, { r: .01, R: .05 }), [-1, 1].map(s => [k.bar([-.9, 1.2 + s * .5, .07], [.9, 1.2 + s * .5, .07], .058, C.wood, { own: 1, seg: 10 }), [-1, 1].map(a => k.ball(.085, a * .95, 1.2 + s * .5, .085, C.red, { seg: 10 }))]),
+      land(C.orange, [-.82, .34], [-.68, .4], [-.4, .39], [-.42, .27], [-.3, .24], [-.34, .13], [-.44, .08], [-.44, -.02], [-.56, 0], [-.5, -.1], [-.64, .0], [-.72, .16]), land(C.white, [-.28, .4], [-.12, .4], [-.15, .27], [-.22, .22]), land(C.leafLight, [-.56, -.08], [-.38, -.06], [-.26, -.18], [-.35, -.3], [-.43, -.42], [-.5, -.28]),
+      land(C.red, [-.17, .12], [-.12, .24], [-.07, .26], [-.03, .39], [.06, .39], [.08, .15]), land(C.flagYellow, [-.2, .06], [.08, .07], [.11, -.03], [.19, -.07], [.06, -.37], [-.03, -.37], [-.06, -.13], [-.2, -.09]), land(C.leaf, [.1, .38], [.42, .41], [.82, .35], [.7, .22], [.62, .02], [.5, .06], [.47, -.1], [.4, .05], [.31, -.14], [.25, .04], [.13, -.06], [.1, .12]), land(C.orange, [.5, -.18], [.68, -.16], [.75, -.3], [.6, -.36], [.47, -.3]),
+      // a whale in the south, and the red pin: here we live
+      k.pillow(.2, .13, .08, .28, .9, .09, C.blue, { p: 2.2, sx: 10, sy: 6 }), [-1, 1].map(s => k.pillow(.09, .045, .04, .165, .94 + s * .025, .09, C.blue, { p: 2, sx: 6, sy: 4, rz: s * .7 })), k.disc(.013, .33, .915, .134, C.dark, { seg: 7 }), k.bar([.03, 1.5, .09], [.03, 1.53, .16], .016, C.dark, { own: 1, seg: 6 }), k.ball(.042, .03, 1.55, .19, C.flagYellow, { seg: 9 }),
     ];
   },
-  parts: k => ({ plane: { at: [0, 1.2, .09], model: [k.slab(.2, .05, .05, 0, 0, 0, '#fff'), k.slab(.06, .2, .02, 0, 0, 0, k.C.red), k.slab(.04, .1, .02, -.09, 0, .01, k.C.red), k.ball(.028, .1, 0, 0, k.C.dark, { rough: 1 })] } }),
+  parts: k => { const { C } = k, o = { p: 2.4, sx: 8, sy: 5 }; return { plane: { at: [0, 1.2, .16], model: [k.pillow(.27, .1, .1, 0, 0, 0, C.white, o), k.pillow(.09, .3, .035, 0, 0, 0, C.red, o), k.pillow(.055, .15, .03, -.11, 0, .02, C.red, o), k.pillow(.07, .07, .06, .08, 0, .03, C.dark, o)] } }; },
   move: (t, busy) => { const a = t * (busy ? 1.8 : .5); return { plane: { x: Math.sin(a) * .7, y: Math.cos(a) * .3, rz: Math.atan2(-Math.sin(a) * .3, Math.cos(a) * .7) } }; },
   use: { spots: [{ x: 0, z: .5, rot: Math.PI, anim: 'point' }], seconds: 5, icon: '🗺️', say: ['Мы вот тут!', 'Хочу в Африку!'] },
 };

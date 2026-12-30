@@ -1,13 +1,18 @@
+import { face } from './lib/face.js';
 export default {
   name: 'Птичья ванна', cost: 60,
   place: 'yard', size: [1, 1], solid: true,
   model: k => {
     const { C } = k;
-    return [k.cyl(.24, .3, .1, 0, .05, 0, C.rock, { seg: 10 }), k.cyl(.08, .15, .45, 0, .3, 0, '#b4b6b3', { seg: 10 }), k.cyl(.4, .14, .14, 0, .57, 0, C.rock, { seg: 16 }), k.ring(.38, .035, 0, .64, 0, '#b4b6b3', { rx: Math.PI / 2, seg: 6, n: 18 }), k.cyl(.37, .37, .01, 0, .65, 0, C.water, { seg: 16 }), [[.3, .25], [-.32, .18], [.1, -.36]].map(([x, z]) => k.ball(.09, x, .05, z, C.leaf, { rough: 1, s: [1, .8, 1] }))];
+    return [
+      k.cyl(.27, .35, .13, 0, .065, 0, C.rock, { seg: 14, r: .05 }), k.cyl(.12, .18, .36, 0, .3, 0, C.porcelain, { seg: 12, r: .04, belly: -.03 }), k.cyl(.41, .18, .16, 0, .54, 0, C.porcelain, { seg: 20, r: .03 }), k.ring(.36, .075, 0, .61, 0, C.porcelain, { rx: Math.PI / 2, seg: 8, n: 22 }), k.disc(.35, 0, .635, 0, C.water, { rx: -Math.PI / 2, seg: 22 }), k.ring(.17, .014, .06, .637, .02, C.sky, { rx: Math.PI / 2, n: 14, seg: 6, s: [1, 1, .4] }),
+      [[.33, .28, C.red], [-.36, .16, C.flagYellow], [-.24, .32, C.white]].map(([x, z, c]) => [k.pillow(.22, .13, .2, x, .06, z, C.leaf, { p: 2.3, sx: 7, sy: 4 }), k.pillow(.12, .08, .12, x, .16, z, c, { p: 2, sx: 7, sy: 4 })]),
+    ];
   },
   parts: k => {
-    const { C } = k, bird = (c, belly) => [k.ball(.075, 0, .08, 0, c, { seg: 9, s: [.85, .85, 1.25] }), k.ball(.055, 0, .06, .035, belly, { seg: 7 }), k.ball(.052, 0, .16, .06, c, { seg: 8 }), k.cyl(0, .014, .045, 0, .155, .125, C.orange, { rx: Math.PI / 2, seg: 5 }), k.slab(.05, .012, .1, 0, .1, -.12, C.dark, { rx: -.35 }), [-1, 1].map(s => [k.ball(.009, s * .035, .175, .095, C.dark, { seg: 5 }), k.bar([s * .025, 0, 0], [s * .025, .04, 0], .006, C.orange, { seg: 4 })])];
-    return { tit: { at: [-.2, .64, .14], model: bird(C.blue, C.flagYellow) }, robin: { at: [.34, .67, 0], model: bird('#8a6038', C.red) } };
+    const { C } = k, o = { p: 2.3, sx: 9, sy: 6 };
+    const bird = (c, belly) => [k.pillow(.21, .19, .25, 0, .12, 0, c, o), k.pillow(.17, .14, .1, 0, .09, .09, belly, { ...o, sx: 8, sy: 5 }), k.pillow(.2, .18, .18, 0, .26, .045, c, o), k.pillow(.09, .05, .17, 0, .15, -.16, C.dark, { p: 2.6, sx: 7, sy: 4, rx: .35 }), k.pillow(.055, .05, .1, 0, .245, .15, C.orange, { p: 1.8, sx: 6, sy: 4 }), [-1, 1].map(s => [k.pillow(.06, .11, .16, s * .1, .14, -.02, C.dark, { p: 2.2, sx: 7, sy: 4 }), k.slab(.035, .02, .06, s * .045, .01, .03, C.orange)]), face(k, 0, .285, .125, .2, { nose: false, mouth: false, cheeks: false, rx: -.35 })];
+    return { tit: { at: [-.2, .62, .14], model: bird(C.blue, C.flagYellow) }, robin: { at: [.34, .66, 0], model: bird(C.woodDark, C.red) } };
   },
   // one bathes and shakes, the other hops on the rim; when children come close both fly up and circle
   move: (t, busy) => busy ? { tit: { x: .2 + Math.sin(t * 2.5) * .7, y: .75 + Math.sin(t * 5) * .12, z: -.14 + Math.cos(t * 2.5) * .7, ry: t * 2.5 + Math.PI / 2 }, robin: { x: -.34 + Math.sin(t * 2.2 + 2.5) * .6, y: 1 + Math.sin(t * 4) * .1, z: Math.cos(t * 2.2 + 2.5) * .6, ry: t * 2.2 + 2.5 + Math.PI / 2 } }

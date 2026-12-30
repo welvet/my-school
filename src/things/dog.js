@@ -1,18 +1,19 @@
+import { face } from './lib/face.js';
 // The school dog. It hunts its own tail and nearly wins.
 export default {
   name: 'Собака', cost: 80,
   place: 'yard', size: [2, 2], max: 2,
   model: k => {
-    const { C } = k;
-    return [k.box(.76, .5, .66, -.45, .25, -.5, C.blue), k.prism(.8, .32, .92, -.45, .5, -.5, C.red, { ry: Math.PI / 2 }), k.cyl(.17, .17, .02, -.45, .27, -.165, C.dark, { rx: Math.PI / 2, seg: 12 }), k.slab(.34, .26, .02, -.45, .13, -.165, C.dark), k.slab(.4, .13, .02, -.45, .585, -.035, '#fff'), k.text('BOSSE', -.45, .585, -.02, .019, C.dark),
-      k.cyl(.13, .16, .08, .5, .04, -.6, C.red, { seg: 11 }), k.ball(.1, .5, .07, -.6, C.woodDark, { rough: 2, s: [1, .5, 1] }), k.slab(.2, .035, .04, .72, .02, -.2, '#fff', { ry: .6 }), [-1, 1].map(s => [-1, 1].map(q => k.ball(.03, .72 + s * .085 + q * .015, .025, -.2 - s * .055 + q * .025, '#fff', { rough: 1 })))];
+    const { C } = k, x = -.45, z = -.5;
+    return [k.box(.84, .5, .7, x, .27, z, C.blue, { r: .07, R: .12 }), [-1, 1].map(s => k.box(.62, .12, .92, x + s * .2, .63, z + .02, C.red, { r: .05, R: .1, rz: -s * .62, n: 1, nR: 2 })), k.cookie([[-.17, 0, .02], [.17, 0, .02], [.17, .38, .17], [-.17, .38, .17]], .03, x, .04, z + .355, C.dark, { r: 0, n: 1, nR: 3 }), k.box(.5, .19, .06, x, .52, z + .5, C.white, { r: .025, R: .07, n: 1, nR: 2, rx: -.65 }), k.text('BOSSE', x, .543, z + .53, .022, C.dark, { rx: -.65 }),
+      k.cyl(.15, .19, .13, .52, .065, -.6, C.flagYellow, { seg: 14 , r: 0 }), k.pillow(.27, .13, .27, .52, .13, -.6, C.woodDark, { p: 2.2, sx: 8, sy: 4 }), k.bar([.6, .06, -.14], [.84, .06, -.3], .04, C.white, { own: 1, seg: 7 }), [[.58, -.18], [.62, -.09], [.82, -.35], [.88, -.27]].map(([a, b]) => k.ball(.06, a, .06, b, C.white, { seg: 6 }))];
   },
   parts: k => {
-    const { C } = k, F = '#c9863f', W = '#fff6e8';
+    const { C } = k, F = C.wood, W = C.porcelain, D = C.woodDark, o = { p: 2.5, sx: 9, sy: 6 };
     return {
-      dog: { at: [0, 0, 0], model: [k.box(.2, .19, .4, 0, .27, 0, F, { r: .06 }), k.ball(.09, 0, .25, .15, W, { seg: 7 }), [-1, 1].map(s => [.13, -.13].map(z => [k.cyl(.036, .032, .2, s * .07, .11, z, F, { seg: 6 }), k.ball(.042, s * .07, .025, z + .015, W, { rough: 1 })])), k.ring(.085, .02, 0, .37, .18, C.red, { rx: 1, seg: 5, n: 10 })] },
-      head: { on: 'dog', at: [0, .43, .22], model: [k.box(.22, .2, .19, 0, .05, 0, F, { r: .06 }), k.box(.12, .1, .13, 0, .01, .13, W, { r: .035 }), k.ball(.03, 0, .05, .2, C.dark, { seg: 6 }), [-1, 1].map(s => [k.ball(.022, s * .055, .09, .095, C.dark, { seg: 6 }), k.box(.055, .17, .1, s * .125, .04, -.01, '#7d4a1f', { r: .02 })]), k.slab(.045, .015, .08, .02, -.045, .17, '#e8607a', { rx: .5 })] },
-      tail: { on: 'dog', at: [0, .34, -.19], model: [k.bar([0, 0, 0], [0, .16, -.1], .032, F, { seg: 6 }), k.ball(.042, 0, .17, -.105, W, { seg: 6 })] },
+      dog: { at: [0, 0, 0], model: [k.pillow(.33, .29, .52, 0, .27, -.02, F, o), k.pillow(.26, .22, .12, 0, .26, .19, W, { ...o, sx: 8, sy: 5 }), k.pillow(.2, .08, .24, -.05, .385, -.12, D, { p: 2.3, sx: 8, sy: 4 }), [-1, 1].map(s => [.15, -.17].map(z => [k.cyl(.06, .055, .2, s * .1, .12, z, F, { seg: 8, r: 0 }), k.pillow(.13, .09, .16, s * .1, .045, z + .02, W, { p: 2.5, sx: 6, sy: 3 })])), k.ring(.125, .035, 0, .385, .16, C.red, { rx: 1.1, seg: 6, n: 9 }), k.disc(.04, 0, .3, .275, C.flagYellow, { seg: 8, rx: -.4 })] },
+      head: { on: 'dog', at: [0, .43, .22], model: [k.pillow(.4, .35, .33, 0, .11, .02, F, { ...o, sx: 12, sy: 7 }), k.pillow(.22, .16, .16, 0, .04, .19, W, o), k.pillow(.1, .07, .06, 0, .1, .265, C.dark, { p: 2.2, sx: 6, sy: 4 }), k.pillow(.12, .13, .05, -.09, .19, .155, D, { p: 2.2, sx: 7, sy: 4, rx: -.4 }), [-1, 1].map(s => k.pillow(.11, .27, .17, s * .2, .09, .01, D, { p: 2.6, sx: 8, sy: 5, rz: s * .22 })), face(k, 0, .165, .185, .36, { nose: false, mouth: false, cheeks: false }), k.pillow(.075, .035, .13, .02, -.035, .235, C.red, { p: 2.4, sx: 7, sy: 4, rx: .5 })] },
+      tail: { on: 'dog', at: [0, .34, -.22], model: [k.bar([0, 0, 0], [0, .17, -.09], .05, F, { own: 1, seg: 8 }), k.ball(.065, 0, .2, -.1, W, { seg: 8 })] },
     };
   },
   move: (t, busy) => {
