@@ -1,0 +1,13 @@
+{
+  "id": 5,
+  "title": "The interface",
+  "status": "open",
+  "owner": null,
+  "owns": [
+    "src/main.js",
+    "src/ui/"
+  ],
+  "needs": [],
+  "body": "Everything the child touches. Start screen: new game (litter: none/grows/lots; everything unlocked yes/no), continue. Task chalkboard at the top with progress, a speaker button that reads it aloud in Russian if a voice exists, a big take-the-reward button. Bottom: big category buttons (build, rooms, furniture, outside, people, plan, erase, undo), only unlocked ones shown, tray with picture tiles and price; the button the task points at pulses. Right: floors and whole-building view once there are stairs, zoom. Top: money, children, mood, clock, start day / pause / speed. Click a room: what is missing, furnish, open class, food. Plan: pick class, six big slots, click a teacher or lunch/games/free card; auto button. People: cards with faces, hire, let go. Evening: stars per class and why, money in plain coins. Drag to draw floors and rooms with size and price at the mouse and the reason when red. Arrow keys and WASD, wheel, right click or Esc drops the tool. Time runs only during a day and stops while a panel is open. Sounds with WebAudio, mute. Saves by itself in localStorage. Nothing important may be lost by a wrong click. Must work at 1366x768 and 1920x1080. sim, world and art are being built at the same time: write against contracts with small stubs in src/ui/stubs.js, switch when the files appear. Finally wire everything and play the first ten tasks with a real mouse via shot.mjs --steps.",
+  "notes": []
+}

@@ -1,0 +1,14 @@
+{
+  "id": 4,
+  "title": "A living day",
+  "status": "open",
+  "owner": null,
+  "owns": [
+    "src/sim.js",
+    "src/spots.js",
+    "test/sim.test.js"
+  ],
+  "needs": [],
+  "body": "Children, teachers and workers through the day, per contracts, headless. An hour of the day lasts about 26 s at speed 1. Arrival by bus if there is a stop, else on foot; lessons with a teacher at the board and children who write, raise hands, nap, throw a paper plane; special rooms; lunch with trays in the canteen, sandwiches at desks without one; games on real playground places, tag for those without; free time; home. Truck brings food at 10:30. Cars of teachers. Cleaner hunts litter, cook cooks. Use logic.nextCell for walking (doors and stairs are handled there). Must survive the school being rebuilt, rooms erased and people fired in the middle of the day; nobody may walk through walls or stay stuck, prove it with a randomised test that also measures step() cost with 72 children (under 2 ms). Little comic moments are your chance to shine.",
+  "notes": []
+}

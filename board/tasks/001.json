@@ -1,0 +1,14 @@
+{
+  "id": 1,
+  "title": "Rules and content",
+  "status": "open",
+  "owner": null,
+  "owns": [
+    "src/data.js",
+    "src/logic.js",
+    "test/logic.test.js"
+  ],
+  "needs": [],
+  "body": "The lead drafted data.js and logic.js; both now belong to you. FIRST (others wait on it): node --test fails in two places (a 2x2 toilet cannot hold its furniture because of the door; the story test does not read plan of task 3 correctly, find out whether test or rules are wrong). Then: make it Swedish and short per words.md (names, food, class letters, subject names, the kommun, tasks of at most 6 words, refusals of at most 5). Marks become 1..5 stars everywhere (add stars(c) and avgStars(), whole numbers for show; keep mark/avgMark working or migrate). A shy pace for a child: never stuck without money, first class open within about 10 minutes of play, a new thing roughly every day of the game. Add a few demands from the kommun later in the story (mood, stars, clean school) and 4-6 rare small choices/events as data if cheap (snow day, a broken window, a cake sale; two buttons, picture first): export EVENTS and rollEvent()/answerEvent(i), append to contracts. Play the whole story headless in the test, including clumsy play (tiny building, no lunch, no teachers for days, all money spent on trees) and prove there is always a way on. Append anything new to contracts.",
+  "notes": []
+}

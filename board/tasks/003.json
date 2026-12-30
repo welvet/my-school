@@ -1,0 +1,14 @@
+{
+  "id": 3,
+  "title": "The world on screen",
+  "status": "open",
+  "owner": null,
+  "owns": [
+    "src/world.js",
+    "src/world/",
+    "src/world-page.js"
+  ],
+  "needs": [],
+  "body": "The lot, the building with its floors, dollhouse walls, roofs, doors, room signs, stairs that really go up (stairwell 2x3: ramp in the west column rising from south to north, landing column in the east; see stairLink in logic.js), Täby around it, camera, light through the day, picking, ghosts, litter, vehicles, fx icons. Pop-in animation when something is built is the main reward in this game: make it lovely, quick, staggered. world-page.js builds a sample school through logic.js for screenshots: bare ground, floor only, half the walls, full school, 3 storeys on each view, 'out' view with roof. Until src/art exists use boxes, then switch. No rotation. Arrow panning must feel soft and stop at the edge of the lot.",
+  "notes": []
+}

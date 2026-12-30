@@ -1,0 +1,5 @@
+- 2026-12-30T20:25:58 lead created #1 Rules and content
+- 2026-12-30T20:25:58 lead created #2 People, things, faces
+- 2026-12-30T20:25:58 lead created #3 The world on screen
+- 2026-12-30T20:25:58 lead created #4 A living day
+- 2026-12-30T20:25:58 lead created #5 The interface

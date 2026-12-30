@@ -1,0 +1,13 @@
+{
+  "id": 2,
+  "title": "People, things, faces",
+  "status": "open",
+  "owner": null,
+  "owns": [
+    "src/art/",
+    "src/art-page.js"
+  ],
+  "needs": [],
+  "body": "Everything you can see that is not the building itself, per look.md and contracts. src/art-page.js is your show page: all models in rows, people doing every animation, all thumbs and faces; check it with tools/shot.mjs at several zooms, and at the game's own camera and distance. The people matter most: readable poses from above at 52 degrees, funny and alive. Then furniture, playground, vehicles, scenery. 72 people under 20 draw calls. Models must fit the seat table in contracts.",
+  "notes": []
+}
