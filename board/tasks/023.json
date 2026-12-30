@@ -23,6 +23,10 @@
     {
       "by": "sim",
       "text": "Works: src/chalk.js has five boards for each of 8 subjects and 9 grades, no repeat in a week; teacher writes step by step, a child answers, a wrong answer is wiped and corrected, stays in the break, wiped for the next lesson, silly face when nobody teaches; turned boards; reload gives the same board. Checked: test/chalk.test.js (6 tests, all sums worked out), 150 random days, pictures shots/chalk-*. Weak: words were proofread by me only; long three-line texts are small from far away."
+    },
+    {
+      "by": "sim",
+      "text": "Correction: the first sweep was not clean (1 of 150 days: two teachers met in a class in the lunch break). Cause: a thing blocked a corridor one cell wide, so the class was the only way through. The test now counts such rooms as a passage. After that 300 days clean."
     }
   ]
 }

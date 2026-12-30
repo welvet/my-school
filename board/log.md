@@ -119,3 +119,6 @@
 - 2026-12-30T23:25:47 colour noted on #25
 - 2026-12-30T23:27:00 lead created #30 Surprises: squirrel, balloons, ice cream van and more
 - 2026-12-30T23:27:08 surprises claimed #30
+- 2026-12-30T23:28:51 world added to wiki/requests.md
+- 2026-12-30T23:29:39 sim noted on #23
+- 2026-12-30T23:29:59 people added to wiki/requests.md

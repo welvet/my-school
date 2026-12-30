@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as L from '../src/logic.js'; import { createSim, FH } from '../src/sim.js';
+import * as L from '../src/logic.js'; import { createSim, FH } from '../src/sim.js'; import { size } from '../src/spots.js';
 import { seeded, autoPlan, staff, giveDoor, giveWindows, furnish } from './helpers.js'; import { THINGS } from '../src/things/index.js';
 const ok = r => { assert.ok(r?.ok, r?.msg); return r; };
 const walls = f => { for (let i = 0; i < 60 && !L.wallsDone(f); i++) { const e = L.missingWalls(f)[0]; ok(L.addWall(f, e.x + .5 + e.dx / 2, e.z + .5 + e.dz / 2)); } };
@@ -33,7 +33,10 @@ function mayCross(f, x0, z0, x1, z1) {
 }
 // One teacher in a teaching room at a time; one without a lesson there has 15 seconds to leave. New rooms get time to empty.
 function staffWatch(sim) {
-  const passage = r => L.s.wall.some(d => d.t === 'door' && d.f === r.f && L.inRoom(r, d.x, d.z) !== L.inRoom(r, d.x + d.dx, d.z + d.dz) && L.roomAt(d.f, d.x, d.z) && L.roomAt(d.f, d.x + d.dx, d.z + d.dz)); // the way to another room leads through it
+  // Doors to two corridors that meet nowhere else on this storey, or only behind furniture: the way from one to the other leads through the room.
+  const blocked = (f, x, z) => { const o = L.thingAt(f, x, z), D = o && size(o.t); return !!o && !D.flat && !D.thin; };
+  const cuts = r => { const l = L.doorsOf(r).map(d => [d.x + d.dx, d.z + d.dz]).filter(([x, z]) => !L.roomAt(r.f, x, z)); if (l.length < 2) return false; const got = new Set([l[0].join()]), q = [l[0]]; for (const [x, z] of q) for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const X = x + a, Z = z + b, k = X + ',' + Z, o = L.roomAt(r.f, X, Z); if (X < 0 || Z < 0 || X > 43 || Z > 31 || got.has(k) || o && o.type !== 'stairs' || !mayCross(r.f, x, z, X, Z) || blocked(r.f, X, Z)) continue; got.add(k); q.push([X, Z]); } return l.some(p => !got.has(p.join())); };
+  const passage = r => cuts(r) || L.s.wall.some(d => d.t === 'door' && d.f === r.f && L.inRoom(r, d.x, d.z) !== L.inRoom(r, d.x + d.dx, d.z + d.dz) && L.roomAt(d.f, d.x, d.z) && L.roomAt(d.f, d.x + d.dx, d.z + d.dz)); // the way to another room leads through it
   const sign = r => Object.keys(r.cells).length + JSON.stringify([L.doorsOf(r), L.s.classes.map(c => c.plan)]), signs = new Map(); let ver = '';
   const since = new Map(), idle = new Map(), bad = new Map(); let t = 0;
   return { bad, look(dt) {

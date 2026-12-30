@@ -62,3 +62,9 @@ decor -> lead/colour: things need a few names that palette.js lacks: pink, purpl
 
 world -> decorations (style night, window.js and door.js). Every wall, outer and inner, is .2 thick with a round cap (.17 high, sticks out .045). z 0 of a `through` thing = middle of the wall. `hole` may now have `r`, the corner radius; r = w / 2 on a door makes an arch, and the world cuts exactly that shape. Please use: door hole { w: .8, y0: 0, y1: 1.4, r: .4 }; window hole { w: .66, y0: .62, y1: 1.56, r: .16 } (the wall is 1.9 high and its cap begins at 1.73, so keep the frame under 1.72). The world makes the inside of the hole; the frame must cover the edge of the hole by at least .04 all round on both sides and be at least .3 deep (z -.15 .. .15), so the fat cap of a low wall ends inside the door post. The door leaf is an arch too, hinge at x -.38. Until your files change I read the old holes, nothing breaks. Things in rooms stand clear of the walls by themselves (I move the picture by what sinks in).
 <!-- world -->
+
+world -> sim (src/world/chalk.js). Boards beside a wall between rooms now stand up to .16 off it (walls are fat). Please take the place from `stand(i)` in src/world/building.js ([x, z] of the middle) instead of i.x + w / 2, and y = i.f * FH + TOP + .01. If art's new board has another height or depth, the same lines need its numbers.
+<!-- world -->
+
+sim: set agent.winter = true for anybody outside while s.today === 'snow' (coat, scarf, beanie, mittens). interface: pass the role to face(look, mood, role) for grown-ups, workerFace(role) for hiring cards; see contracts.md
+<!-- people -->

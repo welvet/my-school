@@ -4,7 +4,7 @@
 //   yield place         walk there, gives back true or false (no way)
 //   yield fn            fn(dt) is called every step until it returns something truthy
 import * as L from './logic.js'; import { guests as surprise } from './world/guests.js'; import { SUBJ, FOOD } from './data.js';
-import { THINGS } from './things/index.js';
+import { THINGS } from './things/index.js'; import { boards as texts, choose, silly, steps } from './chalk.js';
 import { spotsAt, centre, size, dims, angle, at, back, SWING, CAROUSEL, SLIDE, PITCH, RINK, CLIMB, CAR_X, LANE } from './spots.js';
 export const FH = 2.2;
 const { GX, NZ, GZ, ci, cxyz } = L, PI = Math.PI, FL = GX * NZ;
@@ -21,6 +21,7 @@ export function createSim({ rnd = Math.random } = {}) {
   const clock = { on: false, min: OPEN, slot: -1, speed: 1 };
   const people = new Map();                 // object in s -> agent
   const busy = new Map();                   // slide id -> who is on it
+  const chalk = new Map();                  // room id -> what is on the blackboard
   const held = new Map();                   // key of a place -> agent
   const rooms = new Map();                  // class id -> { t: teacher at work, room }
   let state = null, version = -1, count = '', G = null, budget = 0, seen = new Set(), time = 0, tag = {}, late = null, vid = 0, homeT = 0, party = 0, today = null, instant = false, eaters = null;
@@ -205,7 +206,7 @@ export function createSim({ rnd = Math.random } = {}) {
   /* ---------- jobs ---------- */
   function release(a) { a.deed = false; if (a.place) { if (held.get(a.place.key) === a) held.delete(a.place.key); a.place = null; } }
   function take(a, list) { for (const p of list) if (p.cell >= 0 && (!held.has(p.key) || held.get(p.key) === a)) { if (a.place?.key !== p.key) release(a); held.set(p.key, a); return a.place = p; } return null; }
-  function setJob(a, job) { a.tilt = 0; a.deed = a.tied = false; a.hand = 0; a.job?.return?.(); a.job = job; a.wait = null; a.val = undefined; a.cue = null; a.say = null; a.group = null; a.pour = 0; }
+  function setJob(a, job) { a.tilt = 0; a.artist = 0; a.deed = a.tied = false; a.hand = 0; a.job?.return?.(); a.job = job; a.wait = null; a.val = undefined; a.cue = null; a.say = null; a.group = null; a.pour = 0; }
   function go(a, g, v) { a.v = v || a.pace; return g; }
   function cue(a, what) { if (a?.wait?.t !== undefined && a.listen) { a.cue = what; a.wait.t = 0; } }
   function run(a, dt) {
@@ -407,10 +408,20 @@ export function createSim({ rnd = Math.random } = {}) {
       if (q === 'wake') { a.anim = 'jump'; a.say = 'lesson'; fx('😳', a); yield .9; a.anim = stand; yield 1; continue; }
       if (q === 'quiet') { a.anim = stand; yield rand(1, 2); continue; }
       if (q === 'board') { // called to the board, everyone watches
-        const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) { a.listen = false; const ok = yield go(a, { ...b, key: 'b' + a.id }); if (ok) { a.anim = 'point'; yield rand(2.4, 3.4); const good = chance(.75); a.face = 0; a.anim = good ? 'jump' : 'idle'; fx(good ? '⭐' : '🙃', a); if (good) a.mood = Math.min(100, a.mood + 6); pupils(c).forEach(o => cue(o, good ? 'cheer' : 'laugh')); yield 1.2; } yield back(); if (k) k.guest = null; } continue;
+const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
+          a.listen = false; if (yield go(a, { ...b, key: 'b' + a.id })) {
+            const B = chalk.get(r.id), ask = B?.subj && !solved(B) && B.done === steps(textOf(B)), good = chance(.7), all = what => pupils(c).forEach(o => cue(o, what));
+            if (!ask) { a.anim = 'point'; yield rand(1.5, 2.4); } else { if (!good) { yield* answer(a, r, B, 'wrong', b.rot); a.face = b.rot + PI; a.anim = 'idle'; fx('🙃', a); all('laugh'); yield 1.1; a.face = b.rot; a.anim = 'wash'; yield .5; B.ans = null; B.apart = 0; yield .3; } yield* answer(a, r, B, 'right', b.rot); }
+            a.face = b.rot + PI; a.anim = 'jump'; fx('⭐', a); a.mood = Math.min(100, a.mood + 6); all('cheer'); yield 1.1;
+          } yield back(); if (k) k.guest = null;
+        } continue;
       }
       const T = rooms.get(c.id)?.t;
       if (!T) { // nobody at the board: a small feast of disobedience
+        const b = !S && !sp && clock.slot >= 0 && inRoom(r, 'board')[0], old = b && chalk.get(r.id);
+        if (b && !(old?.face && old.cls === c.id && old.slot === clock.slot) && chance(.3) && !agents.some(o => o.artist === r.id)) { // and somebody draws
+          a.listen = false; a.artist = r.id; if (yield go(a, { ...b, key: 'b' + a.id }, 3)) { yield* clean(a, r, b.rot); const F = sheet(c, clock.slot, { face: silly(c.id, L.s.day, clock.slot) }); chalk.set(r.id, F); a.face = b.rot; a.anim = 'point'; yield* draw(r, F, 'part', 3); a.face = b.rot + PI; a.anim = 'cheer'; fx('🤪', a); pupils(c).forEach(o => cue(o, 'laugh')); yield 1; } a.artist = 0; yield back(); continue;
+        }
         a.anim = pick([stand, stand, 'jump', 'cheer', 'nap', 'plane', 'sway', 'wave']); if (a.anim === 'plane') yield* plane(a, c); else { if (a.anim === 'nap') fx('💤', a); yield rand(1, 2.6); }
         if (!S && chance(.12)) { const m = standIn(r); if (m && (yield go(a, m, 3.4))) { a.anim = 'jump'; yield 1.2; } yield back(); }
         continue;
@@ -445,31 +456,54 @@ export function createSim({ rnd = Math.random } = {}) {
   }
   function* teach(a, c, i) {
     const S = a.ref.subj, sp = special(c, i), r = sp || home(c); a.say = 'teach'; a.subj = S; a.room = r?.id; a.bag = false; release(a); if (!r) return yield* idle(a);
-    const main = sp ? inRoom(sp, 'piano')[0] || standIn(sp, { rot: 0 }) : inRoom(r, 'board')[0] || standIn(r, { rot: 0 }), icons = SUBJ[S]?.fx || ['✏️'], play = main.o?.t === 'piano';
+    const main = sp ? inRoom(sp, 'piano')[0] || standIn(sp, { rot: 0 }) : inRoom(r, 'board')[0] || standIn(r, { rot: 0 }), icons = SUBJ[S]?.fx || ['✏️'], play = main.o?.t === 'piano', wall = inRoom(r, 'board').length > 0, front = wall ? inRoom(r, 'board')[0].rot + PI : 0, look = front + PI, atBoard = wall ? { ...inRoom(r, 'board')[0], key: 't' + a.id } : null;
     if (!L.linked(r) && G.room[a.cell] !== r.id) { a.say = 'nodoor'; if (yield go(a, hang(a.f), 2)) { a.anim = 'idle'; if (chance(.3)) fx('🚪', a); yield rand(2, 4); } else yield 1; return; }
     if (taken(r, a)) { a.say = 'wait'; if (!(yield go(a, besideDoor(r), 3.3))) yield .5; while (taken(r, a)) { a.anim = 'idle'; yield .25; } a.say = 'teach'; }
     if (!(yield go(a, { ...main, key: 't' + a.id }, clock.slot >= 0 ? 3.3 : 2.3))) { yield 1; return; }
-    if (clock.slot < 0) for (;;) { a.anim = pick(['point', 'idle']); a.face = a.anim === 'point' ? PI : 0; yield rand(2, 4); }
-    const k = { t: a, guest: null, room: r.id }; rooms.set(c.id, k); a.anim = 'wave'; a.face = 0; fx('👋', a); pupils(c).forEach(o => cue(o, 'quiet')); yield 1.4;
+    if (clock.slot < 0) for (;;) { a.anim = pick(['point', 'idle']); a.face = a.anim === 'point' ? look : front; yield rand(2, 4); }
+    const k = { t: a, guest: null, room: r.id }; rooms.set(c.id, k); a.anim = 'wave'; a.face = front; fx('👋', a); pupils(c).forEach(o => cue(o, 'quiet')); yield 1.4;
     for (;;) {
+      const bd = inRoom(r, 'board')[0]; if (bd?.x !== atBoard?.x || bd?.z !== atBoard?.z) return; // the board was moved: begin again
+      if (wall) {
+        let B = chalk.get(r.id); if (!B || B.cls !== c.id || B.slot !== i || B.subj !== S || B.wipe) { if (!(yield go(a, atBoard))) { yield 1; continue; } yield* clean(a, r, look); chalk.set(r.id, B = newBoard(c, S, i)); }
+        if (B.done < due(B, i)) { if (!(yield go(a, atBoard))) { yield 1; continue; } a.face = look; a.anim = 'point'; if (yield* draw(r, B, 'part', 1.8)) { B.done++; B.part = 0; } a.face = front; a.anim = 'teach'; if (chance(.5)) fx(pick(icons), a); yield 1; continue; }
+        if (B.done === steps(textOf(B)) && !solved(B) && !k.guest) {
+          const o = pick(pupils(c).filter(o => o.place && o.wait?.t !== undefined)); if (share(i) > .8 || !o) { if (share(i) > .8 && (yield go(a, atBoard))) { yield* answer(a, r, B, 'right', look); a.face = front; } }
+          else if (chance(.7)) { a.face = front; a.anim = 'point'; k.guest = o; cue(o, 'board'); for (let n = 0; n < 12 && k.guest; n++) yield 1; k.guest = null; continue; }
+        }
+      }
       const kids = pupils(c), d = rnd(), bad = kids.find(o => (o.say === 'nap' || o.say === 'plane') && o.wait?.t !== undefined);
       if (bad && chance(.6)) { // walks over, quietly, and then
-        const n = freeBeside(bad); a.anim = 'idle'; a.face = 0; yield .5; if (n && (yield go(a, n, 1.7))) { a.face = Math.atan2(bad.x - a.x, bad.z - a.z); a.anim = 'point'; fx('❗', a); cue(bad, 'wake'); yield 1.5; const w = near(bad, kids); if (w) cue(w, 'laugh'); } yield go(a, { ...main, key: 't' + a.id }); continue;
+        const n = freeBeside(bad); a.anim = 'idle'; a.face = front; yield .5; if (n && (yield go(a, n, 1.7))) { a.face = Math.atan2(bad.x - a.x, bad.z - a.z); a.anim = 'point'; fx('❗', a); cue(bad, 'wake'); yield 1.5; const w = near(bad, kids); if (w) cue(w, 'laugh'); } yield go(a, { ...main, key: 't' + a.id }); continue;
       }
       if (play) { a.anim = 'play_piano'; for (let n = 0; n < 4; n++) { yield rand(1.4, 2); fx(pick(icons), n % 2 ? a : pick(kids) || a); } if (chance(.4)) kids.forEach(o => cue(o, 'cheer')); continue; }
       if (sp) { // workshop and gym: walks between the children
         const o = pick(kids), n = o && sp.type !== 'gym' ? freeBeside(o) : standIn(sp); if (n && (yield go(a, { ...n, key: 0 }, 1.9))) { const w = o || a; a.face = o && o !== a ? Math.atan2(w.x - a.x, w.z - a.z) : 0; a.anim = pick(['point', 'cheer', 'teach']); fx(pick(icons), a); yield rand(1.6, 3); if (o && chance(.4)) cue(o, 'yes'); } else yield 1; continue;
       }
-      if (d < .4) { a.anim = 'point'; a.face = PI; yield rand(1.6, 3); a.face = 0; a.anim = 'teach'; if (chance(.6)) fx(pick(icons), a); yield rand(2, 3.4); }
+      if (d < .4) { a.anim = 'point'; a.face = look; yield rand(1.6, 3); a.face = front; a.anim = 'teach'; if (chance(.6)) fx(pick(icons), a); yield rand(2, 3.4); }
       else if (d < .72 && kids.length) { // a question: hands go up like rockets
-        a.face = 0; a.anim = 'teach'; fx('❓', a); yield 1.2; const up = shuffle(kids).slice(0, 1 + Math.floor(rnd() * Math.min(5, kids.length))); up.forEach(o => cue(o, 'raise')); yield 1.3;
+        a.face = front; a.anim = 'teach'; fx('❓', a); yield 1.2; const up = shuffle(kids).slice(0, 1 + Math.floor(rnd() * Math.min(5, kids.length))); up.forEach(o => cue(o, 'raise')); yield 1.3;
         const o = up[0]; a.anim = 'point'; a.face = Math.atan2(o.x - a.x, o.z - a.z); yield .6; if (o.listen) cue(o, 'yes'); yield 1;
-      } else if (d < .86 && kids.length > 1 && !k.guest) { const o = pick(kids); if (o.place && o.wait?.t !== undefined && inRoom(r, 'board')[1]) { a.face = 0; a.anim = 'point'; k.guest = o; cue(o, 'board'); for (let n = 0; n < 14 && k.guest; n++) yield 1; k.guest = null; } else yield .5; }
+      } else if (d < .86 && kids.length > 1 && !k.guest) { const o = pick(kids); if (o.place && o.wait?.t !== undefined && wall && textOf(chalk.get(r.id) || newBoard(c, S, i)).right === null) { a.face = front; a.anim = 'point'; k.guest = o; cue(o, 'board'); for (let n = 0; n < 14 && k.guest; n++) yield 1; k.guest = null; } else yield .5; }
       else if (d < .93) { const o = pick(kids), n = o && freeBeside(o); if (n && (yield go(a, n, 1.5))) { a.anim = 'idle'; a.face = Math.atan2(o.x - a.x, o.z - a.z); yield 1.5; if (chance(.5)) fx('👍', a); } yield go(a, { ...main, key: 't' + a.id }); }
       else { const t = inRoom(r, 'tdesk')[0]; if (t && (yield go(a, t))) { a.anim = 'sit'; fx('☕', a); yield rand(2.5, 4); } yield go(a, { ...main, key: 't' + a.id }); }
     }
   }
   function freeBeside(o) { const p = cxyz(cellAt(o.f, o.x, o.z)), r = G.room[ci(p.f, p.x, p.z)]; for (const [dx, dz] of AROUND) { const x = p.x + dx, z = p.z + dz; if (x < 0 || z < 0 || x >= GX || z >= NZ) continue; const n = ci(p.f, x, z); if (r && G.room[n] === r && !G.solid[n]) return spot(n); } return null; }
+
+  /* ---------- the blackboard: room id -> what is on it, see chalk.js ---------- */
+  const share = i => clamp((clock.min - FIRST) / 60 - i, 0, 1), textOf = B => texts(B.subj, B.grade)[B.n], sheet = (c, i, more) => ({ cls: c.id, slot: i, subj: null, grade: c.grade, n: 0, done: 0, part: 0, ans: null, apart: 0, face: 0, wipe: 0, ...more });
+  function newBoard(c, S, i) { const same = c.plan.map(p => p?.k === 'lesson' && L.teacherById(p.t)?.subj === S); return sheet(c, i, { subj: S, n: choose(S, c.grade, c.id, L.s.day, same.slice(0, i).filter(Boolean).length, Math.max(1, same.filter(Boolean).length)) }); }
+  const due = (B, i) => Math.min(steps(textOf(B)), 1 + Math.floor(share(i) / .2)), solved = B => textOf(B).right === null || B.ans === 'right' && B.apart >= 1;
+  function* draw(r, B, key, seconds) { while (B[key] < 1) { if (chalk.get(r.id) !== B) return false; B[key] = Math.min(1, B[key] + .1 / seconds); yield .1; } return true; }
+  function* clean(a, r, look) { const B = chalk.get(r.id); if (!B) return; a.face = look; a.anim = 'wash'; if (yield* draw(r, B, 'wipe', 1)) chalk.delete(r.id); }
+  function* answer(a, r, B, what, look) { a.face = look; a.anim = 'point'; if (B.ans !== what) { B.ans = what; B.apart = 0; } yield* draw(r, B, 'apart', 1.1); }
+  function resumeBoards() { // loaded in the middle of the day: as much as would be there by now
+    for (const c of L.s.classes) { const r = home(c); if (r && inRoom(r, 'board').length) for (let i = Math.min(5, clock.slot); i >= 0; i--) {
+      const p = c.plan[i], S = p?.k === 'lesson' && !special(c, i) && L.teacherById(p.t)?.subj; if (S) { const B = newBoard(c, S, i); B.done = due(B, i); if (textOf(B).right !== null && share(i) > .75) { B.ans = 'right'; B.apart = 1; } chalk.set(r.id, B); break; }
+      if (!p && share(i) > .4) { chalk.set(r.id, sheet(c, i, { face: silly(c.id, L.s.day, i), part: 1 })); break; }
+    } }
+  }
 
   /* ---------- lunch, toilet, rest ---------- */
   function* toilet(a) {
@@ -820,7 +854,7 @@ export function createSim({ rnd = Math.random } = {}) {
   function wipe() { busy.clear(); guests.length = 0; party = 0; today = null; agents.length = 0; vehicles.length = 0; people.clear(); held.clear(); rooms.clear(); for (const k in moving) delete moving[k]; late = null; tag = {}; }
   const tally = () => L.s.classes.length + ',' + L.kids() + ',' + L.s.teachers.length + ',' + L.s.workers.length + ',' + (L.s.teachers.at(-1)?.id || 0) + ',' + (L.s.workers.at(-1)?.id || 0);
   function sync() {
-    const fresh = L.s !== state; if (fresh) { state = L.s; wipe(); clock.on = false; clock.min = OPEN; clock.slot = -1; }
+    const fresh = L.s !== state; if (fresh) { state = L.s; chalk.clear(); wipe(); clock.on = false; clock.min = OPEN; clock.slot = -1; }
     if (fresh || L.version !== version) rebuilt(fresh);
     const live = new Set(); count = tally();
     for (const c of L.s.classes) c.kids.forEach((k, n) => { live.add(k); const a = people.get(k) || person('kid', k, c, n); a.n = n; });
@@ -853,6 +887,7 @@ export function createSim({ rnd = Math.random } = {}) {
       else if (a.wait?.t !== undefined && !G.room[a.cell] && L.nextCell(a.cell, PAVE) === -1 && a.cell !== PAVE) { release(a); rescue(a); setJob(a, null); }
     }
     for (const [k, r] of rooms) if (!r.t?.job || !G.info.has(r.room)) rooms.delete(k);
+    for (const id of chalk.keys()) if (!inRoom(G.info.get(id)?.r, 'board').length) chalk.delete(id);
     for (const o of L.s.out) { if (!first && !known.has(o.id) && !clock.on) { if (o.t === 'busstop' && !bus()) spawn('bus', '#c8102e', EAST, LANE.west, -PI / 2, v => busTrip(v, o, 'hello')); if (o.t === 'truck' && !vehicles.some(v => v.kind === 'truck')) spawn('truck', '#f4f4f0', EAST, LANE.west, -PI / 2, v => truckTrip(v, o)); } }
     known = new Set(L.s.out.map(o => o.id)); cars();
   }
@@ -865,7 +900,7 @@ export function createSim({ rnd = Math.random } = {}) {
   /* ---------- the clock ---------- */
   let fetched = false, called = false, trucked = false, homeBus = false, planOf = '';
   function startDay({ min = OPEN } = {}) {
-    if (clock.on) return; sync(); party = 0; clock.on = true; clock.min = OPEN; clock.slot = -1; trucked = homeBus = false; held.clear(); rooms.clear(); planOf = '';
+    if (clock.on) return; sync(); party = 0; clock.on = true; clock.min = OPEN; clock.slot = -1; trucked = homeBus = false; held.clear(); rooms.clear(); chalk.clear(); planOf = '';
     for (const a of agents) { a.place = null; a.on = a.sit = false; a.parent = a.behind = null; a.look4 = false; helmet(a, false); a.hand = 0; if (a.leaving || a.kind === 'parent') { a.dead = true; continue; } a.outside = true; a.hidden = true; a.gone = false; a.off = false; a.tray = false; a.left = chance(.5); a.early = undefined; setJob(a, null); if (a.kind === 'kid') a.mood = clamp(a.c.happy + rand(-15, 15), 5, 100); }
     sweep(); cars(true); for (const a of agents) if (a.car?.gone) a.car = null; cars();
     for (let i = vehicles.length - 1; i >= 0; i--) if (vehicles[i].gone || vehicles[i].kind === 'bus' || vehicles[i].kerb !== undefined) vehicles.splice(i, 1);
@@ -880,7 +915,7 @@ export function createSim({ rnd = Math.random } = {}) {
     for (const v of vehicles) if (v.lot) { const o = centre(v.lot); v.x = o.x + CAR_X[v.place]; v.z = o.z; v.rot = PI; v.parked = true; v.wait = { t: 1e9 }; }
     for (const a of agents) { place(a); a.gone = false; const r = a.c && home(a.c); if (r) { const g = seat(a, r, 'desk'); put(a, g.x, g.z, r.f); a.cell = g.cell; a.at = g.key; } a.job = a.wait = null; }
     if (clock.slot === 6) return void (homeT = 0);
-    instant = true; try { for (const grown of [true, false]) for (let i = 0; i < 9; i++) for (const a of agents) if ((a.kind !== 'kid') === grown) run(a, .5); } finally { instant = false; }
+    resumeBoards(); instant = true; try { for (const grown of [true, false]) for (let i = 0; i < 9; i++) for (const a of agents) if ((a.kind !== 'kid') === grown) run(a, .5); } finally { instant = false; }
     for (const a of agents) a.rot = a.face;
   }
   function bell(slot) {
@@ -956,5 +991,5 @@ export function createSim({ rnd = Math.random } = {}) {
   }
   const on = (n, f) => { (listeners[n] ||= []).push(f); return () => { listeners[n] = listeners[n].filter(g => g !== f); }; };
   if (L.s) sync();
-  return { agents, clock, vehicles, guests, moving, party: startParty, step, startDay, sync, hop, on, pickLitter, thought };
+  return { agents, clock, boards: chalk, vehicles, guests, moving, party: startParty, step, startDay, sync, hop, on, pickLitter, thought };
 }
