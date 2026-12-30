@@ -1,0 +1,13 @@
+{
+  "id": 24,
+  "title": "Style: the shelf and the board",
+  "status": "doing",
+  "owner": "interface",
+  "owns": [
+    "src/ui/",
+    "src/main.js"
+  ],
+  "needs": [],
+  "body": "wiki/style/passport.md and menu.md, with the mock-ups in wiki/style/. Colours only as CSS variables in one place: the palette comes later tonight.",
+  "notes": []
+}

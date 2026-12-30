@@ -1,0 +1,20 @@
+{
+  "id": 25,
+  "title": "Style: furniture and town, fat and round",
+  "status": "doing",
+  "owner": "art",
+  "owns": [
+    "src/art/kit.js",
+    "src/art/models.js",
+    "src/art/thumbs.js",
+    "src/art/town.js"
+  ],
+  "needs": [],
+  "body": "wiki/style/passport.md and shape.md",
+  "notes": [
+    {
+      "by": "art",
+      "text": "kit is in: src/art/kit.js is the proposal with the same names. Build and npm test pass (49/49). New bricks: pad pillow cookie blob leg wall wallPost, and soften(), contactShadows(). All geometries now have an index: count triangles with g.index.count / 3. For the decorations agent: fat bricks cost more, so tools/check-thing.mjs now calls about a dozen things too heavy (bigchess, hatshelf, maypole...): use n: 1, nR: 1, seg: 7 or r: 0 for small bricks."
+    }
+  ]
+}

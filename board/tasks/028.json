@@ -1,0 +1,24 @@
+{
+  "id": 28,
+  "title": "Style: building, ground, light, touch",
+  "status": "doing",
+  "owner": "world",
+  "owns": [
+    "src/world/art.js",
+    "src/world/building.js",
+    "src/world/guests.js",
+    "src/world/hand.js",
+    "src/world/hang.js",
+    "src/world/mesh.js",
+    "src/world/movers.js",
+    "src/world/place.js",
+    "src/world/signs.js",
+    "src/world/sky.js",
+    "src/world/street.js",
+    "src/world.js",
+    "src/ground.js"
+  ],
+  "needs": [],
+  "body": "wiki/style/passport.md, shape.md and the touch table in menu.md. src/world/chalk.js belongs to sim.",
+  "notes": []
+}

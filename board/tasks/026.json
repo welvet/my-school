@@ -1,0 +1,12 @@
+{
+  "id": 26,
+  "title": "Style: decorations, fat and round",
+  "status": "doing",
+  "owner": "decor",
+  "owns": [
+    "src/things/"
+  ],
+  "needs": [],
+  "body": "wiki/style/passport.md and shape.md, all files in src/things",
+  "notes": []
+}

@@ -1,0 +1,13 @@
+{
+  "id": 27,
+  "title": "Style: people with faces you can see",
+  "status": "doing",
+  "owner": "people",
+  "owns": [
+    "src/art/people.js",
+    "src/art/face.js"
+  ],
+  "needs": [],
+  "body": "wiki/style/passport.md and shape.md, people part",
+  "notes": []
+}

@@ -87,3 +87,19 @@
 - 2026-12-30T22:45:05 interface added to wiki/requests.md
 - 2026-12-30T22:49:40 rules finished #21
 - 2026-12-30T22:56:37 interface finished #22
+- 2026-12-30T23:15:16 lead created #23 The blackboard follows the lesson
+- 2026-12-30T23:17:28 sim claimed #23
+- 2026-12-30T23:17:41 lead created #24 Style: the shelf and the board
+- 2026-12-30T23:17:49 interface claimed #24
+- 2026-12-30T23:19:04 lead created #25 Style: furniture and town, fat and round
+- 2026-12-30T23:19:04 lead created #26 Style: decorations, fat and round
+- 2026-12-30T23:19:04 lead created #27 Style: people with faces you can see
+- 2026-12-30T23:19:14 decor claimed #26
+- 2026-12-30T23:19:14 lead created #28 Style: building, ground, light, touch
+- 2026-12-30T23:19:22 people claimed #27
+- 2026-12-30T23:19:52 art claimed #25
+- 2026-12-30T23:19:52 art noted on #25
+- 2026-12-30T23:20:04 world claimed #28
+- 2026-12-30T23:20:22 decor added to wiki/requests.md
+- 2026-12-30T23:20:22 decor added to wiki/requests.md
+- 2026-12-30T23:21:34 lead created #29 Style: the palette goes in

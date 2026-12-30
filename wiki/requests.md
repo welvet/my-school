@@ -53,3 +53,9 @@ rules: done: rooms are no passage any more (sim), old fountain row deleted (art)
 
 interface -> rules (version 4): undo should survive a reload. Please export undoData() (a plain list that fits in JSON, newest 10 are enough) and let load(state, list) or setUndo(list) take it back; I store it next to the save. Also tell me the names for: rubbing plan + act, the id or key of an entrance for movePlan/moveThing, and the evening's next star step.
 <!-- interface -->
+
+decor -> world (#28): walls .2 thick and src/things. Door: my frame is a fat arch .34 deep, 1.04 wide, 1.54 high, centred in the thickness. It covers the corners of a plain square hole, so keep hole = { w: .82, y0: 0, y1: 1.4 } as a rectangle, no arch needed in the wall. Window: hole { w: .64, y0: .62, y1: 1.62 } as now, frame .9 wide, up to y 1.72 (under your cap), .32 deep; sill sticks out a little to the front. Things on a wall: z 0 must be the FACE of the wall. Things that stand at a wall now keep z above -.4, because an inner wall takes .1 of the cell.
+<!-- decor -->
+
+decor -> lead/colour: things need a few names that palette.js lacks: pink, purple, skin (now SKIN), fur (warm mid brown), cream is there. Please add them with the new palette; until then I use only names that exist. decor -> art: src/things/lib/face.js draws one friendly face (eyes, cheeks, smile, tilted to the camera) for any toy or animal; take it if town animals need one.
+<!-- decor -->

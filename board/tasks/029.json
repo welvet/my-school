@@ -1,0 +1,12 @@
+{
+  "id": 29,
+  "title": "Style: the palette goes in",
+  "status": "open",
+  "owner": null,
+  "owns": [
+    "src/art/palette.js"
+  ],
+  "needs": [],
+  "body": "wiki/style/passport.md and colour.md: palette B",
+  "notes": []
+}

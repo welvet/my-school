@@ -1,0 +1,15 @@
+// A judge who knows nothing: a clean Claude in an empty temporary folder with only the pictures. Lead only.
+//   node tools/blind.mjs present out.md a.png b.png ...     pictures of the world, as a birthday present
+//   node tools/blind.mjs menus out.md a.png ...             screens of a game someone may buy
+//   node tools/blind.mjs pair out.md one.png two.png        which of two is better (order is shuffled, the answer is translated back)
+import { spawn } from 'node:child_process'; import { mkdtempSync, copyFileSync, writeFileSync, rmSync } from 'node:fs'; import { join } from 'node:path'; import { tmpdir } from 'node:os';
+const [kind, out, ...pics] = process.argv.slice(2), dir = mkdtempSync(join(tmpdir(), 'pictures-')), flip = kind === 'pair' && Math.random() < .5; if (flip) pics.reverse();
+const names = pics.map((p, i) => { const n = `picture-${i + 1}.png`; copyFileSync(p, join(dir, n)); return n; }), list = `Look at ${names.join(', ')} in this folder with the Read tool.`;
+const ask = {
+  present: `${list} Each is a picture I may print and frame as a birthday present for a child who turns 8. I did not make them; be frank, neither kind nor harsh. For each: your first feeling in one sentence; is it appealing for a child, is it nice, or does it look raw; scores 1-10 for colours, shapes, warmth, finish, overall as a present; the two or three things that hurt it most and exactly where; what is lovely. Then for all: what does the style remind you of, and would you buy one? End with the four changes that would lift them most. Under 45 lines.`,
+  menus: `${list} They are screens of a computer game for children around 8, in Russian. I may buy it and did not make it; be frank. Judge the look of the menus. For each: first feeling in one sentence; what the eye goes to first and whether that is right; scores 1-10 for beauty, clarity for an 8-year-old, calm, belonging with the world behind, finish; the worst two things and where. Then: designed with taste, or standard parts? Babyish, dull, loud? End with the four changes that would lift them most. Under 45 lines.`,
+  pair: `${list} Both show the same subject. One will be a birthday present for a child who turns 8. Which one, and how sure are you (0-100%)? Compare colours, shapes, warmth and finish, and say what the losing one does better. Start with a line "WINNER: picture-1" or "WINNER: picture-2". Under 20 lines.`,
+}[kind];
+const p = spawn('claude', ['-p', '--tools', 'Read', '--allowedTools', 'Read', '--setting-sources', 'local', '--strict-mcp-config', '--no-session-persistence', '--disable-slash-commands', '--system-prompt', 'You are a frank picture editor with good taste. Answer in plain English.'], { cwd: dir, stdio: ['pipe', 'pipe', 'inherit'] });
+p.stdin.end(ask); let text = ''; p.stdout.on('data', d => text += d);
+p.on('close', code => { if (kind === 'pair') text += `\n(picture-1 was ${pics[0]}, picture-2 was ${pics[1]})`; writeFileSync(out, text + '\n'); console.log(text); rmSync(dir, { recursive: true, force: true }); process.exit(code); });

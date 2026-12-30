@@ -1,0 +1,15 @@
+{
+  "id": 23,
+  "title": "The blackboard follows the lesson",
+  "status": "doing",
+  "owner": "sim",
+  "owns": [
+    "src/chalk.js",
+    "src/world/chalk.js",
+    "src/sim.js",
+    "test/sim.test.js"
+  ],
+  "needs": [],
+  "body": "The board shows what the lesson is about. src/chalk.js: pure content per subject and grade 1..9, several per pair, no repeat in a week; drawing in src/world/chalk.js; sim says what is written and how far it has come.",
+  "notes": []
+}

@@ -1,0 +1,40 @@
+# Design passport
+
+The one page that decides the look and feel. Written by the lead from the three studies (colour.md, shape.md, menu.md); where they differ, this page wins.
+
+## In one breath
+A warm toy school you want to touch. Quiet ground, plump things, one bright spot at a time. Things stand on a shelf, words hang on a board.
+
+## Menus and touch: decided
+menu.md is accepted, with these changes:
+- "На стены" stays a tool of its own on the shelf: windows, doors and pictures are the heart of designing in this game.
+- Four letter sizes, as the rule says, not the ten of the mock-ups.
+- Everything decided earlier stays: the cross on a filled slot, choosing teachers, limited hiring, undo, reading aloud, no autofill.
+- The + and - buttons go only if wheel, trackpad pinch and the + - keys all work.
+- People always have faces: cook, cleaner, washer and head teacher too, drawn from the game's own figures.
+- The evening photo is a real picture of the child's school taken that day.
+
+## Colour: decided
+Palette **B, "Summer morning"** from colour.md, with its lamps, shade and no tone mapping.
+- Quiet ground, loud toys: the larger the area, the calmer the colour. One bright spot at a time.
+- Lawn soft and varied, broken up by flowers, paths and tree shade, never one bare plane.
+- Red is tomato, big roofs a dull tile red, yellow is honey, green is mixed. All must be easy to name.
+- Shade is violet indoors and sea-green on grass, never grey or black.
+- Every room keeps a floor of its own, easy to tell apart. No beige: walls and floors light, six hues in small things.
+- All colours live in src/art/palette.js (C, ROOM_FLOOR, LOOK, SHIRT, PANTS, CARS, UI). Models use names. `calm(hex)` is a bridge for old hand-typed colours.
+## Shape: decided
+shape.md is accepted, strength **comical**, with these choices:
+- Walls are .2 thick with a fat round cap (.17 high, sticks out .045) and a round post at every corner. Furniture against a wall must not sink into it.
+- Every door is an arch. Windows get fat frames with round corners.
+- Every thing is a fat rectangle with round corners, never a ball. Big faces stay flat; one small crisp thing on a soft big one.
+- Heads are .38, tilted back so faces show from our camera. Hair is one smooth shell with one or two big shapes.
+- Nothing thin: no stick under .04 radius on anything a child looks at, nets and strings excepted.
+- Charm stays: what made a model lovely (ladder, roof window, flower boxes, balcony, apple on the desk) stays and becomes fat.
+- Cloned things differ a little: books, papers and plants vary by place, never two identical rooms.
+- Budgets in triangles: child 1500, adult 1700, desk with chair 1500, shelf 1800, tree 1500, car 2000, house 9000, other furniture 1500, a decoration 2000 with 3000 as the limit.
+- Edges the camera sees are at least .05. Grass is round tufts and flowers, ground patches have round soft edges, roads have smooth kerbs.
+- Off-white is #efe5d3 or what the palette says, never pure white.
+- Shadows are soft and tinted, with a soft dark patch under every thing.
+
+## Who builds what (31 December, night)
+kit.js, models.js, thumbs.js, town.js: art. src/things: decorations. people.js, face.js: people. src/world.js, src/world/, ground.js: world. src/ui, main.js: interface. sim.js, chalk.js: sim. palette.js and the colours in data.js, logic.js and sim.js: colour. Colours always through the palette names in palette.js, never a new hex in a model: the palette is replaced later tonight.
