@@ -1,0 +1,17 @@
+{
+  "id": 20,
+  "title": "Final playtest of version 3: old school, big school",
+  "status": "done",
+  "owner": "late3",
+  "owns": [
+    "wiki/playtest-3-late.md"
+  ],
+  "needs": [],
+  "body": "Two parts, real mouse at 1366x768 and a look at 1920x1080. A: load test/v1-save.json as an old saved school (put it in localStorage under the key the game uses) and check that nothing is lost, it plays on, and windows can be taken down. B: 'Сразу всё': three storeys, rooms of odd shapes, special rooms, head teacher, canteen, 25 decorations indoors and out, three classes incl. grade 5, two full days. Look for overlaps, people in walls, two teachers in one class, stuck children, page errors, frame time. Report blocks / hurts / small with pictures and how to repeat. Say clearly: is it fit to give to a child tonight?",
+  "notes": [
+    {
+      "by": "late3",
+      "text": "No blockers, no page errors: fit to give tonight. Old save keeps everything and plays on; 3-storey school ran 4 watched days: nobody through walls, no two teachers in a class, nobody stuck, 3.3 ms a frame. Hurts: second click with Снести takes the floor behind a removed window; old save has 95 windows, one click each; tray tabs vanish after placing; wide wall things refuse free places. See wiki/playtest-3-late.md"
+    }
+  ]
+}

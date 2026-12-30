@@ -1,0 +1,13 @@
+{
+  "id": 22,
+  "title": "Version 4: interface",
+  "status": "open",
+  "owner": null,
+  "owns": [
+    "src/main.js",
+    "src/ui/"
+  ],
+  "needs": [],
+  "body": "Both playtest-3 pages. Eraser: press and rub, everything of the first kind touched goes red, release removes, one undo; a click right after a removal in the same spot does nothing for a second, and shows a label of what would go next. Drag the entrance. Tray comes back to full with one press on its category or Esc, names and prices visible in the strip. While furnishing, come closer: keep the room being furnished large; the + button must keep it in the free area. Board does not cover the school in the morning. A one-time picture hint that things can be dragged. Undo survives reload if cheap. Evening card shows the next star step. Check the speaking button: visible feedback, hidden if no Russian voice.",
+  "notes": []
+}

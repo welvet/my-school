@@ -1,0 +1,17 @@
+{
+  "id": 19,
+  "title": "Final playtest of version 3: from bare ground",
+  "status": "done",
+  "owner": "kid3",
+  "owns": [
+    "wiki/playtest-3-start.md"
+  ],
+  "needs": [],
+  "body": "A clever, impatient 8-year-old who loves designing. Real mouse and keys only, judged from screenshots, empty save, 1366x768. Bare ground to the end of the second day: floor, walls, entrance, a class of an odd shape, its door and windows, pictures, turned furniture, hiring, plan, parents bringing children, a yard with 6 decorations. Then change your mind a lot: make the class bigger and smaller, move windows, cut a bridge, undo ten times, reload mid-day. Report blocks / hurts / small with pictures, and what made you want to go on. Say clearly: is it fit to give to a child tonight?",
+  "notes": [
+    {
+      "by": "kid3",
+      "text": "Played bare ground to end of day 2: fit for a child tonight, no blocks. Hurts: front door cannot be moved or erased (silent), eraser drag removes one thing, day 2 evening card same as day 1, school small while furnishing."
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": 21,
+  "title": "Version 4: rules",
+  "status": "open",
+  "owner": null,
+  "owns": [
+    "src/data.js",
+    "src/logic.js",
+    "test/logic.test.js"
+  ],
+  "needs": [],
+  "body": "Both playtest-3 pages. The entrance can be moved like any wall thing (plan, move, undo) and erasing the last one says why ('Нужен один вход'). A plan for rubbing: eraseMany(f, cells, what) or similar, one undo for the whole stroke; what is fixed by the first thing touched, so rubbing windows never takes floor and rubbing floor takes a clean strip. Two-wide wall things slide to the nearest free gap. The evening tells the next step to one more star (what is missing, 5 words, with point), and new things of the day show there.",
+  "notes": []
+}

@@ -74,3 +74,11 @@
 - 2026-12-30T22:06:33 sim added to wiki/requests.md
 - 2026-12-30T22:09:22 sim finished #16
 - 2026-12-30T22:11:07 rules added to wiki/requests.md
+- 2026-12-30T22:16:52 lead created #19 Final playtest of version 3: from bare ground
+- 2026-12-30T22:16:52 lead created #20 Final playtest of version 3: old school, big school
+- 2026-12-30T22:16:54 kid3 claimed #19
+- 2026-12-30T22:16:55 late3 claimed #20
+- 2026-12-30T22:32:39 late3 finished #20
+- 2026-12-30T22:43:43 kid3 finished #19
+- 2026-12-30T22:44:08 lead created #21 Version 4: rules
+- 2026-12-30T22:44:08 lead created #22 Version 4: interface
