@@ -4,7 +4,7 @@
 //   yield place         walk there, gives back true or false (no way)
 //   yield fn            fn(dt) is called every step until it returns something truthy
 import * as L from './logic.js'; import { SUBJ, FOOD } from './data.js';
-import { spotsAt, centre, size, SWING, CAROUSEL, SLIDE, PITCH, CAR_X, LANE } from './spots.js';
+import { spotsAt, centre, size, SWING, CAROUSEL, SLIDE, PITCH, RINK, CLIMB, CAR_X, LANE } from './spots.js';
 export const FH = 2.2;
 const { GX, NZ, GZ, ci, cxyz } = L, PI = Math.PI, FL = GX * NZ;
 const NEAR = [[0, 1], [1, 0], [-1, 0], [0, -1]], AROUND = [...NEAR, [1, 1], [-1, 1], [1, -1], [-1, -1]];
@@ -16,22 +16,22 @@ const SEATS = new Set(['desk', 'bench', 'chair', 'tdesk', 'table', 'sofa', 'pian
 const CAR_COLORS = ['#d8483e', '#3f78c9', '#f1c232', '#e9ebee', '#4c9a62', '#5d6470', '#e68a2e', '#7fb6d6'];
 
 export function createSim({ rnd = Math.random } = {}) {
-  const agents = [], vehicles = [], moving = {}, listeners = {};
+  const agents = [], vehicles = [], guests = [], moving = {}, listeners = {};
   const clock = { on: false, min: OPEN, slot: -1, speed: 1 };
   const people = new Map();                 // object in s -> agent
   const busy = new Map();                   // slide id -> who is on it
   const held = new Map();                   // key of a place -> agent
   const rooms = new Map();                  // class id -> { t: teacher at work, room }
-  let state = null, version = -1, count = '', G = null, budget = 0, seen = new Set(), time = 0, tag = {}, late = null, vid = 0, homeT = 0;
+  let state = null, version = -1, count = '', G = null, budget = 0, seen = new Set(), time = 0, tag = {}, late = null, vid = 0, homeT = 0, party = 0, today = null, instant = false, eaters = null;
   const pick = a => a[Math.floor(rnd() * a.length)], rand = (a, b) => a + rnd() * (b - a), chance = p => rnd() < p;
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const emit = (n, v) => (listeners[n] || []).forEach(f => f(v));
+  const emit = (n, v) => instant || (listeners[n] || []).forEach(f => f(v));
   const fx = (icon, a) => { if (!a.hidden) emit('fx', { icon, x: a.x, y: a.y + a.size, z: a.z, f: a.f }); };
 
   /* ---------- the building as the walkers see it, made anew when something is built ---------- */
   function survey() {
     version = L.version; seen = new Set();
-    G = { room: new Int32Array(FL * L.MAXF), solid: new Uint8Array(FL * L.MAXF), info: new Map(), hang: [], yard: null, entries: [], spots: new Map() };
+    G = { room: new Int32Array(FL * L.MAXF), solid: new Uint8Array(FL * L.MAXF), info: new Map(), hang: [], yard: null, entries: [], spots: new Map(), lines: new Map() }; eaters = null;
     for (const r of L.s.rooms) {
       const items = L.itemsIn(r).sort((a, b) => a.id - b.id); G.info.set(r.id, { r, items, free: [] });
       for (let z = r.z; z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x++) G.room[ci(r.f, x, z)] = r.id;
@@ -52,19 +52,25 @@ export function createSim({ rnd = Math.random } = {}) {
     for (let i = 0; i < q.length && q.length < 170; i++) { const p = cxyz(q[i]); for (const [dx, dz] of NEAR) { const x = p.x + dx, z = p.z + dz; if (x < 0 || z < 0 || x >= GX || z >= GZ) continue; const n = ci(0, x, z); if (!got.has(n) && open(n)) { got.add(n); q.push(n); } } }
     if (q.length >= 12) { const list = q.slice(Math.min(6, q.length - 6)); G.yard = { set: got, list, f: 0 }; G.entries = [0, .25, .5, .75].map(k => list[Math.floor(k * list.length)]); }
     for (const id in moving) if (!L.s.out.some(o => o.id == id)) delete moving[id];
-    for (const o of L.s.out) if (['swing', 'carousel', 'stadium'].includes(o.t)) {
+    for (const o of L.s.out) if (['swing', 'carousel', 'stadium', 'rink'].includes(o.t)) {
       const c = centre(o); if (!moving[o.id]) moving[o.id] = { a: 0, seats: [0, 0], ball: { x: 0, y: .13, z: 0 }, v: 0, amp: [0, 0], ph: [rand(0, 6), rand(0, 6)], b: { x: 0, z: 0, vx: 0, vz: 0, stop: 0 } };
     }
   }
   const things = t => L.s.out.filter(o => o.t === t);
   const home = c => L.s.rooms.find(r => r.id === c.room);
-  function besideThing(o, px, pz) { // the free cell next to it that is closest to a point
+  function besideThing(o, px, pz, south) { // the free cell next to it that is closest to a point
     const D = size(o.t); let bd = 1e9, b = cellAt(0, px, pz);
     for (let z = o.z - 1; z <= o.z + D.d; z++) for (let x = o.x - 1; x <= o.x + D.w; x++) {
       if (x < 0 || z < 0 || x >= GX || z >= GZ) continue; const c = ci(0, x, z); if (G.solid[c] === 1 || L.isFloor(0, x, z)) continue;
-      const d = Math.hypot(x + .5 - px, z + .5 - pz); if (d < bd) { bd = d; b = c; }
+      const d = Math.hypot(x + .5 - px, z + .5 - pz) + (south && z < o.z + D.d ? 50 : 0); if (d < bd) { bd = d; b = c; }
     }
     return b;
+  }
+  // Getting off somewhere else than one got on: the nearest free cell that is not behind a wall.
+  function exitCell(a) {
+    const open = c => { const p = cxyz(c), n = 12; for (let i = 0; i <= n; i++) if (L.isFloor(0, Math.floor(a.x + (p.x + .5 - a.x) * i / n), Math.floor(a.z + (p.z + .5 - a.z) * i / n))) return false; return true; };
+    if (a.f || open(a.cell)) return a.cell; const X = Math.floor(a.x), Z = Math.floor(a.z), o = L.s.out.find(o => X >= o.x && Z >= o.z && X < o.x + size(o.t).w && Z < o.z + size(o.t).d); if (!o) return a.cell;
+    let b = a.cell, bd = 1e9; for (let z = o.z - 1; z <= o.z + size(o.t).d; z++) for (let x = o.x - 1; x <= o.x + size(o.t).w; x++) { if (x < 0 || z < 0 || x >= GX || z >= GZ) continue; const c = ci(0, x, z), d = Math.hypot(x + .5 - a.x, z + .5 - a.z); if (d < bd && G.solid[c] !== 1 && open(c)) { bd = d; b = c; } } return b;
   }
   // Places at a thing; outside things are solid, so a walker first reaches a free cell beside them.
   function placesOf(o) {
@@ -72,17 +78,23 @@ export function createSim({ rnd = Math.random } = {}) {
     const out = !o.f && L.s.out.includes(o);
     const list = spotsAt(o).map(p => {
       let cell = cellAt(p.f, p.x, p.z);
-      if (out && G.solid[cell]) { cell = besideThing(o, p.x, p.z); p.off = true; }
+      if (out && G.solid[cell]) { cell = p.gate ? besideThing(o, centre(o).x, o.z + size(o.t).d + .5, true) : besideThing(o, p.x, p.z, p.south); p.off = true; }
       return { ...p, y: p.f * FH, cell, o };
     });
     G.spots.set(o.id, list); return list;
   }
   const inRoom = (r, t) => (G.info.get(r?.id)?.items || []).filter(i => i.t === t).flatMap(placesOf);
   const spot = (c, more) => { const p = cxyz(c); return { x: p.x + .5 + rand(-.2, .2), z: p.z + .5 + rand(-.2, .2), y: p.f * FH, cell: c, ...more }; };
-  const standIn = (r, more) => { const l = G.info.get(r?.id)?.free; return l?.length ? spot(pick(l), more) : r ? spot(ci(r.f, r.door.x, r.door.z), more) : null; };
+  const standIn = (r, more) => { const l = G.info.get(r?.id)?.free; return l?.length ? roomy(l, more) : r ? spot(ci(r.f, r.door.x, r.door.z), more) : null; };
+  // A place to stand that is not inside somebody else.
+  function roomy(cells, more) {
+    let best = null, bd = -1;
+    for (let i = 0; i < 7; i++) { const p = spot(pick(cells), more), f = cxyz(p.cell).f; let d = 9; for (const o of agents) if (!o.hidden) { const g = o.wait?.goal || o; if (o.f === f) d = Math.min(d, Math.hypot(g.x - p.x, g.z - p.z)); } if (d > bd) { bd = d; best = p; } if (d > .7) break; }
+    return best;
+  }
   const doorOf = r => spot(ci(r.f, r.door.x, r.door.z));
-  const hang = f => { const l = G.hang[f]?.length ? G.hang[f] : G.hang.find(h => h?.length); return l ? spot(pick(l), { rot: rand(-1, 1) }) : outside(); };
-  const outside = () => G.entries.length ? spot(pick(G.entries), { rot: rand(-1, 1) }) : spot(ci(0, Math.floor(rand(12, 32)), GZ + (chance(.5) ? 1 : 0)), { rot: 0 });
+  const hang = f => { const l = G.hang[f]?.length ? G.hang[f] : G.hang.find(h => h?.length); return l ? roomy(l, { rot: rand(-1, 1) }) : outside(); };
+  const outside = () => G.entries.length ? roomy(G.entries, { rot: rand(-1, 1) }) : spot(ci(0, Math.floor(rand(12, 32)), GZ + (chance(.5) ? 1 : 0)), { rot: 0 });
 
   /* ---------- walking ---------- */
   function nav(c, g) { // a new goal costs a flood of the whole school, so only a couple per step
@@ -110,7 +122,7 @@ export function createSim({ rnd = Math.random } = {}) {
     return [];
   }
   function segment(a, g) { // 0 go on, 1 there, -1 no way, 2 wait a moment
-    if (a.off && !(g.off && a.at === g.key)) { const p = cxyz(a.cell); a.off = false; a.seg = { x: p.x + .5, z: p.z + .5, y: p.f * FH, cell: a.cell }; return 0; }
+    if (a.off && !(g.off && a.at === g.key)) { const p = cxyz(a.cell = exitCell(a)); a.off = false; a.seg = { x: p.x + .5, z: p.z + .5, y: p.f * FH, cell: a.cell }; return 0; }
     if (a.cell === g.cell) {
       if (Math.abs(a.x - g.x) + Math.abs(a.z - g.z) < .03) { a.x = g.x; a.z = g.z; a.at = g.key; return 1; }
       a.seg = { x: g.x, z: g.z, y: g.y, cell: g.cell }; if (g.off) { a.off = true; a.at = g.key; } return 0;
@@ -129,6 +141,7 @@ export function createSim({ rnd = Math.random } = {}) {
     a.seg = { x: q.x + .5 + a.lx * k, z: q.z + .5 + a.lz * k, y: q.f * FH, cell: n }; return 0;
   }
   function walk(a, g, dt) {
+    if (instant) { put(a, g.x, g.z, cxyz(g.cell).f); a.cell = g.cell; a.y = g.y; a.off = !!g.off; a.at = g.key; return 1; } // a day that is resumed
     let left = a.v * dt;
     for (let i = 0; i < 5; i++) {
       if (!a.seg) { const r = segment(a, g); if (r === 2) { a.anim = a.tray ? 'idle' : a.anim; return 0; } if (r) return r; }
@@ -186,7 +199,7 @@ export function createSim({ rnd = Math.random } = {}) {
   }
   function decide(a) {
     a.listen = false;
-    if (a.leaving) return leaveForever(a);
+    if (a.leaving) return leaveForever(a); if (party > 0) return celebrate(a);
     if (a.kind === 'kid') {
       if (!clock.on) return away(a);
       if (a.gone) return clock.slot < 0 ? arrive(a) : away(a);
@@ -331,26 +344,52 @@ export function createSim({ rnd = Math.random } = {}) {
     a.anim = 'idle'; yield rand(2, 3.5); const w = inRoom(r, 'sink'); release(a); if (w.length && chance(.8)) { if (yield go(a, pick(w))) { a.anim = 'wash'; yield 1.4; fx('🫧', a); } } else fx('🙈', a);
     a.say = null; if (keep) take(a, [keep]);
   }
-  const canteenOf = c => { const l = L.readyRooms('canteen'); return l[L.s.classes.indexOf(c) % l.length]; };
-  function* lunch(a, c) {
-    release(a); a.say = 'lunch'; a.bag = false; a.tray = false; a.anim = chance(.5) ? 'cheer' : a.anim; yield rand(.2, 2.5);
-    const can = L.ready('canteen') ? canteenOf(c) : null, hot = can && L.kitchen(), F = FOOD[L.s.food] || { icon: '🍲', joy: 5 };
-    if (!can) { const g = seat(a, home(c), 'desk'); a.say = 'sandwich'; if (!g || !(yield go(a, g))) { yield 1; return; } a.anim = 'eat'; fx('🥪', a); yield rand(6, 9); litter(a, pick(['peel', 'paper']), .5); return yield* rest(a, c); }
-    if (hot) { if (!(yield go(a, doorOf(can), a.hurry - .4))) { yield 1; return; } a.tray = L.s.food; if (chance(.4)) fx(F.icon, a); a.anim = 'idle'; yield .3; }
-    if (hot && chance(.05)) { // the tray flies, the canteen applauds
-      const m = standIn(can); if (m) yield go(a, m, 1.8); a.tray = false; fx('💥', a); a.anim = 'jump'; litter(a, 'peel', 1, true); agents.filter(o => o !== a && o.say === 'lunch' && o.wait?.t !== undefined && G.room[o.cell] === can.id).forEach(o => { o.pour = 1; }); yield 1; fx('😳', a); a.anim = 'idle'; yield .8; yield go(a, doorOf(can), 3); a.tray = L.s.food; yield .4;
+  // The line of those who wait for a seat: along the walls, half a cell apart, away from the door.
+  function lineOf(r) {
+    if (G.lines.has(r.id)) return G.lines.get(r.id); const ring = [], d = r.door, x1 = r.x + r.w - 1, z1 = r.z + r.h - 1, line = [];
+    for (let x = r.x; x <= x1; x++) ring.push([x, r.z, 1, 0]); for (let z = r.z + 1; z <= z1; z++) ring.push([x1, z, 0, 1]); for (let x = x1 - 1; x >= r.x; x--) ring.push([x, z1, -1, 0]); for (let z = z1 - 1; z > r.z; z--) ring.push([r.x, z, 0, -1]);
+    const at = ring.findIndex(([x, z]) => x === d.x && z === d.z);
+    for (let i = 1; i < ring.length; i++) {
+      const [x, z, dx, dz] = ring[(at + i) % ring.length], c = ci(r.f, x, z); if (G.solid[c]) continue;
+      for (const k of [-.25, .25]) { const px = x + .5 + dx * k + (dz ? dz * .15 : 0), pz = z + .5 + dz * k - (dx ? dx * .15 : 0); if (line.every(p => Math.hypot(p.x - px, p.z - pz) > .42)) line.push({ x: px, z: pz, y: r.f * FH, cell: c, rot: Math.atan2(r.x + r.w / 2 - px, r.z + r.h / 2 - pz), i: line.length, key: 'line' + r.id + ':' + line.length, thing: { id: 'line' + r.id } }); }
     }
-    const seats = shuffle(inRoom(can, 'table')).sort((p, q) => p.thing.id - q.thing.id); let ok = false;
-    for (let n = 0; n < 14 && !ok; n++) { if (take(a, seats)) ok = yield go(a, a.place, hot ? 1.9 : a.pace); else { if (!n) yield go(a, standIn(can), 1.8); a.anim = 'idle'; yield 1; } if (a.place && !ok) break; }
+    G.lines.set(r.id, line); return line;
+  }
+  // Who eats where: a class stays together if it fits, then every canteen is filled, then the lines; the rest stay in class.
+  function canteenOf(a) {
+    const key = clock.slot + ':' + version + ':' + count + L.s.classes.map(c => c.plan[clock.slot]?.k).join(); if (eaters?.key !== key) {
+      eaters = { key, map: new Map() }; const all = L.readyRooms('canteen').map(r => ({ r, left: inRoom(r, 'table').length, line: lineOf(r).length }));
+      for (const c of L.s.classes) if (c.plan[clock.slot]?.k === 'lunch' && all.length) {
+        const big = all.reduce((p, q) => q.left > p.left ? q : p);
+        for (const k of c.kids) { const e = big.left >= c.kids.length || big.whole === c ? (big.whole = c, big) : all.reduce((p, q) => q.left > p.left ? q : p); if (e.left > 0) { e.left--; eaters.map.set(k, e.r); } else { const q = all.reduce((p, q) => q.line > p.line ? q : p); if (q.line > 0) { q.line--; eaters.map.set(k, q.r); } } }
+      }
+    }
+    return eaters.map.get(a.ref) || null;
+  }
+  function* lunch(a, c) {
+    release(a); a.say = 'lunch'; a.bag = false; a.tray = false; a.anim = chance(.5) ? 'cheer' : a.anim; yield .2 + a.n * .3;
+    const can = canteenOf(a), hot = can && L.kitchen(), F = FOOD[L.s.food] || { icon: '🍲', joy: 5 };
+    if (!can) { const g = seat(a, home(c), 'desk'); a.say = 'sandwich'; if (!g || !(yield go(a, g))) { yield 1; return; } a.anim = 'eat'; fx('🥪', a); yield rand(6, 9); litter(a, pick(['peel', 'paper']), .5); return yield* rest(a, c); }
+    if (hot) { if (!(yield go(a, doorOf(can), a.hurry - .4))) { yield 1; return; } a.tray = L.s.food; if (chance(.4)) fx(F.icon, a); }
+    if (hot && chance(.05)) { // the tray flies, the canteen applauds
+      const m = standIn(can); if (m) yield go(a, m, 1.8); a.tray = false; fx('💥', a); a.anim = 'jump'; litter(a, 'peel', 1, true); agents.filter(o => o !== a && o.say === 'lunch' && o.sit && o.wait?.t !== undefined && G.room[o.cell] === can.id).forEach(o => { o.pour = 1; }); yield 1; fx('😳', a); a.anim = 'idle'; yield .8; yield go(a, doorOf(can), 3); a.tray = L.s.food; yield .4;
+    }
+    const seats = shuffle(inRoom(can, 'table')).sort((p, q) => p.thing.id - q.thing.id), line = lineOf(can), first = i => { for (let k = 0; k < i; k++) if (held.has(line[k].key)) return false; return true; };
+    for (;;) {
+      const i = a.place ? a.place.i : line.length; if (first(i) && take(a, seats)) break; // the first in the line gets the free seat
+      const n = line.findIndex(p => !held.has(p.key)); a.say = 'queue';
+      if (n >= 0 && (!a.place || n < i)) { take(a, [line[n]]); yield go(a, a.place, 2); } else { a.anim = chance(.06) ? 'jump' : 'idle'; yield .4; if (chance(.012)) fx('🪑', a); }
+    }
+    a.say = 'lunch'; if (!(yield go(a, a.place, hot ? 1.9 : a.pace))) { yield 1; return; }
     if (!hot) fx('🥪', a);
-    for (let n = 0; n < 5; n++) { a.anim = a.pour ? 'cheer' : ok || n % 2 ? 'eat' : 'idle'; a.pour = 0; yield rand(1.4, 2); if (n === 3 && chance(.35)) fx(!hot ? '🙂' : F.joy > 7 ? '😋' : '🙂', a); }
+    for (let n = 0; n < 5; n++) { const hurry = held.has(line[0]?.key); a.anim = a.pour ? 'cheer' : 'eat'; a.pour = 0; yield hurry ? rand(.8, 1.1) : rand(1.4, 2); if (n === 3 && chance(.35)) fx(!hot ? '🙂' : F.joy > 7 ? '😋' : '🙂', a); }
     a.mood = clamp(a.mood + (hot ? F.joy : 2), 0, 100); if (!hot) litter(a, 'peel', .6); if (chance(.3)) { a.anim = 'sway'; yield 1; }
-    release(a); if (hot) { yield go(a, doorOf(can), 2); a.tray = false; } yield* rest(a, c);
+    release(a); if (hot) { yield go(a, doorOf(can), 2.4); a.tray = false; } yield* rest(a, c);
   }
   function* rest(a, c) {
     release(a); a.tray = false; a.bag = false; yield rand(0, 1);
     for (;;) {
-      const d = rnd(), f = a.f; a.say = 'free';
+      if (guests.length && chance(.35) && (yield* visit(a))) continue; release(a); const d = rnd(), f = a.f; a.say = 'free';
       if (d < .2 && L.ready('wc')) yield* toilet(a);
       else if (d < .4) { const l = things('seat').flatMap(placesOf); if (l.length && take(a, shuffle(l))) { if (yield go(a, a.place)) { a.anim = 'sit'; yield rand(4, 7); } release(a); } }
       else if (d < .55 && things('swing').length) { const l = things('swing').flatMap(placesOf); if (take(a, shuffle(l))) yield* ride(a); }
@@ -364,11 +403,50 @@ export function createSim({ rnd = Math.random } = {}) {
   }
   function beside(o) { const p = cxyz(o.cell); for (const [dx, dz] of [[1, 0], [-1, 0]]) { const x = p.x + dx; if (x < 0 || x >= GX) continue; const n = ci(p.f, x, p.z); if (!G.room[n] && !G.solid[n] && L.isFloor(p.f, x, p.z)) return { ...spot(n), x: o.x + dx * .7, z: o.z, ...(Math.floor(o.x + dx * .7) === x ? {} : { x: x + .5 }) }; } return null; }
 
+  /* ---------- the moose and the snowmen ---------- */
+  function invite() { // where they stand, checked again after every change of the yard
+    today = L.s.today || null; const Y = G.yard, d = L.s.doors[0], kind = { moose: 'elk', snow: 'snowman' }[today];
+    for (let i = guests.length - 1; i >= 0; i--) if (guests[i].kind !== kind || !Y || !wide(guests[i].x, guests[i].z, .8)) guests.splice(i, 1);
+    if (!kind || !Y) return; const cells = Y.list.map(cxyz).filter(p => wide(p.x + .5, p.z + .5, 1.2) && (!d || Math.abs(p.x - d.x) > 2));
+    while (guests.length < (kind === 'elk' ? 1 : 2)) { if (!newGuest(kind, cells, 1)) break; }
+  }
+  const wide = (x, z, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => G.yard.set.has(ci(0, Math.floor(x + a), Math.floor(z + b))));
+  function newGuest(kind, cells, size) { const l = cells.filter(p => guests.every(g => Math.hypot(g.x - p.x, g.z - p.z) > 2.6)); if (!l.length) return null; const p = pick(l), g = { id: 'g' + ++vid, kind, x: p.x + .5, z: p.z + .5, rot: kind === 'elk' ? rand(-2, 2) : rand(-.4, .4), walk: false, size, rest: rand(4, 9), to: null }; guests.push(g); return g; }
+  function stepGuests(dt) {
+    if ((L.s.today || null) !== today) invite();
+    for (const g of guests) if (g.kind === 'elk') {
+      if (g.to) { const dx = g.to.x - g.x, dz = g.to.z - g.z, d = Math.hypot(dx, dz), s = .8 * dt; g.walk = true; g.rot += turn(Math.atan2(dx, dz) - g.rot) * Math.min(1, dt * 3); if (d <= s) { g.to = null; g.walk = false; g.rest = rand(6, 14); } else { g.x += dx / d * s; g.z += dz / d * s; } }
+      else if ((g.rest -= dt) < 0) { // goes on only when nobody stands round it
+        g.rest = 2; if (agents.some(a => a.say === 'stare')) continue; const p = cxyz(pick(G.yard.list)), x = p.x + .5, z = p.z + .5, n = Math.ceil(Math.hypot(x - g.x, z - g.z) * 3); let ok = n > 3; for (let i = 0; i <= n && ok; i++) ok = wide(g.x + (x - g.x) * i / n, g.z + (z - g.z) * i / n, .8); if (ok) g.to = { x, z };
+      }
+    }
+  }
+  const round = (g, n, r) => Array.from({ length: n }, (_, i) => { const q = i / n * PI * 2, x = g.x + Math.sin(q) * r, z = g.z + Math.cos(q) * r; return { x, z, y: 0, cell: cellAt(0, x, z), rot: Math.atan2(g.x - x, g.z - z), key: g.id + ':' + i, i, thing: { id: g.id } }; }).filter(p => G.yard?.set.has(p.cell));
+  function* visit(a) { // stare at the moose; build a snowman or throw snow
+    if (!G.yard || !guests.length) return false;
+    if (today === 'moose') { const g = guests[0]; if (g.to || !take(a, shuffle(round(g, 9, 1.9)))) return false; a.say = 'stare'; if (!(yield go(a, a.place, a.hurry))) return false; for (let n = 0; n < 5; n++) { a.face = Math.atan2(g.x - a.x, g.z - a.z); a.anim = pick(['idle', 'idle', 'point', 'wave', 'jump']); if (chance(.25)) fx(pick(['😮', '🫎', '🤩', '🤫']), a); yield rand(1.2, 2.4); } release(a); a.say = 'play'; return true; }
+    let g = guests.find(k => k.size < 1); if (!g && guests.length < 6 && chance(.6)) { const d = L.s.doors[0]; g = newGuest('snowman', G.yard.list.map(cxyz).filter(p => wide(p.x + .5, p.z + .5, 1.2) && (!d || Math.abs(p.x - d.x) > 2)), .15); }
+    a.say = 'snow';
+    if (g && take(a, shuffle(round(g, 4, .8)))) { if (!(yield go(a, a.place, a.hurry))) return false; for (let n = 0; n < 24 && g.size < 1 && guests.includes(g); n++) { a.anim = 'dig'; yield .4; g.size = Math.min(1, g.size + .035); } release(a); a.anim = 'cheer'; fx('⛄', a); yield 1.2; return true; }
+    if (!(yield go(a, outside(), a.hurry))) return false;
+    for (let n = 0; n < 4; n++) { const o = near(a, agents.filter(k => k.kind === 'kid' && !k.hidden && !k.inside && Math.hypot(k.x - a.x, k.z - a.z) < 7)); a.anim = 'dig'; yield .9; if (o) a.face = Math.atan2(o.x - a.x, o.z - a.z); a.anim = 'wave'; yield .5; if (o && !o.hidden) { fx('❄️', o); if (!o.over && !o.on) o.over = { anim: 'jump', t: .7, was: o.anim }; } yield .5; } return true;
+  }
+
+  /* ---------- the last feast ---------- */
+  function* celebrate(a) {
+    release(a); a.say = 'party'; a.bag = a.tray = false; const n = agents.indexOf(a), d = L.s.doors[0];
+    if (a.hidden || a.outside) { a.hidden = true; yield .1 + n * .13; if (d) put(a, d.x + .5, d.z + .5); else put(a, GX / 2, GZ); a.hidden = a.outside = a.gone = false; } else yield rand(0, 1);
+    const l = G.yard?.list; yield go(a, l ? spot(l[n * (l.length > agents.length * 1.6 ? 1.5 : 1) % l.length | 0]) : outside(), a.hurry);
+    while (party > 0) { a.face = rand(-.7, .7); a.anim = pick(['cheer', 'cheer', 'jump', 'jump', 'wave']); if (chance(.22)) fx(pick(['🎉', '🎈', '🥳', '❤️', '⭐']), a); yield rand(1.2, 2.6); }
+    if (a.kind === 'kid' && !clock.on) yield* goHome(a);
+  }
+  function startParty(seconds = 40) { if (!L.s) return; if (L.s !== state || L.version !== version) sync(); party = seconds; for (const a of agents) if (!a.leaving && !a.dead) { release(a); setJob(a, null); } }
+
   /* ---------- the playground ---------- */
   function* play(a, c) {
     release(a); a.say = 'play'; a.bag = false; a.anim = chance(.6) ? 'cheer' : a.anim; yield rand(.1, 1.6);
     for (;;) {
-      a.say = 'play'; const all = L.s.out.filter(o => size(o.t).play), o = chance(.85) ? pick(all) : null; let ok = false;
+      a.say = 'play'; if (guests.length && chance(.45) && (yield* visit(a))) { a.mood = Math.min(100, a.mood + 6); continue; } release(a); a.say = 'play'; const all = L.s.out.filter(o => size(o.t).play), o = chance(.85) ? pick(all) : null; let ok = false;
       if (o?.t === 'stadium') ok = yield* football(a, o);
       else if (o && take(a, shuffle(placesOf(o)))) ok = yield* ride(a);
       if (!ok) ok = yield* chase(a);
@@ -377,13 +455,13 @@ export function createSim({ rnd = Math.random } = {}) {
     }
   }
   function* ride(a) {
-    const p = a.place, o = p.thing, c = centre(o), M = moving[o.id]; if (o.t !== 'slide' && !(yield go(a, p, a.hurry + .3))) { release(a); return false; }
+    const p = a.place, o = p.thing, c = centre(o), M = moving[o.id]; if (o.t !== 'slide' && o.t !== 'rink' && !(yield go(a, p, a.hurry + .3))) { release(a); return false; }
     if (o.t === 'swing') {
       a.on = true; a.anim = 'swing'; a.face = 0; let t = rand(8, 13), up = false; yield dt => { const q = M.seats[p.i], y = SWING.pivot - SWING.rope * Math.cos(q) - .26, z = p.z - SWING.rope * Math.sin(q); if (!up) { up = step3(a, dt, p.x, y, z, 5); return false; } a.x = p.x; a.y = y; a.z = z; a.tilt = q; t -= dt; return t < 0 && Math.abs(q) < .25; };
       a.on = false; a.y = 0; a.tilt = 0; if (chance(.4)) { a.anim = 'jump'; fx('🤸', a); yield .7; }
     } else if (o.t === 'carousel') {
       a.on = true; let t = rand(8, 12), up = false; const th = p.i * PI / 3; yield dt => { const q = M.a + th, x = c.x + Math.sin(q) * CAROUSEL.r, z = c.z + Math.cos(q) * CAROUSEL.r; if (!up) { a.anim = 'run'; a.face = Math.atan2(x - a.x, z - a.z); up = step3(a, dt, x, CAROUSEL.deck, z, 4); return false; } a.x = x; a.z = z; a.y = CAROUSEL.deck; a.rot = a.face = q; a.anim = (t % 5) < 1.4 ? 'cheer' : 'sit'; t -= dt; return t < 0; };
-      a.on = false; a.y = 0; a.off = false; a.cell = p.cell; const q = cxyz(p.cell); a.seg = null; yield go(a, { x: q.x + .5, z: q.z + .5, y: 0, cell: p.cell }, 1.4);
+      a.on = false; a.y = 0; a.off = false; a.cell = p.cell; a.seg = null; a.cell = exitCell(a); { const e = cxyz(a.cell); yield go(a, { x: e.x + .5, z: e.z + .5, y: 0, cell: a.cell }, 1.4); }
       if (chance(.6)) { fx('😵‍💫', a); a.anim = 'idle'; let w = 1.6; yield dt => { a.face += dt * 5; return (w -= dt) < 0; }; }
     } else if (o.t === 'slide') {
       const wait = cxyz(p.cell), L0 = SLIDE, b = () => { const k = busy.get(o.id); return k && k !== a && k.place?.thing.id === o.id; };
@@ -394,6 +472,19 @@ export function createSim({ rnd = Math.random } = {}) {
         yield dt => step3(a, dt, x0, 0, z, 2.4); a.face = PI / 2; yield dt => step3(a, dt, c.x + L0.top[0], L0.top[1], z, 1.5); a.anim = 'cheer'; yield .4; a.anim = 'slide'; let v = .6;
         let leg = 0; a.tilt = .55; yield dt => { v = Math.min(3.4, v + dt * 3.2); const [x, y] = L0.path[leg]; if (step3(a, dt, c.x + x, y, z, v)) { leg++; if (leg === 2) a.tilt = 0; } return leg >= L0.path.length; }; a.tilt = 0; if (busy.get(o.id) === a) busy.delete(o.id); a.cell = besideThing(o, c.x + 2.6, c.z); a.anim = 'cheer'; if (chance(.3)) fx('😄', a); yield .6;
       }
+    } else if (o.t === 'rink') { // round and round; now and then somebody sits down
+      a.off = false; if (!(yield go(a, { ...spot(p.cell), key: 0 }, a.hurry))) { release(a); return false; } a.off = a.on = true; a.at = null; const gate = o.z + size(o.t).d - .6; a.anim = 'skate'; a.face = PI; yield dt => step3(a, dt, c.x, RINK.y, gate, 2.6); let t = rand(12, 18), up = false, fall = 0; const th = p.i * PI / 4, k = p.i % 2 ? .86 : 1, end = cxyz(p.cell);
+      yield dt => {
+        const q = M.a + th, x = c.x + Math.sin(q) * RINK.x * k, z = c.z + Math.cos(q) * RINK.z * k; t -= dt; a.anim = 'skate';
+        if (!up) { a.face = Math.atan2(x - a.x, z - a.z); up = step3(a, dt, x, RINK.y, z, 4.6); return false; }
+        a.x = x; a.z = z; a.y = RINK.y; a.face = Math.atan2(Math.cos(q) * RINK.x, -Math.sin(q) * RINK.z);
+        if (fall > 0) { fall -= dt; a.anim = 'slide'; } else if (chance(dt * .035)) { fall = 1.5; fx('💫', a); }
+        return t < -9 || t < 0 && Math.hypot(end.x + .5 - x, end.z + .5 - z) < 2.6;
+      }; yield dt => { a.anim = 'skate'; a.face = Math.atan2(c.x - a.x, gate - a.z); return step3(a, dt, c.x, RINK.y, gate, 2.4); }; a.on = false; a.y = 0;
+    } else if (o.t === 'climb') {
+      a.on = true; let t = rand(9, 14), goal = CLIMB.high; const v = rand(.5, .85); a.face = PI;
+      yield dt => { t -= dt; a.anim = 'climb'; a.face = PI; if (step3(a, dt, p.x, goal, p.z, goal < a.y ? 1.3 : v)) { if (goal === 0) return true; if (goal === CLIMB.high) fx(pick(['🔔', '😎', '💪']), a); goal = t < 0 ? 0 : goal === CLIMB.high ? CLIMB.low : CLIMB.high; } return false; };
+      a.on = false; a.y = 0; a.anim = 'cheer'; yield .8;
     } else { a.anim = 'dig'; yield rand(6, 10); if (chance(.3)) { a.anim = 'cheer'; fx('🏰', a); yield 1.2; } }
     release(a); return true;
   }
@@ -438,6 +529,7 @@ export function createSim({ rnd = Math.random } = {}) {
       const M = moving[o.id]; if (!M) continue;
       if (o.t === 'swing') for (let i = 0; i < 2; i++) { const on = held.get(o.id + ':' + i)?.on; M.amp[i] += ((on ? .8 : 0) - M.amp[i]) * Math.min(1, dt * (on ? .5 : .9)); M.ph[i] += dt * 2.7; M.seats[i] = M.amp[i] * Math.sin(M.ph[i]); }
       else if (o.t === 'carousel') { let on = 0; for (let i = 0; i < 6; i++) if (held.get(o.id + ':' + i)?.on) on++; M.v += ((on ? 1.5 : 0) - M.v) * Math.min(1, dt * .7); M.a = (M.a + M.v * dt) % (PI * 2); }
+      else if (o.t === 'rink') M.a = (M.a + dt * .85) % (PI * 2);
       else if (o.t === 'stadium') {
         const b = M.b, c = centre(o);
         if (b.stop > 0) { if ((b.stop -= dt) <= 0) b.x = b.z = b.vx = b.vz = 0; }
@@ -474,7 +566,7 @@ export function createSim({ rnd = Math.random } = {}) {
     for (;;) {
       a.say = big ? 'cook' : 'wash'; const r = L.readyRooms(big ? 'kitchen' : 'dish')[0], T = vehicles.find(v => v.kind === 'truck' && v.boxes > 0 && v.parked);
       if (!r || clock.on && clock.slot >= 6 || !clock.on) { const j = idle(a), end = time + 12; let v; while (time < end) { const n = j.next(v); v = yield n.value; } release(a); continue; }
-      const work = [...inRoom(r, 'counter'), ...inRoom(r, 'fridge')], can = L.ready('canteen') && L.s.classes.some(c => c.plan[clock.slot]?.k === 'lunch') && L.readyRooms('canteen')[0];
+      const work = [...inRoom(r, 'counter'), ...inRoom(r, 'fridge')], can = L.ready('canteen') && L.s.classes.some(c => c.plan[clock.slot]?.k === 'lunch') && L.readyRooms('canteen')[Math.max(0, L.s.workers.filter(w => w.role !== 'cleaner').indexOf(a.ref)) % L.ready('canteen')];
       if (T) { // boxes from the truck to the kitchen
         const c = cellAt(0, T.x + 1.6, T.z + .8); if ((yield go(a, spot(c, { rot: -PI / 2 }), 2.7)) && T.boxes > 0) { T.boxes--; a.tray = L.s.food; fx('📦', a); yield .5; yield go(a, pick(work) || standIn(r), 2.2); a.tray = false; yield .5; } else yield 1; continue;
       }
@@ -489,7 +581,7 @@ export function createSim({ rnd = Math.random } = {}) {
 
   /* ---------- litter ---------- */
   function litter(a, kind, k, always, where) {
-    if (L.s.opts.litter === 'none' || L.s.litter.length >= 40 || a.hidden || a.z > NZ - .2 || !always && !chance(L.litterChance() * k)) return;
+    if (instant || L.s.opts.litter === 'none' || L.s.litter.length >= 40 || a.hidden || a.z > NZ - .2 || !always && !chance(L.litterChance() * k)) return;
     const cell = where?.cell ?? a.cell, p = cxyz(cell); if (G.info.get(G.room[cell])?.r.type === 'stairs') return;
     L.s.litter.push({ id: L.s.id++, kind, x: +(p.x + rand(.15, .85)).toFixed(2), z: +(p.z + rand(.15, .85)).toFixed(2), f: p.f }); emit('litter');
   }
@@ -554,7 +646,7 @@ export function createSim({ rnd = Math.random } = {}) {
       face: 0, lx: rand(-.2, .2), lz: rand(-.2, .2), pace: kind === 'kid' ? rand(2, 2.6) : 2, fast: rand(3.1, 3.7), hurry: rand(3.4, 4.4), v: 2, outside: true, gone: kind === 'kid', sx: 0, sz: 0 };
     if (cls) a.mood = clamp(cls.happy + rand(-15, 15), 5, 100); put(a, -2, GZ + .5); agents.push(a); people.set(ref, a); return a;
   }
-  function wipe() { busy.clear(); agents.length = 0; vehicles.length = 0; people.clear(); held.clear(); rooms.clear(); for (const k in moving) delete moving[k]; late = null; tag = {}; }
+  function wipe() { busy.clear(); guests.length = 0; party = 0; today = null; agents.length = 0; vehicles.length = 0; people.clear(); held.clear(); rooms.clear(); for (const k in moving) delete moving[k]; late = null; tag = {}; }
   const tally = () => L.s.classes.length + ',' + L.kids() + ',' + L.s.teachers.length + ',' + L.s.workers.length + ',' + (L.s.teachers.at(-1)?.id || 0) + ',' + (L.s.workers.at(-1)?.id || 0);
   function sync() {
     const fresh = L.s !== state; if (fresh) { state = L.s; wipe(); clock.on = false; clock.min = OPEN; clock.slot = -1; }
@@ -572,7 +664,7 @@ export function createSim({ rnd = Math.random } = {}) {
   function sweep() { for (let i = agents.length - 1; i >= 0; i--) if (agents[i].dead) { release(agents[i]); agents.splice(i, 1); } }
   // Something was built or erased while people are walking about.
   function rebuilt(first) {
-    survey();
+    survey(); invite();
     const out = new Set([...L.s.out, ...L.s.items]), ids = new Map(); for (const o of out) ids.set(o.id, o);
     const n = L.s.litter.length; L.s.litter = L.s.litter.filter(l => !l.f || L.isFloor(l.f, Math.floor(l.x), Math.floor(l.z))); if (n !== L.s.litter.length) emit('litter');
     for (const a of agents) {
@@ -596,13 +688,24 @@ export function createSim({ rnd = Math.random } = {}) {
 
   /* ---------- the clock ---------- */
   let called = false, trucked = false, homeBus = false, planOf = '';
-  function startDay() {
-    if (clock.on) return; sync(); clock.on = true; clock.min = OPEN; clock.slot = -1; trucked = homeBus = false; held.clear(); rooms.clear(); planOf = '';
+  function startDay({ min = OPEN } = {}) {
+    if (clock.on) return; sync(); party = 0; clock.on = true; clock.min = OPEN; clock.slot = -1; trucked = homeBus = false; held.clear(); rooms.clear(); planOf = '';
     for (const a of agents) { a.place = null; a.on = a.sit = false; if (a.leaving) { a.dead = true; continue; } a.outside = true; a.hidden = true; a.gone = false; a.off = false; a.tray = false; a.left = chance(.5); a.early = undefined; setJob(a, null); if (a.kind === 'kid') a.mood = clamp(a.c.happy + rand(-15, 15), 5, 100); }
     sweep(); cars(true); for (const a of agents) if (a.car?.gone) a.car = null; cars();
     for (let i = vehicles.length - 1; i >= 0; i--) if (vehicles[i].gone || vehicles[i].kind === 'bus') vehicles.splice(i, 1);
     if (stop() && L.kids()) spawn('bus', '#c8102e', EAST, LANE.west, -PI / 2, v => busTrip(v, stop(), 'come'));
-    const kids = agents.filter(a => a.kind === 'kid'); late = kids.length > 5 ? pick(kids) : null;
+    const kids = agents.filter(a => a.kind === 'kid'); late = kids.length > 5 ? pick(kids) : null; L.s.min = OPEN;
+    if (min > OPEN) resume(clamp(min, OPEN, OVER + 5));
+  }
+  // The day goes on after loading: everybody is where they would be by now.
+  function resume(min) {
+    clock.min = min; clock.slot = min < FIRST ? -1 : Math.min(6, Math.floor((min - FIRST) / 60)); trucked = min >= 630; L.s.min = Math.round(min);
+    for (let i = vehicles.length - 1; i >= 0; i--) if (vehicles[i].kind !== 'car') vehicles.splice(i, 1);
+    for (const v of vehicles) if (v.lot) { const o = centre(v.lot); v.x = o.x + CAR_X[v.place]; v.z = o.z; v.rot = PI; v.parked = true; v.wait = { t: 1e9 }; }
+    for (const a of agents) { place(a); a.gone = false; const r = a.c && home(a.c); if (r) { const g = seat(a, r, 'desk'); put(a, g.x, g.z, r.f); a.cell = g.cell; a.at = g.key; } a.job = a.wait = null; }
+    if (clock.slot === 6) return void (homeT = 0);
+    instant = true; try { for (const grown of [true, false]) for (let i = 0; i < 9; i++) for (const a of agents) if ((a.kind !== 'kid') === grown) run(a, .5); } finally { instant = false; }
+    for (const a of agents) a.rot = a.face;
   }
   function bell(slot) {
     clock.slot = slot; called = false; rooms.clear(); for (const a of agents) a.early = undefined; tag = {}; planOf = ''; emit('bell', { slot }); if (slot === 6) homeT = 0;
@@ -615,7 +718,7 @@ export function createSim({ rnd = Math.random } = {}) {
   }
   function tick(dt) {
     const m = clock.min, kids = agents.length && L.s.classes.length, rate = m < FIRST ? 30 / 27 : m < OVER ? 60 / (L.s.classes.some(c => c.plan[clock.slot]?.k === 'play' || c.plan[clock.slot]?.k === 'lunch') ? BREAK : HOUR) : .8;
-    clock.min = m + dt * rate * (kids ? 1 : 4);
+    clock.min = m + dt * rate * (kids ? 1 : 4); L.s.min = Math.floor(clock.min);
     if (m < FIRST && clock.min >= FIRST) return bell(0);
     if (m < OVER) { const slot = Math.floor((clock.min - FIRST) / 60); if (slot > clock.slot && clock.slot >= 0) bell(Math.min(6, slot)); else if (!called && slot < 5 && (clock.min - FIRST) % 60 > 46) callIn(slot + 1); }
     if (!trucked && clock.min >= 630) { trucked = true; const o = things('truck')[0]; if (o) spawn('truck', '#f4f4f0', EAST, LANE.west, -PI / 2, v => truckTrip(v, o)); }
@@ -629,14 +732,14 @@ export function createSim({ rnd = Math.random } = {}) {
   function finish() {
     for (const a of agents) if (a.kind === 'kid') { release(a); a.hidden = a.gone = a.outside = true; a.tray = a.bag = false; setJob(a, null); } late = null; rooms.clear();
     clock.on = false; for (const a of agents) if (a.kind !== 'kid' && !a.leaving && !a.outside) { release(a); setJob(a, null); }
-    const r = L.endDay(); count = tally(); emit('dayEnd', r);
+    L.s.min = null; const r = L.endDay(); count = tally(); emit('dayEnd', r);
   }
   function step(real) {
-    if (!L.s) return; let left = Math.min(1, real) * (clock.on ? clock.speed : 1);
+    if (!L.s) return; let left = Math.min(1, real) * (clock.on && party <= 0 ? clock.speed : 1);
     if (L.s !== state || tally() !== count) sync(); else if (L.version !== version) rebuilt();
     while (left > 1e-6) {
       const dt = Math.min(.1, left); left -= dt; time += dt; budget = 2;
-      if (clock.on) tick(dt); stepThings(dt); traffic(dt); let gone = false;
+      if (party > 0) party -= dt; else if (clock.on) tick(dt); stepThings(dt); stepGuests(dt); traffic(dt); let gone = false;
       for (const a of agents) {
         if (a.over) { a.over.t -= dt; if (a.over.t <= 0) { a.anim = a.over.was; a.over = null; } else { if (a.anim !== a.over.anim) a.over.was = a.anim; a.anim = a.over.anim; if (!a.on && !a.wait?.fn) continue; } }
         run(a, dt); if (a.over) { a.over.was = a.anim; a.anim = a.over.anim; }
@@ -658,7 +761,7 @@ export function createSim({ rnd = Math.random } = {}) {
         case 'morning': return t('🥱', 'Скоро звонок'); case 'plane': return t('✈️', 'Лети');
         case 'alone': return t('🤷', 'А где учитель?'); case 'wc': return t('🚽', 'Мне срочно надо');
         case 'lunch': return !L.kitchen() ? t('🥪', 'Хочу горячий обед') : t(FOOD[L.s.food]?.icon || '🍲', (FOOD[L.s.food]?.joy || 0) > 7 ? 'Моя любимая еда' : 'Вкусно, но мало');
-        case 'sandwich': return t('🥪', 'Хочу в столовую'); case 'tag': return tag.it === a ? t('✋', 'Сейчас догоню') : t('🏃', 'Не догонишь');
+        case 'sandwich': return L.ready('canteen') ? t('🪑', 'В столовой нет места') : t('🥪', 'Хочу в столовую'); case 'queue': return t('🪑', 'Где мне сесть?'); case 'stare': return t('🫎', 'Какие у него рога'); case 'snow': return t('⛄', 'Снег отлично лепится'); case 'party': return t('🎉', 'Это наша школа'); case 'tag': return tag.it === a ? t('✋', 'Сейчас догоню') : t('🏃', 'Не догонишь');
         case 'ball': return t('⚽', 'Дай пас'); case 'play': return L.outs(o => size(o.t).play) ? t('🛝', 'Ещё разок') : t('🛝', 'Хочу качели');
         case 'home': return t('🏠', 'Домой'); case 'chat': return t('💬', 'Секрет, не скажу'); case 'free': return t('😌', 'Можно отдохнуть');
       }
@@ -666,6 +769,7 @@ export function createSim({ rnd = Math.random } = {}) {
       return S ? t(S.icon, a.mood > 75 ? 'Всё понятно' : 'Трудно, но интересно') : t('🙂', 'Всё хорошо');
     }
     switch (a.say) {
+      case 'party': return t('🎉', 'Мы это построили');
       case 'teach': return S ? t(S.icon, ['Кто знает ответ?', 'Откройте тетради', 'Тише, пожалуйста'][Math.floor(time / 9 + a.phase * 3) % 3]) : t('✏️', 'Начинаем урок'); case 'watch': return t('👀', 'Все целы?'); case 'break': return t('☕', 'Пять минут покоя');
       case 'clean': return L.s.litter.length ? t('🧹', 'Кто это бросил?') : t('✨', 'Чистота'); case 'cook': return t('🍳', 'Нужно больше соли'); case 'wash': return t('🫧', 'Тарелки, тарелки'); case 'evening': return t('🌙', 'Тихо без детей');
     }
@@ -673,5 +777,5 @@ export function createSim({ rnd = Math.random } = {}) {
   }
   const on = (n, f) => { (listeners[n] ||= []).push(f); return () => { listeners[n] = listeners[n].filter(g => g !== f); }; };
   if (L.s) sync();
-  return { agents, clock, vehicles, moving, step, startDay, sync, hop, on, pickLitter, thought };
+  return { agents, clock, vehicles, guests, moving, party: startParty, step, startDay, sync, hop, on, pickLitter, thought };
 }

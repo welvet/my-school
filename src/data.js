@@ -47,6 +47,10 @@ export const OUT = {
   seat:     { name: 'Скамейка', cost: 25, w: 2, d: 1, solid: 1, decor: 1 },
   obin:     { name: 'Урна', cost: 15, w: 1, d: 1, solid: 1 },
   fountain: { name: 'Фонтан', cost: 400, w: 3, d: 3, solid: 1, decor: 1 },
+  rink:     { name: 'Каток', cost: 1500, w: 8, d: 5, play: 8 },
+  climb:    { name: 'Скалодром', cost: 1200, w: 4, d: 2, play: 4 },
+  pond:     { name: 'Пруд', cost: 800, w: 4, d: 3, solid: 1, decor: 1 },
+  moose:    { name: 'Статуя лося', cost: 2000, w: 2, d: 2, solid: 1, decor: 1 },
   path:     { name: 'Дорожка', cost: 2, w: 1, d: 1, paint: 1 },
 };
 export const PRICE = { floor: 5, wall: 5, door: 50, room: 8, stairs: 150 };
@@ -81,26 +85,29 @@ const n = (s, pred) => s.classes.filter(pred || (() => true)).length;
 const has = (c, b) => [c ? 1 : 0, 1, b];
 const worker = (s, role) => s.workers.some(w => w.role === role) ? 1 : 0;
 const lessonsAndPlay = c => Math.min(3, c.plan.filter(p => p?.k === 'lesson').length) + (c.plan.some(p => p?.k === 'play') ? 1 : 0);
+// The shell may be undone after its reward: point at the first part that is missing.
+const shell = then => (s, L) => !L.cells(0) ? ['build', 'floor'] : !L.wallsDone(0) ? ['build', 'wall'] : !s.doors.length ? ['build', 'door'] : then;
+// start(s) runs when the task appears. point may be a function (s, L).
 // check(s, L) returns [done, wanted]. unlock happens when the task appears.
 // point: which buttons blink, so a child sees where to click. Text: at most 6 words.
 export const TASKS = [
   { text: 'Нарисуй пол школы', check: (s, L) => [L.cells(0), 60], pay: 50, unlock: ['c:build', 'floor'], point: ['build', 'floor'] },
-  { text: 'Подними все стены', check: (s, L) => has(L.wallsDone(0)), pay: 50, unlock: ['wall'], point: ['build', 'wall'] },
-  { text: 'Поставь входную дверь', check: s => has(s.doors.length), pay: 50, unlock: ['door'], point: ['build', 'door'] },
-  { text: 'Построй первый класс', check: (s, L) => has(L.count('class')), pay: 50, unlock: ['c:rooms', 'class'], point: ['rooms', 'class'] },
+  { text: 'Подними все стены', check: (s, L) => has(L.wallsDone(0)), pay: 50, unlock: ['wall'], point: shell(['build', 'wall']) },
+  { text: 'Поставь входную дверь', check: s => has(s.doors.length), pay: 50, unlock: ['door'], point: shell(['build', 'door']) },
+  { text: 'Построй первый класс', check: (s, L) => has(L.count('class')), pay: 50, unlock: ['c:rooms', 'class'], point: shell(['rooms', 'class']) },
   { text: 'Поставь доску, стол и 4 парты', check: (s, L) => has(L.ready('class')), pay: 100, unlock: ['c:items', 'desk', 'board', 'tdesk', 'shelf', 'plant'], point: ['items', 'desk'] },
   { text: 'Найми двух учителей', check: s => [s.teachers.length, 2], pay: 100, unlock: ['c:people'], point: ['people'] },
   { text: 'Нажми на класс. Открой 1A', check: s => [n(s), 1], pay: 100, unlock: ['open'] },
-  { text: 'Расписание: 3 урока и игры', check: s => [Math.max(0, ...s.classes.map(lessonsAndPlay)), 4], pay: 100, unlock: ['c:plan'], point: ['plan'] },
-  { text: 'Начни первый день', check: s => [Math.min(1, s.day - 1), 1], pay: 150, unlock: ['day'], point: ['day'] },
-  { text: 'Поставь 2 игры во дворе', check: (s, L) => [L.outs(o => ['sandbox', 'swing', 'slide', 'carousel'].includes(o.t)), 2], pay: 150, unlock: ['c:out', 'sandbox', 'swing', 'slide', 'tree', 'flowers', 'path'], point: ['out', 'swing'] },
+  { text: 'План: 3 урока и игры', check: s => [Math.max(0, ...s.classes.map(lessonsAndPlay)), 4], pay: 100, unlock: ['c:plan'], point: ['plan'] },
+  { text: 'Начни первый день', check: s => has(s.day > 1 || s.min != null), pay: 150, unlock: ['day', 'bin', 'cleaner'], point: ['day'] },
+  { text: 'Поставь 2 игры во дворе', check: (s, L) => [L.outs(o => ['sandbox', 'swing', 'slide', 'carousel'].includes(o.t)), 2], pay: 150, unlock: ['c:out', 'sandbox', 'swing', 'slide', 'tree', 'flowers', 'path', 'obin'], point: ['out', 'swing'] },
+  { text: 'Найми уборщика и поставь урну', skip: s => s.opts.litter === 'none', check: (s, L) => [worker(s, 'cleaner') + (L.outs(o => o.t === 'obin') + s.items.filter(i => i.t === 'bin').length ? 1 : 0), 2], pay: 150, unlock: [], point: s => worker(s, 'cleaner') ? ['out', 'obin'] : ['people', 'cleaner'] },
   { text: 'Построй остановку для автобуса', check: (s, L) => [L.outs(o => o.t === 'busstop'), 1], pay: 150, unlock: ['busstop', 'seat'], point: ['out', 'busstop'] },
   { text: 'Сделай туалет с раковиной', check: (s, L) => has(L.ready('wc')), pay: 150, unlock: ['wc', 'toilet', 'sink'], point: ['rooms', 'wc'] },
   { text: 'Открой ещё один класс', check: s => [n(s), 2], pay: 250, unlock: ['g2'], point: ['rooms', 'class'] },
   { text: 'Построй парковку для грузовика', check: (s, L) => [L.outs(o => o.t === 'truck'), 1], pay: 150, unlock: ['truck'], point: ['out', 'truck'] },
   { text: 'Столовая, маленькая кухня и мойщик', check: (s, L) => [(L.ready('canteen') ? 1 : 0) + (L.ready('dish') || L.ready('kitchen') ? 1 : 0) + (s.workers.some(w => w.role !== 'cleaner') ? 1 : 0), 3], pay: 300, unlock: ['canteen', 'dish', 'table', 'counter', 'washer'], point: ['rooms', 'canteen'] },
-  { text: 'Найми уборщика и поставь урну', skip: s => s.opts.litter === 'none', check: (s, L) => [worker(s, 'cleaner') + (L.outs(o => o.t === 'obin') + s.items.filter(i => i.t === 'bin').length ? 1 : 0), 2], pay: 150, unlock: ['cleaner', 'bin', 'obin'], point: ['people'] },
-  { text: 'Коммуна просит: 4 звезды за учёбу', check: (s, L) => [L.avgStars(), 4], pay: 250, unlock: ['g3', 'carousel'], point: ['plan'] },
+  { text: 'Коммуна просит: 5 звёзд за учёбу', check: (s, L) => [L.avgStars(), 5], pay: 250, unlock: ['g3', 'carousel'], point: ['plan'] },
   { text: 'Построй лестницу', check: s => has(s.stairs), pay: 150, unlock: ['stairs'], point: ['build', 'stairs'] },
   { text: 'Построй второй этаж', check: (s, L) => has(L.cells(1) > 20 && L.wallsDone(1)), pay: 300, unlock: [], point: ['build', 'floor'] },
   { text: 'Пусть будет 3 класса', check: s => [n(s), 3], pay: 300, unlock: ['g4', 'fountain'], point: ['rooms', 'class'] },
@@ -109,12 +116,12 @@ export const TASKS = [
   { text: 'Построй спортзал', check: (s, L) => has(L.ready('gym')), pay: 350, unlock: ['gym', 'hoop', 'mat'], point: ['rooms', 'gym'] },
   { text: 'Открой класс 5A', check: s => [Math.min(1, n(s, c => c.grade >= 5)), 1], pay: 400, unlock: ['g5'], point: ['rooms', 'class'] },
   { text: 'Большая кухня и повар', check: (s, L) => [(L.ready('kitchen') ? 1 : 0) + worker(s, 'cook'), 2], pay: 350, unlock: ['kitchen', 'stove', 'fridge', 'cook'], point: ['rooms', 'kitchen'] },
-  { text: 'Коммуна просит: 2 чистых дня', skip: s => s.opts.litter === 'none', check: s => [s.clean || 0, 2], pay: 300, unlock: [], point: ['people'] },
+  { text: 'Коммуна просит: 2 чистых дня', start: s => { s.clean = 0; }, skip: s => s.opts.litter === 'none', check: s => [s.clean || 0, 2], pay: 300, unlock: [], point: ['people'] },
   { text: 'Построй кабинет музыки', check: (s, L) => has(L.ready('music')), pay: 350, unlock: ['music', 'piano', 'chair', 'g6'], point: ['rooms', 'music'] },
   { text: 'Построй мастерскую', check: (s, L) => has(L.ready('work')), pay: 350, unlock: ['work', 'bench', 'g7'], point: ['rooms', 'work'] },
   { text: 'Построй стадион', check: (s, L) => [L.outs(o => o.t === 'stadium'), 1], pay: 500, unlock: ['stadium'], point: ['out', 'stadium'] },
-  { text: 'Пусть учатся 50 детей', check: (s, L) => [L.kids(), 50], pay: 600, unlock: ['g8'], point: ['rooms', 'class'] },
-  { text: 'Коммуна просит: всем 4 звезды', check: (s, L) => [s.classes.filter(c => L.stars(c) >= 4).length, Math.max(1, s.classes.length)], pay: 500, unlock: [], point: ['plan'] },
+  { text: 'Пусть учатся 50 детей', check: (s, L) => [L.kids(), 50], pay: 600, unlock: ['g8', 'rink', 'climb', 'pond', 'moose'], point: ['rooms', 'class'] },
+  { text: 'Коммуна просит: всем 4 звезды', check: (s, L) => [s.classes.filter(c => L.stars(c) >= 4).length, Math.max(1, s.classes.length)], pay: 500, unlock: [], point: (s, L) => L.advice().find(a => a.key === 'teachers' || a.key === 'lessons')?.point || ['plan'] },
   { text: 'Открой класс 9A', check: s => [n(s, c => c.grade === 9), 1], pay: 700, unlock: ['g9'], point: ['rooms', 'class'] },
   { text: 'Построй все 5 этажей', check: (s, L) => [[0, 1, 2, 3, 4].filter(f => L.cells(f) > 20 && L.wallsDone(f)).length, 5], pay: 2000, unlock: [], point: ['build', 'floor'] },
 ];

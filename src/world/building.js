@@ -5,7 +5,7 @@ import { ITEMS } from '../data.js';
 import { ROOM_FLOOR } from '../art/palette.js';
 import * as L from '../logic.js';
 import { model } from './art.js';
-import { Batch, Layer, at, shade, time, RISE, TILE, DROP, PUFF } from './mesh.js';
+import { Batch, Layer, at, shade, time, popMat, popOutMat, RISE, TILE, DROP, PUFF } from './mesh.js';
 import { sign, fontReady } from './signs.js';
 export const FH = 2.2, TOP = .018;
 const C = { out: '#f0b63f', out2: '#e9ab33', in: '#fdf1da', cap: '#fffaf0', white: '#fffdf6', plinth: '#9b5a45', glass: '#9fd6ee', glass2: '#7fc0e0', door: '#2f7d6b', tile: '#b9472c', deck: '#cbc7bd', step: '#c98f4e', step2: '#dda862', rail: '#e8584a' };
@@ -87,7 +87,7 @@ function roomWalls(b, f, y) {
     }
   }
 }
-function items(b, f, y) { for (const i of L.s.items) if (i.f === f) { const D = ITEMS[i.t], x = i.x + D.w / 2, z = i.z + D.d / 2; b.piece('o' + i.id, x, y, z, DROP, .1).geo(model(i.t), at(x, y + TOP, z)); } }
+function items(b, f, y) { for (const i of L.s.items) if (i.f === f && i.id !== lifted) { const D = ITEMS[i.t], x = i.x + D.w / 2, z = i.z + D.d / 2; b.piece(`o${i.id}:${i.x},${i.z}`, x, y, z, DROP, .1).geo(model(i.t), at(x, y + TOP, z)); } }
 function cut(b, f) {
   const y = f * FH, W0 = L.s.floors[f].walls, doors = f ? [] : L.s.doors, dk = new Set(doors.map(d => wallKey(d.x, d.z, d.dx, d.dz)));
   floorTiles(b, f, y);
@@ -148,10 +148,11 @@ function turret(b, at0, f) { // clock tower with a flag: a school is seen from f
   b.box(x - .03, y + 2.2, z - .03, x + .03, y + 3.7, z + .03, '#f4f1e8'); const fx = x + .03, fy = y + 2.95; b.box(fx, fy, z - .015, fx + 1.05, fy + .65, z + .015, '#1f5fa8'); b.box(fx + .3, fy, z - .02, fx + .43, fy + .65, z + .02, '#ffcd2e'); b.box(fx, fy + .26, z - .02, fx + 1.05, fy + .39, z + .02, '#ffcd2e');
 }
 
+let lifted = null; // the thing in the child's hand is not drawn at its old place
 const ease = t => 1 - (1 - t) ** 3, back = t => { t -= 1; return 1 + t * t * (2.2 * t + 1.2); };
 export function createBuilding(scene) {
-  const floors = [0, 1, 2, 3, 4].map(f => ({ f, cut: slot(), shell: slot(), deck: slot() })), top = slot(); let view = 0;
-  function slot() { const l = new Layer(scene); l.shown = 0; l.want = false; l.ver = -1; l.group.visible = false; l.signs = new THREE.Group(); l.group.add(l.signs); return l; }
+  const floors = [0, 1, 2, 3, 4].map(f => ({ f, cut: slot(popMat), shell: slot(), deck: slot() })), top = slot(); let view = 0;
+  function slot(mat = popOutMat) { const l = new Layer(scene, mat); l.shown = 0; l.want = false; l.ver = -1; l.group.visible = false; l.signs = new THREE.Group(); l.group.add(l.signs); return l; }
   fontReady?.then(ok => { if (ok) for (const o of floors) o.cut.signSig = o.shell.signSig = null; });
   const finished = f => !!L.s.floors[f] && L.wallsDone(f);
   function wanted() { // which parts can be seen from here
@@ -165,30 +166,36 @@ export function createBuilding(scene) {
     return b;
   }
   // what a part is made of; nothing is rebuilt while this stays the same
-  const plan = (kind, f) => { const s = L.s; return JSON.stringify(kind === 'top' ? s.floors : [s.floors[f], s.stairs, !!s.floors[f + 1], f ? 0 : s.doors, kind === 'cut' ? [s.rooms.filter(r => r.f === f), s.items.filter(i => i.f === f)] : kind === 'deck' ? s.floors[f + 1]?.cells : 0]); };
+  const plan = (kind, f) => { const s = L.s; return JSON.stringify(kind === 'top' ? s.floors : [s.floors[f], s.stairs, !!s.floors[f + 1], f ? 0 : s.doors, kind === 'cut' ? [lifted, s.rooms.filter(r => r.f === f), s.items.filter(i => i.f === f)] : kind === 'deck' ? s.floors[f + 1]?.cells : 0]); };
   const signSig = f => JSON.stringify([L.s.rooms.filter(r => r.f === f).map(r => [r.id, L.classOf(r) && L.className(L.classOf(r))]), f ? 0 : L.s.doors]);
   function signs(l, kind, f) {
     const k = kind + signSig(f); if (l.signSig === k) return; l.signSig = k; const old = new Map(l.signs.children.map(m => [m.name, m.userData.born])); l.signs.clear(); const y = f * FH;
-    const add = (name, text, h, x, yy, z, tilt, ...c) => { const m = sign(text, h, ...c); m.name = name; m.position.set(x, yy, z); m.rotation.x = -tilt; m.userData = { born: old.get(name) ?? time.value + .45, sx: m.scale.x, sy: m.scale.y }; l.signs.add(m); };
+    // x: where the board begins, dir: to which side it goes from there (0 = both), low: its lower edge
+    const add = (name, text, h, x, dir, low, z, tilt, wide, ...c) => { const m = sign(text, h, ...c); m.name = name; m.position.set(x, low, z); m.rotation.x = -tilt; m.userData = { born: old.get(name) ?? time.value + .45, sx: m.scale.x, sy: m.scale.y, x, dir, low, wide, rise: Math.cos(tilt) / 2 }; l.signs.add(m); };
     if (kind === 'cut') for (const r of L.s.rooms) if (r.f === f && r.type !== 'stairs') {
-      const c = L.classOf(r), text = c ? L.className(c) : LABEL[r.type] || '?', dx = r.door.x + .5 + r.door.dx * .5, z = r.door.z + .5 + r.door.dz * .5; if (text === '?') continue;
-      add('r' + r.id + text, text, c ? .8 : .5, dx, y + (c ? 1.75 : 1.66), z + .1, .75, c ? '#ffffff' : '#fff6df', '#23303c', c ? '#d8452f' : '#23303c');
+      const c = L.classOf(r), text = c ? L.className(c) : LABEL[r.type]; if (!text) continue; const style = [c ? '#ffffff' : '#fff6df', '#23303c', c ? '#d8452f' : '#23303c'], h = c ? .72 : .5, name = 'r' + r.id + text;
+      // The name hangs on the south wall of the room, beside the door, so it never hides what is inside.
+      const zs = r.z + r.h - 1, south = r.door.dz > 0, x1 = r.x + r.w, next = Array.from({ length: r.w }, (_, i) => L.isFloor(f, r.x + i, zs + 1) ? !L.roomAt(f, r.x + i, zs + 1) : 'out'), right = south ? x1 - r.door.x - 1 > r.door.x - r.x : r.door.x < r.x + r.w / 2 - .5;
+      const x = south ? r.door.x + (right ? 1.02 : -.02) : right ? r.x + .12 : x1 - .12, dir = right ? 1 : -1, cell = Math.max(0, Math.min(r.w - 1, Math.floor(x + dir * .5) - r.x));
+      if (next[cell]) add(name, text, h, x, dir, y + (next[cell] === 'out' ? -.02 : .1), zs + 1 + (next[cell] === 'out' ? .3 : .16), .45, (south ? (right ? x1 - r.door.x - 1 : r.door.x - r.x) : r.w) - .1, ...style); // on the wall, or on the front of the school
+      else add(name, text, h, r.door.x + .5 + r.door.dx * .5, 0, y + 1.42, r.door.z + .6 + r.door.dz * .5, .75, 9, ...style); // another room begins right there: over the door instead
     }
-    if (!f) { const d = L.s.doors[0]; if (d) add('skola', 'SKOLA', .74, d.x + .5 + d.dx * .62, d.dz < 0 && kind !== 'cut' ? 2.5 : 2.02, d.z + .5 + d.dz * .62 + (kind === 'cut' ? .12 : .3), kind === 'cut' ? .75 : .25, '#1f5fa8', '#ffffff', '#ffcd2e'); }
+    if (!f) { const d = L.s.doors[0]; if (d) add('skola', 'SKOLA', .66, d.x + .5 + d.dx * .62, 0, d.dz < 0 && kind !== 'cut' ? 2.2 : 1.66, d.z + .5 + d.dz * .62 + (kind === 'cut' ? .12 : .3), kind === 'cut' ? .75 : .25, 9, '#1f5fa8', '#ffffff', '#ffcd2e'); }
   }
   return {
     get height() { return L.s.floors.length * FH; },
     setView(v) { view = v; },
+    lift(id) { lifted = id; },
     update(dt, changed, fresh, far = 34) {
       const big = Math.max(.72, Math.min(1.5, far / 34)); // signs stay readable from far away
       const list = wanted(), each = (l, kind, f) => {
-        const on = list.has(l); if (on && (l.ver !== L.version || fresh)) { const live = l.ver >= 0 && l.shown > 0 || fresh, k = plan(kind, f); l.ver = L.version; if (fresh || l.plan !== k) { l.plan = k; l.set(make(l, kind, f), live && kind !== 'top'); } }
+        const on = list.has(l); if (on && (l.ver !== L.version || fresh || changed)) { const live = l.ver >= 0 && l.shown > 0 || fresh, k = plan(kind, f); l.ver = L.version; if (fresh || l.plan !== k) { l.plan = k; l.set(make(l, kind, f), live && kind !== 'top'); } }
         if (on && (kind === 'cut' || kind === 'shell')) signs(l, kind, f);
         if (on !== l.want) { l.want = on; if (on && fresh) l.shown = 1; }
         l.shown = Math.max(0, Math.min(1, l.shown + dt * (on ? 2.6 : -6))); l.group.visible = l.shown > 0 && (on || kind === 'cut' && f > (view === 'out' ? 9 : view) || kind === 'top');
         const g = l.group, t = l.shown; g.position.y = 0; g.scale.y = 1;
         if (kind === 'shell') { const q = .35 + .65 * ease(t); g.scale.y = q; g.position.y = f * FH * (1 - q); } else if (kind === 'top') g.position.y = (1 - back(t)) * 5; else g.position.y = (1 - ease(t)) * (kind === 'cut' ? 2.4 : .3);
-        for (const m of l.signs.children) { const q = back(Math.max(0, Math.min(1, (time.value - m.userData.born) / .35))); m.scale.set(m.userData.sx * q * big + 1e-4, m.userData.sy * q * big + 1e-4, 1); }
+        for (const m of l.signs.children) { const q = back(Math.max(0, Math.min(1, (time.value - m.userData.born) / .35))); const u = m.userData, k = Math.min(big, u.wide / u.sx); m.scale.set(u.sx * q * k + 1e-4, u.sy * q * k + 1e-4, 1); m.position.x = u.x + u.dir * u.sx * k / 2; m.position.y = u.low + u.sy * k * u.rise; }
       };
       for (const o of floors) { each(o.cut, 'cut', o.f); each(o.shell, 'shell', o.f); each(o.deck, 'deck', o.f); } each(top, 'top', 0);
     },

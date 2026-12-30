@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GX, GZ, isFloor, thingAt, s } from '../logic.js';
 import { model, MAT } from './art.js';
-import { Batch, solid, at, shade } from './mesh.js';
+import { Batch, solid, at, shade, outMat, snow } from './mesh.js';
 const rnd = (seed => () => (seed = seed * 16807 % 2147483647) / 2147483647)(4242);
 const noise = (x, z) => .5 + .25 * Math.sin(x * .31 + z * .17) + .25 * Math.sin(x * .13 - z * .37 + 2);
 export function createPlace(scene) {
@@ -38,7 +38,7 @@ export function createPlace(scene) {
   scatter(150, X0, -2, -2, 28, ['birch', 'pine', 'birch', 'rock'], 1); scatter(150, GX + 2, -2, X1, 28, ['birch', 'pine', 'birch', 'rock'], 1); scatter(70, X0, 47, X1, 60, ['birch', 'pine'], 1.2);
   for (let x = -40; x < 90; x += 11) put('lamp', x, 37.7, Math.PI);
   put('flag', -2.2, 27.6);
-  const ground = solid(flat); ground.castShadow = false; scene.add(ground); const stuff = solid(b); scene.add(stuff); for (const c of chunks.values()) scene.add(solid(c, stuff.material));
+  const ground = solid(flat, outMat); ground.castShadow = false; scene.add(ground); const stuff = solid(b, outMat); scene.add(stuff); for (const c of chunks.values()) scene.add(solid(c, stuff.material));
   // grass blades on the lot; they make room for anything that is built
   const blade = new Batch(); for (const [x, z, h, a] of [[0, 0, .2, .3], [.09, .04, .15, -.4], [-.08, .05, .16, .1]]) blade.tri([x - .035, 0, z], [x + .035, 0, z], [x + a * .15, h, z], '#ffffff');
   const N = 420, tufts = new THREE.InstancedMesh(blade.build(), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), N), list = [], m = new THREE.Matrix4(), c = new THREE.Color();
@@ -47,6 +47,6 @@ export function createPlace(scene) {
   const train = new THREE.Mesh(model('train'), MAT); train.castShadow = true; train.rotation.y = Math.PI / 2; train.position.set(-90, .1, -17.9); scene.add(train); let wait = 6;
   return {
     refresh() { list.forEach((p, i) => { const x = Math.floor(p.x), z = Math.floor(p.z), k = isFloor(0, x, z) || thingAt(0, x, z) || s.paths[x + ',' + z] ? 0 : p.k; m.makeScale(k, k, k).setPosition(p.x, 0, p.z); tufts.setMatrixAt(i, m); }); tufts.instanceMatrix.needsUpdate = true; },
-    update(dt) { if (wait > 0) { wait -= dt; return; } train.position.x += dt * 13; if (train.position.x > 135) { train.position.x = -90; wait = 25; } },
+    update(dt) { tufts.visible = snow.value < .4; if (wait > 0) { wait -= dt; return; } train.position.x += dt * 13; if (train.position.x > 135) { train.position.x = -90; wait = 25; } },
   };
 }

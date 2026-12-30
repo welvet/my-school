@@ -9,7 +9,7 @@ export const thumb = key => urls[key] || BLANK;
 
 const mesh = (g, x = 0, y = 0, z = 0, rot = 0, s = 1) => { const m = new THREE.Mesh(g, MAT); m.position.set(x, y, z); m.rotation.y = rot; m.scale.setScalar(s); m.castShadow = m.receiveShadow = true; return m; };
 const kit = fn => { const k = new Kit(); fn(k); return mesh(k.build(0)); };
-const thing = (key, x, z, rot, s) => { const g = new THREE.Group(); g.add(mesh(model(key))); for (const p of parts(key)) g.add(mesh(p.geometry, p.x, p.y, p.z)); g.position.set(x || 0, 0, z || 0); g.rotation.y = rot || 0; g.scale.setScalar(s || 1); return g; };
+const thing = (key, x, z, rot, s) => { const g = new THREE.Group(); g.add(mesh(model(key))); for (const p of parts(key)) g.add(mesh(p.geometry, p.x, p.y, p.z, p.rot)); g.position.set(x || 0, 0, z || 0); g.rotation.y = rot || 0; g.scale.setScalar(s || 1); return g; };
 const box = (w, d, floor, wall = C.wallIn) => kit(k => { k.slab(w, .1, d, 0, -.05, 0, floor); for (let x = 1; x < w; x++) k.slab(.02, .004, d, x - w / 2, .002, 0, C.wallIn); k.box(w + .2, 1.5, .14, 0, .7, -d / 2 - .07, wall, { r: .02 }); k.box(.14, 1.5, d + .14, -w / 2 - .07, .7, 0, wall, { r: .02 }); k.box(w + .2, .06, .18, 0, 1.47, -d / 2 - .07, C.falu, { r: .01 }); k.box(.18, .06, d + .18, -w / 2 - .07, 1.47, 0, C.falu, { r: .01 }); });
 const SCENES = { // a few things that say what the room is; positions in cells from the middle
   class: [4, 3.4, [['board', .2, -1.2], ['desk', -.9, .1], ['desk', .4, .1], ['desk', -.9, 1.15], ['desk', .4, 1.15], ['plant', 1.6, -1.2]]], wc: [2.4, 2, [['toilet', -.6, -.5], ['sink', .55, -.5]]], canteen: [3, 2.8, [['table', 0, 0]]], dish: [2.4, 2, [['counter', -.6, -.5], ['sink', .55, -.5]]], kitchen: [3.2, 2.2, [['fridge', -1.05, -.6], ['stove', 0, -.6], ['counter', 1.05, -.6]]],
@@ -31,7 +31,7 @@ export async function makeThumbs(size = 128) {
   const cv = document.createElement('canvas'), r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(size, size, false); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setClearColor(0, 0);
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, .1, 200), sun = new THREE.DirectionalLight('#fff3dc', 2.6), dir = new THREE.Vector3(.5, .72, 1).normalize(), bb = new THREE.Box3(), v = new THREE.Vector3(), c = new THREE.Vector3();
   sc.add(new THREE.HemisphereLight('#eaf5ff', '#b9a58a', 1.9), sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.set(512, 512); sun.shadow.normalBias = .02; sun.shadow.bias = -.001;
-  const keys = [...Object.keys(ITEMS), ...Object.keys(OUT), ...Object.keys(ROOMS).map(k => 'room:' + k), 'tool:floor', 'tool:wall', 'tool:door', 'tool:erase'];
+  const keys = [...Object.keys(ITEMS), ...Object.keys(OUT), ...Object.keys(ROOMS).map(k => 'room:' + k), 'tool:floor', 'tool:wall', 'tool:door', 'tool:erase', 'rink', 'climb', 'pond', 'moose', 'elk', 'snowman', 'litter:paper', 'litter:peel', 'litter:can'].filter((k, i, a) => a.indexOf(k) === i);
   let n = 0; for (const key of keys) {
     const g = scene(key); if (VEHICLE[key]) { const [k, x, z, a] = VEHICLE[key]; g.add(thing(k, x, z, a)); if (key === 'cars') { const m = mesh(model('v:car', C.yellow), 1, 0, 0); g.add(m); } }
     sc.add(g); bb.setFromObject(g); bb.getCenter(c); const R = bb.getSize(v).length() / 2;

@@ -20,8 +20,20 @@ vec3 popIt(vec3 p){
   return aPiv+(p-aPiv)*s+vec3(0.,up,0.);
 }
 `;
-const patch = m => { m.onBeforeCompile = s => { s.uniforms.uTime = time; s.vertexShader = HEAD + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = popIt(position);'); }; m.customProgramCacheKey = () => 'pop'; return m; };
-export const popMat = patch(new THREE.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE.DoubleSide }));
+export const snow = { value: 0 }, dusk = { value: 0 };
+// pop: pieces may grow. out: stands outdoors, so snow lies on it and its windows shine in the evening.
+const patch = (m, pop = true, out = false) => { m.onBeforeCompile = s => {
+  Object.assign(s.uniforms, { uTime: time, uSnow: snow, uDusk: dusk }); if (pop) s.vertexShader = HEAD + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = popIt(position);');
+  if (!out) return;
+  s.vertexShader = 'varying vec4 vOut;\n' + s.vertexShader.replace('#include <project_vertex>', 'vOut = vec4((modelMatrix * vec4(transformed, 1.)).xyz, normal.y);\n#include <project_vertex>');
+  s.fragmentShader = 'varying vec4 vOut; uniform float uSnow, uDusk;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    float hard = (1. - step(.3, vOut.y)) * step(diffuseColor.g, diffuseColor.r * 1.25); // road, paving, sand: swept, so they can still be told apart
+    float glass = step(diffuseColor.r * 1.35, diffuseColor.b) * step(.4, diffuseColor.g) * step(abs(vOut.w), .2);
+    float lie = uSnow * smoothstep(.3, .65, vOut.w) * (1. - .6 * hard) * (.93 + .07 * sin(vOut.x * 1.3) * sin(vOut.z * 1.7));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74, .8, .88), lie);`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += glass * uDusk * vec3(1., .66, .22);');
+}; m.customProgramCacheKey = () => 'world' + pop + out; return m; };
+const lambert = o => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
+export const popMat = patch(lambert({ shadowSide: THREE.DoubleSide })), popOutMat = patch(lambert({ shadowSide: THREE.DoubleSide }), true, true), outMat = patch(lambert(), false, true);
 const popDepth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
 
 const V = new THREE.Vector3(), N = new THREE.Vector3(), NM = new THREE.Matrix3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), T = new THREE.Vector3();
@@ -73,7 +85,7 @@ export function solid(batch, mat = new THREE.MeshLambertMaterial({ vertexColors:
 
 // A part of the world that is rebuilt as a whole but only animates what is new or gone.
 export class Layer {
-  constructor(parent) { this.group = new THREE.Group(); parent.add(this.group); this.born = new Map(); this.mesh = this.dying = null; this.sig = null; this.batch = null; }
+  constructor(parent, mat = popMat) { this.mat = mat; this.group = new THREE.Group(); parent.add(this.group); this.born = new Map(); this.mesh = this.dying = null; this.sig = null; this.batch = null; }
   set(batch, animate) {
     const now = time.value, piv = new Float32Array(batch.n * 3), pop = new Float32Array(batch.n * 2), born = new Map();
     const fresh = animate ? batch.pieces.filter(p => !this.born.has(p.key)) : [];
@@ -94,6 +106,6 @@ export class Layer {
     }
     this.kill(this.mesh); this.mesh = batch.n ? this.show(batch.build([piv, pop])) : null; this.born = born; this.batch = batch;
   }
-  show(g) { const m = new THREE.Mesh(g, popMat); m.customDepthMaterial = popDepth; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); return m; }
+  show(g) { const m = new THREE.Mesh(g, this.mat); m.customDepthMaterial = popDepth; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); return m; }
   kill(m) { if (m) { this.group.remove(m); m.geometry.dispose(); } }
 }

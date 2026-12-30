@@ -15,10 +15,10 @@ let edges = [], floorG, roomG, itemG, solidG, blockG, doorSet, fields, undoStack
 
 export function newState(opts = {}) {
   return { v: 1, opts: { litter: 'grow', all: false, ...opts }, money: opts.all ? 20000 : 2500, day: 1, task: 0, un: {}, floors: [{ cells: {}, walls: {} }],
-    doors: [], rooms: [], items: [], out: [], paths: {}, stairs: null, classes: [], teachers: [], workers: [], cands: [], food: 'soup', litter: [], clean: 0, ev: { now: null, day: 0, seen: [] }, id: 1 };
+    doors: [], rooms: [], items: [], out: [], paths: {}, stairs: null, classes: [], teachers: [], workers: [], cands: [], food: 'soup', litter: [], clean: 0, today: null, min: null, ev: { now: null, day: 0, seen: [] }, id: 1 };
 }
 export function load(state) {
-  s = state; undoStack = []; s.ev ||= { now: null, day: 0, seen: [] };
+  s = state; undoStack = []; s.ev ||= { now: null, day: 0, seen: [] }; s.today ??= null; s.min ??= null;
   // A task added to the game later may unlock things an old save has not seen.
   for (let i = 0; i <= Math.min(s.task, TASKS.length - 1); i++) TASKS[i].unlock.forEach(k => s.un[k] = 1);
   if (!s.cands.length) newCands();
@@ -155,7 +155,7 @@ export function floorPlan(f, x, z, w, h) {
   });
   const cost = list.length * PRICE.floor;
   if (!msg && !list.length) msg = f ? 'Рисуй над нижним этажом' : 'Пол есть. Рисуй рядом';
-  if (!msg && cells(f) && !list.some(([a, b]) => DIRS.some(([dx, dz]) => isFloor(f, a + dx, b + dz)))) msg = 'Рисуй рядом со школой';
+  if (!msg && cells(f) && !list.some(([a, b]) => DIRS.some(([dx, dz]) => isFloor(f, a + dx, b + dz)))) msg = !f ? 'Рисуй рядом со школой' : cells(f) > 8 ? 'Рисуй рядом с полом' : 'Тяни от лестницы';
   if (!msg && f === 0 && s.doors.length) { // the way from the street to the doors stays open
     for (const [a, b] of list) floorG[ci(0, a, b)] = 1;
     const D = reach(); if (!roomsReached(D) || s.doors.some(d => D[ci(0, d.x + d.dx, d.z + d.dz)] < 0)) msg = 'Не загораживай вход';
@@ -250,27 +250,49 @@ export const ready = type => readyRooms(type).length;
 export const outs = p => s.out.filter(p).length;
 export const classOf = r => s.classes.find(c => c.room === r.id);
 
+// The room a thing is for: one that lacks it, one that stands, one the task asks for, one that may be built.
+function homeOf(t) {
+  const R = ITEMS[t].rooms, ask = [...(task()?.unlock || [])];
+  return s.rooms.find(q => R.includes(q.type) && have(q, t) < (ROOMS[q.type].need[t] || 0))?.type || R.find(count) || R.find(k => ask.includes(k)) || R.find(unlocked) || R[0];
+}
 export function itemPlan(t, f, x, z, free) {
-  const D = ITEMS[t], r = roomAt(f, x, z);
-  if (!isFloor(f, x, z)) return { ...no('Ставь внутри школы'), x, z };
+  const D = ITEMS[t], fits = q => q && (D.any || D.rooms.includes(q.type)), hand = z; let r = roomAt(f, x, z);
+  // The corner may lie outside, or the mouse on the back wall itself: the room beside it is meant.
+  if (!D.any && !fits(r)) for (const [a, c] of [[D.w - 1, 0], [0, D.d - 1], [D.w - 1, D.d - 1], ...(D.wall ? [[0, 1], [D.w - 1, 1]] : [])]) { const q = roomAt(f, x + a, z + c); if (fits(q)) { r = q; z = Math.max(z, r.z); break; } }
+  if (!r && !isFloor(f, x, z)) return { ...no('Ставь внутри школы'), x, z };
   if (r) { // keep the whole thing inside the room, so near a wall it still fits
     x = Math.max(r.x, Math.min(x, r.x + r.w - D.w)); z = Math.max(r.z, Math.min(z, r.z + r.h - D.d));
     if (D.wall) z = r.z;
   }
   const bad = msg => ({ ok: false, msg, x, z, cost: D.cost });
-  if (!D.any && !(r && D.rooms.includes(r.type))) return bad('Поставь ' + ROOMS[D.rooms.find(count) || D.rooms[0]].to);
+  if (!D.any && !(r && D.rooms.includes(r.type))) return bad('Поставь ' + ROOMS[homeOf(t)].to);
   let b = '';
   each(x, z, D.w, D.d, (a, c) => {
     if (!isFloor(f, a, c) || roomAt(f, a, c) !== r) b = 'Тут мало места';
     else if (thingAt(f, a, c)) b = 'Место занято';
     else if (r && r.door.x === a && r.door.z === c || s.rooms.some(q => q.f === f && q.door.x + q.door.dx === a && q.door.z + q.door.dz === c) || f === 0 && s.doors.some(d => d.x === a && d.z === c)) b = 'Не загораживай дверь';
   });
+  if (b === 'Место занято' && D.wall && hand > z) b = t === 'board' ? 'Доска висит на дальней стене' : 'Ставь у дальней стены';
   if (r?.type === 'stairs') b = 'Лестница. Ставь рядом';
   if (b) return bad(b);
   const m = free ? '' : broke(D.cost, r && r === bestClass() && have(r, t) < (ROOMS.class.need[t] || 0) ? D.cost : 0); if (m) return bad(m);
   return { ok: true, x, z, cost: D.cost };
 }
 export function addItem(t, f, x, z) { const p = itemPlan(t, f, x, z); return p.ok ? commit(p.cost, () => s.items.push({ id: s.id++, t, f, x: p.x, z: p.z })) : p; }
+
+// Picking something up and putting it elsewhere: free, the same rules as placing.
+export function movePlan(id, f, x, z) {
+  const i = s.items.find(q => q.id === id), o = s.out.find(q => q.id === id), it = i || o; if (!it) return { ...no(''), x, z, cost: 0 };
+  if (o && f !== 0) return { ...no('Ставь это на улице'), x, z, cost: 0 };
+  const D = (i ? ITEMS : OUT)[it.t], old = []; each(it.x, it.z, D.w, D.d, (a, b) => { const k = ci(i ? it.f : 0, a, b); old.push([k, itemG[k]]); itemG[k] = 0; });
+  const p = i ? itemPlan(it.t, f, x, z, true) : outPlan(it.t, x, z, true); for (const [k, v] of old) itemG[k] = v;
+  return { ...p, cost: 0 };
+}
+export function moveThing(id, f, x, z) {
+  const p = movePlan(id, f, x, z); if (!p.ok) return p;
+  const it = s.items.find(q => q.id === id); if ((it || s.out.find(q => q.id === id)).x === p.x && (it || s.out.find(q => q.id === id)).z === p.z && (!it || it.f === f)) return { ok: true, cost: 0 };
+  return commit(0, () => { if (it) Object.assign(it, { f, x: p.x, z: p.z }); else Object.assign(s.out.find(q => q.id === id), { x: p.x, z: p.z }); });
+}
 
 // "Do it for me": fills a room with everything it needs.
 export function furnish(r) {
@@ -296,13 +318,42 @@ export function furnish(r) {
     if (t === 'tdesk') order = [...order, ...spots];
     for (const [x, z] of order) { if (left <= 0) break; if (put(t, x, z)) left--; }
   }
-  if (!n) return no(start < 20 ? poor() : 'Тут уже всё есть');
+  // Something of the child's own stands where a needed thing must go: move it, or sell it when it is one too many.
+  const lack = () => Object.keys(ROOMS[r.type].need).find(t => have(r, t) < ROOMS[r.type].need[t] && !full.has(t)), full = new Set();
+  for (let t; (t = lack());) {
+    if (ITEMS[t].cost > s.money - cost || !squeeze(t) && !again()) full.add(t);
+  }
+  function squeeze(t) {
+    const D = ITEMS[t], tries = spots.filter(([x, z]) => x + D.w <= r.x + r.w && (!D.wall || z === r.z));
+    for (const sell of [false, true]) for (const [x, z] of tries) {
+      const was = s.items.map(i => ({ ...i })), money = cost, ids = new Set(); each(x, z, D.w, D.d, (a, b) => { const i = thingAt(r.f, a, b); if (i) ids.add(i.id); });
+      const inWay = s.items.filter(i => ids.has(i.id)); s.items = s.items.filter(i => !ids.has(i.id)); rebuild();
+      let okay = put(t, x, z);
+      for (const i of inWay) if (okay) {
+        const seat = ['desk', 'chair', 'bench'].includes(i.t), to = [...spots.filter(q => !seat || q[1] >= r.z + 2), ...spots].find(([a, b]) => { const p = itemPlan(i.t, r.f, a, b, true); return p.ok && p.x === a && p.z === b; });
+        if (to) { s.items.push({ ...i, x: to[0], z: to[1] }); rebuild(); } else if (sell && have(r, i.t) >= (ROOMS[r.type].need[i.t] || 0)) cost -= ITEMS[i.t].cost; else okay = false;
+      }
+      if (okay) return true; s.items = was; cost = money; rebuild();
+    }
+    return false;
+  }
+  function again() { // the last way: everything out, the needed things in, then the rest where it fits
+    const was = s.items.map(i => ({ ...i })), money = cost, big = (a, b) => ITEMS[b].w * ITEMS[b].d - ITEMS[a].w * ITEMS[a].d;
+    const own = itemsIn(r); s.items = s.items.filter(i => !own.includes(i)); rebuild();
+    const place = i => { const to = spots.find(([a, b]) => { const p = itemPlan(i.t, r.f, a, b, true); return p.ok && p.x === a && p.z === b; }); if (to) { s.items.push({ ...i, x: to[0], z: to[1] }); rebuild(); } return !!to; };
+    for (const [t, want] of need.slice().sort((a, b) => big(a[0], b[0]))) for (let k = 0; k < want; k++) { const i = own.findIndex(q => q.t === t); if (i >= 0) { if (place(own[i])) own.splice(i, 1); } else spots.some(([a, b]) => put(t, a, b)); }
+    if (!furnished(r)) { s.items = was; cost = money; rebuild(); return false; }
+    for (const i of own) if (!place(i)) cost -= ITEMS[i.t].cost;
+    return true;
+  }
+  const miss = [...full][0], why = miss && (ITEMS[miss].cost > s.money - cost ? 'Не хватает монет: ' : 'Нет места: ') + ITEMS[miss].name;
+  if (!n) return no(why || (start < 20 ? poor() : 'Тут уже всё есть'));
   undoStack.push({ b: keep, cost }); s.money -= cost; rebuild();
-  return { ok: true, cost };
+  return { ok: !miss, msg: why || '', cost };
 }
 
 /* ---------- outside ---------- */
-export function outPlan(t, x, z) {
+export function outPlan(t, x, z, free) {
   const D = OUT[t]; x = Math.max(0, Math.min(x, GX - D.w)); z = D.road ? GZ - D.d : Math.max(0, Math.min(z, GZ - D.d));
   const bad = msg => ({ ok: false, msg, x, z, cost: D.cost }); let b = '';
   if (t === 'path') { if (isFloor(0, x, z) || s.paths[x + ',' + z]) b = 'Место занято'; }
@@ -310,12 +361,32 @@ export function outPlan(t, x, z) {
     if (isFloor(0, a, c)) b = 'Ставь это на улице'; else if (thingAt(0, a, c)) b = 'Место занято';
     else if (s.doors.some(d => d.x + d.dx === a && d.z + d.dz === c)) b = 'Не загораживай вход';
   });
-  b ||= broke(D.cost); if (b) return bad(b);
+  if (!free) b ||= broke(D.cost); if (b) return bad(b);
   return { ok: true, x, z, cost: D.cost };
 }
 export function addOut(t, x, z) {
   const p = outPlan(t, x, z); if (!p.ok) return p;
   return commit(p.cost, () => t === 'path' ? s.paths[p.x + ',' + p.z] = 1 : s.out.push({ id: s.id++, t, x: p.x, z: p.z }));
+}
+
+// A good place to point at: { x, z, w, h } or null. For 'floor' on storey f, and for 'out' where it can be seen, never behind the school.
+export function spot(tool, key, f = 0) {
+  if (tool === 'floor') {
+    if (f === 0) return cells(0) ? null : { x: 15, z: 8, w: 14, h: 10 };
+    if (!s.floors[f] || !s.stairs) return null;
+    const c = Object.keys(s.floors[f - 1].cells).map(k => k.split(',').map(Number)), xs = c.map(e => e[0]), zs = c.map(e => e[1]), x = Math.min(...xs), z = Math.min(...zs);
+    const near = { x: Math.max(0, s.stairs.x - 3), z: Math.max(0, s.stairs.z - 1), w: 8, h: 7 };
+    return [{ x, z, w: Math.max(...xs) - x + 1, h: Math.max(...zs) - z + 1 }, near].find(q => floorPlan(f, q.x, q.z, q.w, q.h).ok) || null;
+  }
+  if (tool !== 'out') return null;
+  const D = OUT[key], low = Array(GX).fill(-1), d = s.doors[0]; for (const k in s.floors[0].cells) { const [x, z] = k.split(',').map(Number); low[x] = Math.max(low[x], z); }
+  const cx = d ? d.x + d.dx * 3 : GX / 2, cz = d ? d.z + d.dz * 3 : GZ / 2; let best = null, bd = 1e9;
+  for (let z = 0; z <= GZ - D.d; z++) for (let x = 0; x <= GX - D.w; x++) {
+    const seen = low.slice(x, x + D.w).every(q => q < z), way = d && x <= d.x + d.dx && x + D.w > d.x + d.dx && z > d.z;
+    const v = Math.hypot(x + D.w / 2 - cx, z + D.d / 2 - cz) + (seen ? 0 : 1000) + (way ? 8 : 0) + (!D.road && z + D.d > GZ - 4 ? 20 : 0);
+    if (v < bd && outPlan(key, x, z, true).ok) { bd = v; best = { x, z: outPlan(key, x, z, true).z, w: D.w, h: D.d }; }
+  }
+  return best;
 }
 
 /* ---------- removing: always gives the money back ---------- */
@@ -372,7 +443,10 @@ export function newCands() { // subjects nobody teaches yet come first
   const n = k => s.teachers.filter(t => t.subj === k).length;
   s.cands = subjects().map(k => [n(k) + Math.random() * .9, k]).sort((a, b) => a[0] - b[0]).slice(0, 4).map(e => teacher(e[1]));
 }
-export function hire(id) { const t = s.cands.find(c => c.id === id); if (!t) return; s.teachers.push(t); newCands(); }
+export function hire(id) { const t = s.cands.find(c => c.id === id); if (!t) return; s.teachers.push(t);
+  const n = k => s.teachers.filter(q => q.subj === k).length + s.cands.filter(q => q !== t && q.subj === k).length;
+  s.cands[s.cands.indexOf(t)] = teacher(subjects().map(k => [n(k) + Math.random() * .9, k]).sort((a, b) => a[0] - b[0])[0][1]); // the others stay
+}
 export function hireWorker(role) { const w = Math.random() < .5, l = look(w); l.shirt = { washer: '#8fd0e8', cook: '#ffffff', cleaner: '#ff9640' }[role]; l.skirt = 0; if (role === 'cook') l.hat = 1; s.workers.push({ id: s.id++, role, name: pick(w ? NAMES.woman : NAMES.man), look: l }); }
 export function fire(id) {
   s.teachers = s.teachers.filter(t => t.id !== id); s.workers = s.workers.filter(t => t.id !== id);
@@ -408,14 +482,27 @@ export function canTeach(c, i, t) {
   }
   return { ok: true };
 }
+const DAYS = [['L', 'L', 'play', 'L', 'lunch', 'L'], ['L', 'L', 'play', 'lunch', 'L', 'L'], ['L', 'play', 'L', 'L', 'L', 'lunch'], ['play', 'L', 'L', 'lunch', 'L', 'L']];
+const goodDay = c => c.plan.filter(p => p?.k === 'lesson').length;
+// Fills the whole day. need: how many teachers are missing for four lessons.
 export function autoPlan(c) {
-  c.plan = Array(SLOTS).fill(null); const used = {}, max = s.teachers.length < 3 ? 3 : 2;
-  ['L', 'L', 'play', 'L', 'lunch', 'L'].forEach((k, i) => {
-    if (k !== 'L') return c.plan[i] = { k };
-    const t = s.teachers.filter(t => canTeach(c, i, t).ok).sort((a, b) => (used[a.subj] || 0) - (used[b.subj] || 0) || b.skill - a.skill)[0];
-    if (t && (used[t.subj] || 0) < max) { used[t.subj] = (used[t.subj] || 0) + 1; c.plan[i] = { k: 'lesson', t: t.id }; } else c.plan[i] = { k: 'free' };
+  const max = s.teachers.length < 3 ? 3 : 2; let best = null;
+  DAYS.forEach((day, n) => {
+    const used = {}; c.plan = Array(SLOTS).fill(null);
+    day.forEach((k, i) => {
+      if (k !== 'L') return c.plan[i] = { k };
+      const t = s.teachers.filter(t => (used[t.subj] || 0) < max && canTeach(c, i, t).ok).sort((a, b) => (used[a.subj] || 0) - (used[b.subj] || 0) || b.skill - a.skill)[0];
+      if (t) { used[t.subj] = (used[t.subj] || 0) + 1; c.plan[i] = { k: 'lesson', t: t.id }; } else c.plan[i] = { k: 'free' };
+    });
+    const lunch = day.indexOf('lunch'), over = ready('canteen') ? Math.max(0, eatersAt(lunch) - seats().have) : 0, bad = (4 - goodDay(c)) * 10 + over + n * .1;
+    if (!best || bad < best.bad) best = { bad, plan: c.plan };
   });
+  c.plan = best.plan; const miss = 4 - goodDay(c); return { ok: !miss, need: Math.ceil(miss / 2) };
 }
+const eatersAt = i => sum(s.classes.filter(c => c.plan[i]?.k === 'lunch').map(c => c.kids.length));
+// Places in all canteens, and the most children who come to eat at the same time.
+export const seats = () => ({ have: sum(readyRooms('canteen').map(r => have(r, 'table') * 4)), need: Math.max(...Array.from({ length: SLOTS }, (_, i) => eatersAt(i))) });
+const crowded = c => ready('canteen') > 0 && c.plan.some((p, i) => p?.k === 'lunch' && eatersAt(i) > seats().have);
 export const kitchen = () => { // which kitchen feeds the school today
   if (!ready('canteen') || !outs(o => o.t === 'truck')) return null;
   if (ready('kitchen') && s.workers.some(w => w.role === 'cook')) return 'kitchen';
@@ -431,11 +518,13 @@ export function mood(c) {
   add(play ? Math.min(2, play) * 12 : -18, '🛝', play ? 'Дети играли' : 'Не было игр');
   if (play) add(Math.min(12, sum(s.out.map(o => OUT[o.t].play ? 3 : 0))), '🎠', 'Есть площадка');
   if (n('lunch')) kitchen() ? add(12 + FOOD[s.food].joy, FOOD[s.food].icon, 'Вкусный обед') : add(4, '🥪', 'Ели бутерброды'); else add(-18, '🍽️', 'Дети голодные');
+  if (crowded(c)) add(-8, '🪑', 'В столовой тесно');
+  if (lessons < 3) add(lessons ? -5 : -14, '📚', lessons ? 'Мало уроков' : 'Не было уроков');
   let run = 0, max = 0; c.plan.forEach(p => { run = p?.k === 'lesson' ? run + 1 : 0; max = Math.max(max, run); });
   if (max > 3) add(-12, '🥱', 'Много уроков подряд');
   if (s.un.g2 && !ready('wc')) add(-10, '🚽', 'Нет туалета');
   add(Math.min(10, s.out.filter(o => OUT[o.t].decor).length + s.items.filter(i => ITEMS[i.t].decor).length), '🌷', 'В школе красиво');
-  add(-Math.min(25, s.litter.length * 1.5), '🗑️', 'Много мусора');
+  if (s.litter.length > CLEAN) add(-Math.min(25, s.litter.length * 1.5), '🗑️', 'Много мусора');
   return { list: r, target: Math.max(0, Math.min(100, 48 + sum(r.map(e => e.d)))), lessons };
 }
 export function smartTarget(c) {
@@ -457,8 +546,36 @@ export function endDay() {
   let state = 200 + kids() * 30; const bonus = Math.max(0, avgStars() - 2) * 50;
   const pay = sum(s.teachers.map(t => t.pay)) + sum(s.workers.map(w => WORKERS[w.role].pay)), food = eaters * foodCost();
   const help = Math.max(0, DAY_MIN - (state + bonus - pay - food)); state += help; // every day brings something, whatever was hired
-  s.money += state + bonus - pay - food; s.day++; s.clean = s.litter.length <= CLEAN ? (s.clean || 0) + 1 : 0; s.classes.forEach(syncKids); newCands(); clearUndo();
+  s.money += state + bonus - pay - food; s.day++; s.today = s.min = null; s.clean = s.litter.length <= CLEAN ? (s.clean || 0) + 1 : 0; s.classes.forEach(syncKids); newCands(); clearUndo();
   return { rows, state, bonus, pay, food, help };
+}
+const many = n => n === 1 ? 'учителя' : 'учителей';
+// What is wrong now and what to do, worst first: [{ key, icon, text, point, cls?, room? }].
+export function advice() {
+  const r = [], add = (key, icon, text, point, more) => r.push({ key, icon, text, point, ...more });
+  if (s.classes.length) {
+    const poorOnes = s.classes.filter(c => goodDay(c) < 3).sort((a, b) => goodDay(a) - goodDay(b)), c = poorOnes[0];
+    const want = Math.max(2, s.classes.length + 1), can = s.teachers.filter(t => s.classes.some(c => c.grade >= (SUBJ[t.subj].min || 0) && (!SUBJ[t.subj].room || c.grade < 5 || ready(SUBJ[t.subj].room)))).length;
+    // Teachers are missing only when nobody is free to give the third lesson; else the plan is the trouble.
+    const stuck = poorOnes.some(c => goodDay(c) + c.plan.filter((p, i) => p?.k !== 'lesson' && s.teachers.some(t => canTeach(c, i, t).ok)).length < 3);
+    const few = stuck ? Math.max(1, want - can) : 0; // one for each class, and one to spare
+    const lessons = () => c && add('lessons', '📚', (goodDay(c) ? 'Мало уроков: ' : 'Нет уроков: ') + className(c), ['plan'], { cls: c.id });
+    const hire = () => add('teachers', '🧑‍🏫', `Найми ещё ${few} ${many(few)}`, ['people']);
+    if (few) { hire(); lessons(); } else lessons();
+    const { have, need } = seats(); if (ready('canteen') && need > have) add('crowded', '🪑', 'Тесно. Построй ещё столовую', ['rooms', 'canteen']);
+    if (unlocked('canteen')) {
+      const cook = ready('kitchen') && !ready('dish') ? 'cook' : 'washer', hungry = s.classes.find(c => !c.plan.some(p => p?.k === 'lunch'));
+      if (!outs(o => o.t === 'truck')) add('lunch', '🚚', 'Нужна парковка для грузовика', ['out', 'truck']);
+      else if (!count('canteen')) add('lunch', '🍽️', 'Нет обеда. Построй столовую', ['rooms', 'canteen']);
+      else if (!count('dish') && !count('kitchen')) add('lunch', '🍽️', 'Нет обеда. Построй кухню', ['rooms', 'dish']);
+      else if (ready('canteen') && (ready('dish') || ready('kitchen')) && !kitchen()) add('lunch', WORKERS[cook].icon, cook === 'cook' ? 'Нет обеда. Найми повара' : 'Нет обеда. Найми мойщика', ['people', cook]);
+      if (hungry) add('lunch', '🍽️', 'Поставь обед: ' + className(hungry), ['plan'], { cls: hungry.id });
+    }
+  }
+  if (s.litter.length > CLEAN && unlocked('cleaner') && !s.workers.some(w => w.role === 'cleaner')) add('litter', '🧹', 'Много мусора. Найми уборщика', ['people', 'cleaner']);
+  for (const q of s.rooms) if (!furnished(q)) add('room', ROOMS[q.type].icon, 'Обставь: ' + ROOMS[q.type].name, ['items', Object.keys(ROOMS[q.type].need).find(t => have(q, t) < ROOMS[q.type].need[t])], { room: q.id });
+  if (s.classes.length && unlocked('wc') && !count('wc')) add('wc', '🚽', 'Построй туалет', ['rooms', 'wc']);
+  return r;
 }
 export function litterChance() {
   const o = s.opts.litter; if (o === 'none') return 0;
@@ -473,7 +590,7 @@ export function rollEvent(rnd = Math.random) {
   const E = s.ev; if (E.now) { const e = EVENTS.find(q => q.id === E.now); if (e) return view(e); E.now = null; }
   if (!s.classes.length || s.day < 4 || s.day - E.day < 3 || rnd() > .35) return null;
   let left = EVENTS.filter(e => !E.seen.includes(e.id)); if (!left.length) { E.seen = E.seen.slice(-1); left = EVENTS.filter(e => !E.seen.includes(e.id)); }
-  const e = left[Math.floor(rnd() * left.length)]; E.now = e.id; E.day = s.day; E.seen.push(e.id); return view(e);
+  const e = left[Math.floor(rnd() * left.length)]; E.now = s.today = e.id; E.day = s.day; E.seen.push(e.id); return view(e);
 }
 export function answerEvent(i) {
   const c = EVENTS.find(e => e.id === s.ev.now)?.choices[i]; if (!c) return no('');
@@ -484,11 +601,13 @@ export function answerEvent(i) {
 }
 
 /* ---------- tasks ---------- */
-const self = { cells, wallsDone, count, ready, outs, avgMark, kids, stars, avgStars, avgHappyStars };
+const self = { cells, wallsDone, count, ready, outs, avgMark, kids, stars, avgStars, avgHappyStars, advice };
 export const task = () => TASKS[s.task];
 export function progress() { const t = task(); if (!t) return null; const [a, b] = t.check(s, self); return { a: Math.min(a, b), b, done: a >= b }; }
 export function claim() {
   if (!progress()?.done) return 0; const pay = task().pay; s.money += pay; s.task++;
   while (task()?.skip?.(s)) { task().unlock.forEach(k => s.un[k] = 1); s.task++; }
-  task()?.unlock.forEach(k => s.un[k] = 1); clearUndo(); return pay;
+  task()?.unlock.forEach(k => s.un[k] = 1); task()?.start?.(s); return pay;
 }
+// True once, after the last task: time for the feast.
+export function finale() { if (task() || s.feast) return false; s.feast = 1; return true; }

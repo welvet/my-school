@@ -43,7 +43,7 @@ function watcher(sim) {
     }
   } };
 }
-function day(sim, { dt = 1 / 30, w, each } = {}) { let done = null, t = 0; const off = sim.on('dayEnd', r => done = r); sim.startDay(); while (!done) { each?.(t); sim.step(dt); w?.look(); t += dt; assert.ok(t < 400, 'the day does not end'); } off(); return { done, t }; }
+function day(sim, { dt = 1 / 30, w, each, min } = {}) { let done = null, t = 0; const off = sim.on('dayEnd', r => done = r); sim.startDay({ min }); while (!done) { each?.(t); sim.step(dt); w?.look(); t += dt; assert.ok(t < 400, 'the day does not end'); } off(); return { done, t }; }
 
 test('a whole day: bus, lessons, games, lunch, home', () => {
   school(); const sim = createSim({ rnd: seeded(1) }), w = watcher(sim), bells = []; sim.on('bell', b => bells.push(b.slot));
@@ -73,14 +73,17 @@ test('building, erasing and firing in the middle of the day, 12 random days', ()
   let edits = 0, jumps = 0; const chance = Math.random; // logic.js uses Math.random too: seeded here, so a bad day can be repeated
   try {
   for (let n = +process.env.FROM || 0; n < (+process.env.DAYS || 12); n++) {
-    Math.random = seeded(5000 + n); const r = seeded(100 + n), R = (a, b) => a + Math.floor(r() * (b - a)); school({ classes: 3 + n % 6 }); const sim = createSim({ rnd: seeded(n) }), w = watcher(sim); let next = 1;
+    Math.random = seeded(5000 + n); const r = seeded(100 + n), R = (a, b) => a + Math.floor(r() * (b - a)); school({ classes: 3 + n % 6 }); if (n % 2) { L.addOut('rink', 22, 20); L.addOut('climb', 1, 4); } L.s.today = [null, 'snow', 'moose'][n % 3]; const sim = createSim({ rnd: seeded(n) }), w = watcher(sim); let next = 1;
     day(sim, { w, each: t => {
       if (t < next) return; next = t + r() * 1.6; edits++; const f = R(0, L.s.floors.length), x = R(0, 44), z = R(0, 30), k = R(0, 14);
       if (k < 4) L.erase(f, x, z); else if (k === 4) L.addItem(['desk', 'plant', 'bin', 'table', 'chair'][R(0, 5)], f, x, z); else if (k === 5) L.addOut(['tree', 'swing', 'sandbox', 'carousel', 'fountain', 'busstop', 'cars'][R(0, 7)], x, z);
       else if (k === 6) L.undo(); else if (k === 7) { const T = L.s.teachers; if (T.length) L.fire(T[R(0, T.length)].id); } else if (k === 8) L.hire(L.s.cands[0].id); else if (k === 9) { const p = L.s.rooms[R(0, L.s.rooms.length)]; if (p) L.erase(p.f, p.x + R(0, p.w), p.z + R(0, p.h)); }
       else if (k === 10) { const o = L.s.out[R(0, L.s.out.length)]; if (o) L.erase(0, o.x, o.z); } else if (k === 11) { L.addFloor(0, x, z, 3, 3); } else if (k === 12) L.addRoom(['wc', 'staff', 'class'][R(0, 3)], f, x, z, 4, 4); else L.s.classes.forEach(L.autoPlan);
       if (r() < .1) { const a = sim.agents[R(0, sim.agents.length)]; if (a) sim.hop(a.id); } sim.step(0); for (const a of sim.agents) if (a.f === undefined) assert.fail();
-    } }); jumps += w.jumps; assert.deepEqual(w.bad.slice(0, 9), [], 'day ' + n); JSON.stringify(L.s);
+    } }); jumps += w.jumps; assert.deepEqual(w.bad.slice(0, 9), [], 'day ' + n);
+    // the same battered school, saved and loaded at some minute of the next day
+    L.load(JSON.parse(JSON.stringify(L.s))); L.s.today = [null, 'snow', 'moose'][n % 3]; const min = 450 + r() * 395, two = createSim({ rnd: seeded(n + 9000) }), v = watcher(two); two.on('bell', b => assert.ok(480 + b.slot * 60 >= min - 1)); two.step(.03);
+    day(two, { w: v, min, each: t => { if (!t) assert.ok(two.agents.every(a => !a.hidden), 'all are there'); if (Math.abs(t - 6) < .01) L.addOut('tree', R(0, 44), R(0, 30)); } }); assert.deepEqual(v.bad.slice(0, 9), [], `day ${n} from ${min}`); assert.equal(L.s.min, null);
   }
   } finally { Math.random = chance; }
   console.log(edits, 'changes,', jumps, 'rescues');
@@ -91,4 +94,33 @@ test('72 children: step() stays under 2 ms', () => {
   let done = false; sim.on('dayEnd', () => done = true); sim.startDay(); while (!done) { const t = performance.now(); sim.step(1 / 60); ms.push(performance.now() - t); }
   ms.sort((a, b) => a - b); const mean = ms.reduce((a, b) => a + b) / ms.length, q = k => ms[Math.floor(ms.length * k)]; console.log(`step: mean ${mean.toFixed(3)} ms, 99% ${q(.99).toFixed(2)}, 99.9% ${q(.999).toFixed(2)}, max ${ms.at(-1).toFixed(2)}, agents ${sim.agents.length}`);
   assert.ok(mean < 1 && q(.99) < 2);
+});
+
+test('a day goes on after loading, everybody in place', () => {
+  school({ classes: 6 }); for (const c of L.s.classes) c.plan[1] ||= { k: 'free' };
+  for (const min of [470, 500, 560, 640, 700, 760, 842]) {
+    const sim = createSim({ rnd: seeded(min) }), bells = []; sim.on('bell', b => bells.push(b.slot)); let ended = 0; sim.on('dayEnd', () => ended++); sim.startDay({ min }); assert.equal(sim.clock.min, min); assert.deepEqual(bells, []);
+    const i = sim.clock.slot; for (const a of sim.agents) if (a.kind === 'kid' && a.c.plan[i]?.k === 'lesson') { const want = (L.lessonRoom(a.c, i) || L.s.rooms.find(r => r.id === a.c.room)).id; assert.equal(L.roomAt(a.f, Math.floor(a.x), Math.floor(a.z))?.id, want, 'at ' + min); }
+    for (const c of L.s.classes) if (c.plan[i]?.k === 'lesson') { const T = sim.agents.find(a => a.ref.id === c.plan[i].t && a.kind === 'teacher'), r = L.lessonRoom(c, i) || L.s.rooms.find(r => r.id === c.room); assert.equal(L.roomAt(T.f, Math.floor(T.x), Math.floor(T.z))?.id, r.id); }
+    sim.step(.5); assert.equal(L.s.min, Math.floor(sim.clock.min)); for (let k = 0; k < 9000 && !ended; k++) sim.step(.05); assert.equal(ended, 1); assert.equal(L.s.min, null);
+  }
+});
+test('crowded lunch: nobody sits or stands inside another, a second canteen fills up', () => {
+  school({ classes: 9 }); for (const c of L.s.classes) { c.plan = Array(6).fill(null).map(() => ({ k: 'free' })); c.plan[0] = { k: 'lunch' }; } const can = L.s.rooms.find(r => r.type === 'canteen');
+  const run = () => { const sim = createSim({ rnd: seeded(7) }), out = { near: 9, rooms: new Map(), queue: 0, desk: 0, ate: new Set() }; sim.startDay({ min: 479.5 }); let t = 0; while (sim.clock.slot < 1) { sim.step(1 / 30); t++; if (t % 10) continue;
+      const still = sim.agents.filter(a => a.kind === 'kid' && !a.wait?.goal && (a.say === 'queue' || a.anim === 'eat')); for (const a of still) { if (a.anim === 'eat' && a.say === 'lunch') { out.ate.add(a.id); const k = G(a); out.rooms.set(k, (out.rooms.get(k) || 0) + 1); } for (const b of still) if (a !== b && a.f === b.f) out.near = Math.min(out.near, Math.hypot(a.x - b.x, a.z - b.z)); }
+      out.queue = Math.max(out.queue, still.filter(a => a.say === 'queue').length); out.desk = Math.max(out.desk, sim.agents.filter(a => a.say === 'sandwich').length); } return out; }, G = a => L.roomAt(a.f, Math.floor(a.x), Math.floor(a.z))?.id;
+  const one = run(); assert.ok(one.near > .4, 'closest ' + one.near); assert.ok(one.queue > 5); assert.equal(one.rooms.size, 1);
+  L.s.rooms.find(r => r.f === 2 && r.type !== 'stairs' && !L.s.classes.some(c => c.room === r.id)); const last = L.s.classes.at(-1); L.closeClass(last); const r = L.s.rooms.find(q => q.id === last.room); L.itemsIn(r).forEach(i => L.erase(i.f, i.x, i.z)); r.type = 'canteen'; L.rebuild(); L.furnish(r); assert.ok(L.furnished(r));
+  const two = run(); assert.equal(two.rooms.size, 2); assert.ok(two.near > .4, 'closest ' + two.near); console.log('lunch: one canteen fed', one.ate.size, 'line', one.queue, 'sandwiches', one.desk, '| two fed', two.ate.size, 'line', two.queue);
+});
+test('rink, climbing wall, snow day, moose day and the last feast', () => {
+  for (const today of ['snow', 'moose']) {
+    school({ classes: 6, play: false }); ok(L.addOut('rink', 31, 2)); ok(L.addOut('climb', 34, 9)); L.s.classes.forEach(c => c.plan = Array(6).fill(null).map(() => ({ k: 'play' }))); L.s.today = today;
+    const sim = createSim({ rnd: seeded(8) }), w = watcher(sim); sim.step(.1); assert.equal(sim.guests[0].kind, today === 'snow' ? 'snowman' : 'elk'); let most = 0; day(sim, { w, each: () => { most = Math.max(most, sim.guests.length); for (const g of sim.guests) assert.ok(!L.isFloor(0, Math.floor(g.x), Math.floor(g.z))); } });
+    assert.deepEqual(w.bad.slice(0, 5), []); assert.equal(w.jumps, 0); for (const n of ['skate', 'climb', 'dig']) assert.ok(w.anims[n] || n === 'dig' && today === 'moose', n); assert.ok(w.says[today === 'snow' ? 'snow' : 'stare']); if (today === 'snow') assert.ok(most > 2, 'snowmen ' + most);
+  }
+  let w; const sim = createSim({ rnd: seeded(9) }), run = s => { for (let i = 0; i < s * 30; i++) { sim.step(1 / 30); w.look(); } }; w = watcher(sim); run(3); sim.party(40); run(30);
+  assert.ok(sim.agents.every(a => !a.hidden && !a.inside), 'all are outside'); assert.ok(sim.agents.filter(a => ['cheer', 'jump', 'wave'].includes(a.anim)).length > sim.agents.length * .9); run(50); assert.ok(sim.agents.every(a => a.kind !== 'kid' || a.hidden)); assert.deepEqual(w.bad.slice(0, 5), []);
+  sim.startDay({ min: 600 }); w = watcher(sim); run(3); const m = sim.clock.min; sim.clock.speed = 0; sim.party(5); run(4); assert.equal(sim.clock.min, m); sim.clock.speed = 1; run(6); assert.ok(sim.clock.min > m); assert.deepEqual(w.bad.slice(0, 5), []);
 });

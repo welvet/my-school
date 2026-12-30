@@ -18,6 +18,8 @@ const stage = {
     stage.full(); L.openFloor(1); must(L.addFloor(1, 9, 5, 22, 13)); walls(1); room('class', 1, 9, 5, 5, 5, 5); room('music', 1, 14, 5, 5, 5); room('work', 1, 20, 5, 6, 5); room('class', 1, 9, 12, 6, 6, 6); room('kitchen', 1, 17, 13, 4, 4);
     L.openFloor(2); must(L.addFloor(2, 17, 5, 14, 9)); walls(2); room('class', 2, 18, 5, 5, 5, 9);
   },
+  five() { must(L.addFloor(0, 12, 6, 16, 14)); walls(0); must(L.addDoor(20.5, 20)); room('stairs', 0, 26, 6); for (let f = 0; f < 5; f++) { if (f) { L.openFloor(f); must(L.addFloor(f, 12, 6, 16, 14)); walls(f); } room('class', f, 12, 6, 5, 5, f + 1); room('class', f, 17, 6, 5, 5, f + 1); room('wc', f, 12, 17, 2, 3); room('canteen', f, 15, 14, 4, 6); } },
+  extra() { stage.full(); for (const [k, x, z] of [['rink', 1, 18], ['climb', 33, 14], ['pond', 28, 20], ['moose', 25, 20]]) must(L.addOut(k, x, z)); },
 };
 window.L = L; window.world = world; 
 window.show = (name, view = 0) => { L.load(L.newState({ all: true })); L.s.money = 1e6; stage[name](); world.setView(view); window.sim?.sync(); };

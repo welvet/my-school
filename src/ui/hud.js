@@ -18,27 +18,27 @@ export function updateHud(dt) {
   const s = L.s, on = G.started; document.body.classList.toggle('playing', on); if (!on) return;
   const clock = G.sim.clock, a = aim(), T = G.tool;
   if (money == null || Math.abs(s.money - money) < 1) money = s.money; else money += (s.money - money) * Math.min(1, dt * 7);
-  put(top, `<div class="chip big">${icon.coin}<b>${Math.round(money)}</b></div><div class="chip">${icon.kids}<b>${L.kids()}</b></div>${s.classes.length ? `<div class="chip"><i>${feel(L.avgHappy())}</i>${icon.star}<b>${L.avgStars()}</b></div>` : ''}`);
+  put(top, `<div class="chip big">${icon.coin}<b>${Math.round(money)}</b></div><div class="chip">${icon.kids}<b>${L.kids()}</b></div>${s.classes.length ? `<div class="chip"><i>${feel(L.avgHappyStars(), L.avgStars())}</i>${icon.star}<b>${L.avgStars()}</b></div>` : ''}`);
   const t = L.task(), p = L.progress();
   if (t) put(chalk, `<div class="board ${p.done ? 'won' : ''}">${canSpeak() ? btn('say', 'say', icon.read) : ''}<div class="what"><b>${t.text}</b>${p.done ? '' : p.b > 1 && p.b <= 8 ? `<span class="ticks">${Array.from({ length: p.b }, (_, i) => `<u class="${i < p.a ? 'ok' : ''}">${i < p.a ? icon.check : ''}</u>`).join('')}</span>` : p.b > 8 ? `<span class="line"><u style="width:${p.a / p.b * 100}%"></u><em>${p.a} из ${p.b}</em></span>` : ''}</div>${p.done ? btn('reward', 'reward pulse', 'Забрать ' + coins(t.pay)) : `<span class="prize">${coins(t.pay)}</span>`}</div>`);
-  else put(chalk, '<div class="board"><b>Все задания сделаны</b></div>');
+  else put(chalk, `<div class="board">${icon.cup}<b>Школа готова. Строй дальше</b></div>`);
   // day
-  const day = clock.on ? `<div class="clock"><b class="time"></b><span class="slots">${Array.from({ length: 6 }, (_, i) => `<u class="${i < clock.slot ? 'gone' : i === clock.slot ? 'now' : ''}"></u>`).join('')}</span></div>` + btn('pause', 'sq pausebtn', clock.speed ? icon.pause : icon.play) + `<div class="speeds">${[1, 2, 4].map(n => btn('speed:' + n, 'sq ' + (clock.speed === n ? 'on' : ''), icon['fast' + n])).join('')}</div>`
+  const day = clock.on ? `<div class="clock"><b class="time"></b><span class="slots">${Array.from({ length: 6 }, (_, i) => `<u class="${i < clock.slot ? 'gone' : i === clock.slot ? 'now' : ''}"></u>`).join('')}</span></div>` + '<div class="speeds">' + btn('pause', 'sq ' + (clock.speed ? '' : 'on'), icon.pause) + `${[1, 2, 4].map(n => btn('speed:' + n, 'sq ' + (clock.speed === n ? 'on' : ''), icon['fast' + n])).join('')}</div>`
     : L.unlocked('day') ? btn('day', 'day ' + (a[0] === 'day' && !G.panel ? 'pulse' : ''), icon.sun + `<span>Начать день ${s.day}</span>`) : `<div class="chip">День<b>${s.day}</b></div>`;
   put(right, day + btn('menu', 'sq grey', icon.menu));
   if (clock.on) { const e = right.querySelector('.time'), m = Math.floor(clock.min / 5) * 5, x = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; if (e.textContent !== x) e.textContent = x; }
   // floors
   const n = s.floors.length, max = s.stairs && L.canFloor(n) && n < L.MAXF ? n + 1 : n; let fl = '';
-  if (s.stairs) { fl = btn('view:out', 'sq fl ' + (G.world.view === 'out' ? 'on' : ''), icon.house); for (let i = max - 1; i >= 0; i--) fl += btn('view:' + i, `sq fl ${G.world.view === i ? 'on' : ''} ${i >= n || a[0] === 'view' && a[1] === i ? 'new pulse' : ''}`, i + 1); }
+  if (s.stairs) { fl = btn('view:out', 'sq fl ' + (G.world.view === 'out' ? 'on' : ''), icon.house); for (let i = max - 1; i >= 0; i--) fl += btn('view:' + i, `sq fl ${G.world.view === i ? 'on' : ''} ${a[0] === 'view' && a[1] === i ? 'new pulse' : ''}`, i + 1); }
   put(floors, fl + btn('zoom:1', 'sq grey', icon.plus) + btn('zoom:-1', 'sq grey', icon.minus));
   // big buttons
   const lead = s.teachers[0]?.look, hot = k => a[0] === k && G.tray !== k && G.panel !== k && !(T && G.tray === k) ? 'pulse' : '';
   const blank = L.unlocked('c:plan') && s.classes.some(c => c.plan.some(p => !p));
-  put(bar, CATS.filter(([k]) => L.unlocked('c:' + k)).map(([k, name, th]) => btn('cat:' + k, `cat c-${k} ${hot(k)} ${G.tray === k || G.panel === k ? 'on' : ''}`, (th ? pic(th) : k === 'plan' ? icon.plan : `<span class="kidsic">${icon.kids}</span>`) + `<span>${name}</span>` + (k === 'plan' && blank ? '<em class="dot">!</em>' : ''))).join('')
-    + (L.unlocked('c:build') ? '<div class="gap"></div>' + btn('cat:erase', 'cat c-erase ' + (T?.tool === 'erase' ? 'on' : ''), pic('tool:erase') + '<span>Убрать</span>') + btn('undo', 'cat c-undo', icon.undo + '<span>Отменить</span>', !L.canUndo()) : ''));
+  put(bar, CATS.map(([k, name, th]) => !L.unlocked('c:' + k) ? '<span class="later"></span>' : btn('cat:' + k, `cat c-${k} ${hot(k)} ${G.tray === k || G.panel === k ? 'on' : ''}`, (th ? pic(th) : k === 'plan' ? icon.plan : `<span class="kidsic">${icon.kids}</span>`) + `<span>${name}</span>` + (k === 'plan' && blank ? '<em class="dot">!</em>' : ''))).join('')
+    + (L.unlocked('c:build') ? '<div class="gap"></div>' + btn('cat:erase', 'cat c-erase ' + (T?.tool === 'erase' ? 'on' : ''), pic('tool:erase') + '<span>Снести</span>') + btn('undo', 'cat c-undo', icon.undo + '<span>Отменить</span>', !L.canUndo()) : ''));
   put(tray, G.tray ? inTray[G.tray]().filter(i => L.unlocked(i[1])).map(([tool, k, name, th, cost, miss]) => btn(`pick:${tool}:${k}`, `tile ${T?.key === k ? 'on' : ''} ${a[1] === k && !T ? 'pulse' : ''}`, pic(th) + `<span>${name}</span>` + coins(cost) + (miss ? `<em class="dot">${miss}</em>` : ''))).join('') : '');
   tray.style.display = G.tray ? 'flex' : 'none';
-  tray.classList.toggle('slim', !!T); // while something is being placed the tray gives the view back
+  tray.classList.toggle('slim', !!T); tray.classList.toggle('many', tray.children.length > 11); // while something is being placed the tray gives the view back
   drawMarks(); drawGift();
 }
 function drawMarks() { // above rooms: what is missing, or an empty class that waits for children
@@ -46,8 +46,9 @@ function drawMarks() { // above rooms: what is missing, or an empty class that w
     if (!L.furnished(r)) { const k = Object.entries(ROOMS[r.type].need).find(([t, n]) => L.have(r, t) < n)[0]; return [r, pic(k) + '<b>?</b>', '']; }
     return r.type === 'class' && !L.classOf(r) && L.unlocked('open') ? [r, '<b>Открыть</b>', 'pulse go'] : null;
   }).filter(Boolean);
+  const low = (G.tray ? tray : bar).getBoundingClientRect().top - 30; // never under the buttons
   put(marks, list.map(([r, h, c]) => btn('room:' + r.id, 'mark ' + c, h)).join(''));
-  list.forEach(([r], i) => { const q = G.world.toScreen(r.x + r.w / 2, f * 2.2 + .6, r.z + r.h / 2), d = marks.children[i]; d.style.left = q.px + 'px'; d.style.top = q.py + 'px'; });
+  list.forEach(([r], i) => { const q = G.world.toScreen(r.x + r.w / 2, f * 2.2 + .6, r.z + r.h / 2), d = marks.children[i]; d.style.left = q.px + 'px'; d.style.top = Math.max(110, Math.min(q.py, low)) + 'px'; });
 }
 function drawGift() { // coins fly from the board to the purse
   if (!G.gift || G.gift.seen) return; G.gift.seen = true; const a = chalk.getBoundingClientRect(), b = top.getBoundingClientRect();

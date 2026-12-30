@@ -1,0 +1,19 @@
+{
+  "id": 11,
+  "title": "Round 2: world",
+  "status": "done",
+  "owner": "world",
+  "owns": [
+    "src/world.js",
+    "src/world/",
+    "src/world-page.js"
+  ],
+  "needs": [],
+  "body": "round-2 page: move ghost, fireworks(seconds), snow ground and moose day from s.today, ducks on the pond, five-storey roof must fit the whole-school view, room marks must not cover class names, class signs must not cover the desk by the door.",
+  "notes": [
+    {
+      "by": "world",
+      "text": "Move ghost, fireworks with dusk, snow day (white ground and roofs, flakes, snowmen), live moose, ducks swimming, new art models, fit() and automatic fit of the whole-school view, names on the south wall beside the door. Checked by screenshots incl. five storeys, real moveThing, and room marks in main; 72 children 312 fps. Weak: moose and snowmen are not solid and not clickable; if a new thing is built on their place they jump elsewhere; no weak laptop measured."
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": 12,
+  "title": "Round 2: new things",
+  "status": "done",
+  "owner": "art",
+  "owns": [
+    "src/art/",
+    "src/art-page.js"
+  ],
+  "needs": [],
+  "body": "round-2 page: models rink, climb, pond (3 ducks as parts), moose (statue on a stone, a bit proud and silly), a live moose and a snowman as scenery keys 'elk' and 'snowman'; animations climb and skate; thumbs for them and for the three litter kinds.",
+  "notes": [
+    {
+      "by": "art",
+      "text": "New: rink, climb, pond with 3 ducks as parts, moose statue, elk, snowman; animations climb and skate; thumbs for these and the three litter kinds. Slide chute now matches SLIDE.path. Seen on art-page #new and #thumbs; the slide also in the live sim. Weak: climb and skate not yet seen in the live game, sim did not place children there when I finished; elk is one stiff piece, it cannot walk."
+    }
+  ]
+}

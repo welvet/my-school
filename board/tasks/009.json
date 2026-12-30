@@ -1,0 +1,13 @@
+{
+  "id": 9,
+  "title": "Round 2: interface",
+  "status": "doing",
+  "owner": "interface",
+  "owns": [
+    "src/main.js",
+    "src/ui/"
+  ],
+  "needs": [],
+  "body": "round-2 page. BLOCKER first: with a saved school, title > new school > start gives a dead screen (class top on the ask panel, ui.css:26). Then: day start with an empty or bad plan warns with advice() and offers 'Всё равно начать'; evening shows the worst advice big with a button that leads there, and an honest face; move tool: with no tool in hand, press and drag furniture or an outdoor thing; tray folds to a thin strip while placing so the building stays visible, and marks above rooms stay clickable; storey button blinks only while its task is current, with the hand for drawing floor there; follow the arriving children once at the start of the day, unless the child has moved the camera; lists that go on below show it clearly; save and resume the minute of the day; finale: trophy panel, fireworks, all stars, then free play; the small items of both playtests that are yours. Replay both playtests' failing steps with a real mouse at the end.",
+  "notes": []
+}

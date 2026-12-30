@@ -16,10 +16,13 @@ export const SPOTS = {
   carousel: [0, 1, 2, 3, 4, 5].map(i => ({ x: Math.sin(i * N / 3) * .95, z: Math.cos(i * N / 3) * .95, rot: i * N / 3 })),
   slide: [0, 1, 2, 3].map(() => ({ x: -1.8, z: -.2, rot: E })),
   sandbox: [{ x: -.7, z: -.7, rot: N / 4 }, { x: .7, z: -.7, rot: -N / 4 }, { x: -.7, z: .7, rot: N * .75 }, { x: .7, z: .7, rot: -N * .75 }],
+  rink: [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ x: Math.sin(i * N / 4) * 3.2, z: Math.cos(i * N / 4) * 1.7, rot: S, gate: true })),
+  climb: [-1.4, -.5, .5, 1.4].map(x => ({ x, z: -.45, rot: N, south: true })),
   seat: [{ x: -.45, z: 0, rot: S }, { x: .45, z: 0, rot: S }],
 };
 export const SWING = { pivot: 1.7, rope: 1.35 }, CAROUSEL = { r: .95, deck: .2 };
 export const SLIDE = { ladder: -1.5, top: [-1, 1.3], end: [1.6, .17], z: -.2, path: [[-.35, 1.19], [.75, .39], [1.15, .21], [1.6, .17]] };
+export const RINK = { x: 3.2, z: 1.7, y: .03 }, CLIMB = { z: -.45, low: .2, high: 1.7 };
 export const PITCH = { x: 5.9, z: 3.3, goal: 1.1 };           // half length, half width, half goal of the stadium
 export const CAR_X = [-3, -1, 1, 3];                           // four places on one car park
 export const LANE = { west: 33.3, east: 35.7 };                // z of the two lanes, Swedish right-hand traffic

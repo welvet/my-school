@@ -28,3 +28,21 @@
 - 2026-12-30T21:00:52 late claimed #7
 - 2026-12-30T21:13:11 late finished #7
 - 2026-12-30T21:18:37 kid finished #6
+- 2026-12-30T21:19:23 lead created #8 Round 2: rules
+- 2026-12-30T21:19:23 lead created #9 Round 2: interface
+- 2026-12-30T21:19:23 lead created #10 Round 2: a living day
+- 2026-12-30T21:19:23 lead created #11 Round 2: world
+- 2026-12-30T21:19:23 lead created #12 Round 2: new things
+- 2026-12-30T21:19:27 rules claimed #8
+- 2026-12-30T21:19:29 sim claimed #10
+- 2026-12-30T21:19:31 art claimed #12
+- 2026-12-30T21:19:31 world claimed #11
+- 2026-12-30T21:19:31 interface claimed #9
+- 2026-12-30T21:20:28 sim added to wiki/requests.md
+- 2026-12-30T21:20:28 sim added to wiki/requests.md
+- 2026-12-30T21:20:32 world added to wiki/requests.md
+- 2026-12-30T21:22:48 art finished #12
+- 2026-12-30T21:25:45 rules added to wiki/requests.md
+- 2026-12-30T21:25:54 rules finished #8
+- 2026-12-30T21:25:57 world added to wiki/contracts.md
+- 2026-12-30T21:25:57 world finished #11

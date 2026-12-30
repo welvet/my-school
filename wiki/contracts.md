@@ -74,3 +74,35 @@ Everything else: panels, input, sound, saving, loop. For tests it sets `window.s
 - Signs over doors come from s.classes and room type; nothing to call after openClass.
 - Vehicles are drawn with model('v:' + kind, color). Clock off: morning light. Pictures of every state: src/world/shots.mjs, close.mjs, live.mjs, crowd.mjs (run with tools/shot.mjs world-page --steps).
 <!-- world -->
+
+### Added by sim, round 2
+- `sim.guests`: [{ id, kind:'elk'|'snowman', x, z, rot, walk, size }] on the grass, from `s.today`. World draws them with model(kind), does not choose places itself: the moose wanders, children stand round it, and they build snowmen (size 0..1 grows, also use it for popping in). `walk` true = the moose is stepping.
+- `sim.startDay({ min })`: 450..845, everybody already in place, no 'bell' for the running slot. sim writes `s.min` (whole number) while a day runs and null when it ends; the interface only has to save, and after loading call startDay({ min: L.s.min }) if it is not null.
+- `sim.party(seconds = 40)`: works in the evening and in the day (the clock stands still meanwhile). `step` must keep running, so do not count the finale panel as a pause.
+- anims `skate` and `climb`; `y` = feet, rink ice at `RINK.y`, climbers face north. src/spots.js: `RINK` {x:3.2, z:1.7, y}, `CLIMB` {z, low, high}.
+- New agent thought in a crowded canteen: 🪑 'Где мне сесть?'.
+
+### Added by art, round 2 (task #12)
+- New model keys: rink climb pond moose elk snowman; new animations climb, skate. `parts('pond')` = duck0..2, front to the south, each also has `rot` (start angle); water is an ellipse 1.6 x 1.1, keep ducks within 1.2 x 0.75; the mat, pier and reeds are at its rim.
+- rink: ice at y 0.03, gate (1.3 wide) in the south side. climb: the face of the wall is at z -0.62, climbers stand at z -0.42 with rot PI; hands and feet follow agent.y, so just move y.
+- elk stands 2.2 high, about 2 long, front south. Thumbs exist for all of these and for litter:paper, litter:peel, litter:can.
+
+## Added by rules, round 2 (all in logic.js now)
+- `movePlan`/`moveThing` as in round-2: plans look like itemPlan/outPlan with cost 0. Paths cannot be moved.
+- `advice()` items may carry `cls` (class id) or `room` (room id). Keys: lessons, teachers, crowded, lunch, litter, room, wc. `point` is like a task's point: [category, key].
+- `spot('floor', null, f)` and `spot('out', key)` → { x, z, w, h } or null: a good place for the finger (f > 0: the whole storey, from one corner to the other; outside: never behind the school).
+- `furnish(r)`: ok only when the room is usable afterwards. With ok false it may still have bought something; msg says what is missing ("Нет места: Доска"). It moves the child's own furniture when it must.
+- `s.today` is set by rollEvent and cleared by endDay, `s.min` too: the save writes it. The task "Начни первый день" is done as soon as s.min is a number.
+- A canteen table seats 4. `autoPlan` spreads lunches over slots 3, 4, 5 so that they fit.
+- The mood list has new reasons: Не было уроков, Мало уроков, В столовой тесно. Litter is a reason only above CLEAN (3).
+- task `point` may be a function (s, L). `finale()` changes the state: call it once after claim().
+- Undo works across a reward. Hiring keeps the other candidates in place.
+
+### world.js, round 2
+- `setView('out')` zooms out by itself so that the whole school with its roof fits between the board and the buttons; leaving 'out' puts the camera back. Do not call focus/zoom after it.
+- `fit()` does the same for the storey being viewed (nothing hidden under the board); call it after setView(n) if wanted.
+- `ghost({ tool:'move', key, plan, f, id })`: id = the thing being moved. It leaves its old place while the ghost is shown and drops into the new one after moveThing + ghost(null).
+- `fireworks(seconds)`: evening falls, windows shine, rockets wherever the camera looks; the light returns by itself.
+- `s.today` 'snow' and 'moose' are drawn by the world, no call needed. Places: `guests()` in src/world/guests.js (pure).
+- Room names hang on the south wall beside the door. Pictures: src/world/round2.mjs.
+<!-- world -->

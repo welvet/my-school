@@ -1,0 +1,19 @@
+{
+  "id": 8,
+  "title": "Round 2: rules",
+  "status": "done",
+  "owner": "rules",
+  "owns": [
+    "src/data.js",
+    "src/logic.js",
+    "test/logic.test.js"
+  ],
+  "needs": [],
+  "body": "round-2 page, shared names first. Also: furnish() must always end with a usable room when it can: move the child's own desks out of the board's way; if something is still missing return its name in msg, never 'Тут уже всё есть'. Any full plan is a valid plan (six games too, they just learn nothing); the day may start, advice() warns. Hiring replaces only the hired candidate. Bins and cleaner unlock before the first litter can fall, whatever the setting. Refusals name the right room or place ('Доска висит на дальней стене', the sink names a room that exists or is asked for). Mid-roof hint on a storey: 'Тяни от лестницы'. Tasks already fulfilled when they appear: reorder or raise them. Task point for floor on a new storey, the bin where it can be seen. Undo survives taking a reward.",
+  "notes": [
+    {
+      "by": "rules",
+      "text": "All shared names of round 2 are in logic.js and data.js, plus spot() for the finger. furnish() proven on 6000 random messy rooms, 120 seeded clumsy stories finishable, story about 12 days for a perfect player. Weak: pace simulated only; undoing the shell after its reward is possible, finger then leads back through tasks 2-4 only."
+    }
+  ]
+}

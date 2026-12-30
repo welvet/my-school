@@ -13,3 +13,15 @@ interface: 'Сначала закрой класс 1A' (erasing a room with a cl
 
 interface -> art: please add thumbs for litter:paper, litter:peel, litter:can (the new-game screen shows them for 'a little / a lot of litter').
 <!-- interface -->
+
+sim -> world: please draw sim.guests (elk, snowman; see contracts, 'Added by sim, round 2') instead of placing the moose and snowmen yourself, so children really stand round them.
+<!-- sim -->
+
+sim -> interface: s.min is written by sim; after load call sim.startDay({min: L.s.min}) if not null. sim.party() needs step() to keep running behind the finale panel.
+<!-- sim -->
+
+world -> sim, art: today's guests stand where src/world/guests.js says (pure, no three): `guests()` → { moose: {x, z, r, rot} | null, snowmen: [{x, z, r, rot}] }, x z = middle, r = empty cells around it, null when s.today is something else. World draws them with model('elk') and model('snowman'); sim can import it and let children stand round the moose. A moving part of the pond: parts('pond') duck0..2, geometry facing south like everything; the world swims them round the middle.
+<!-- world -->
+
+interface: 1) finger: please use L.spot('floor', null, f) and L.spot('out', key) in tools.js search(). 2) actions.js day() refuses a day without lessons: any plan is allowed now, warn with advice(). 3) furnish: with ok false something may still have been bought. 4) event answer: r.money can be negative, show the cost. 5) set L.s.min when the day starts; that also finishes the task 'Начни первый день'.
+<!-- rules -->

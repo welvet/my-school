@@ -1,0 +1,14 @@
+{
+  "id": 10,
+  "title": "Round 2: a living day",
+  "status": "doing",
+  "owner": "sim",
+  "owns": [
+    "src/sim.js",
+    "src/spots.js",
+    "test/sim.test.js"
+  ],
+  "needs": [],
+  "body": "round-2 page: startDay({min}), party(), snow and moose days, rink and climb, ghost-free canteen: extra children eat in a second canteen, else wait in a line along the wall and sit when a seat is free, never inside each other. Keep the randomised no-walls test, add resume at random minutes.",
+  "notes": []
+}
