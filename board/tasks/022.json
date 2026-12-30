@@ -1,13 +1,18 @@
 {
   "id": 22,
   "title": "Version 4: interface",
-  "status": "open",
-  "owner": null,
+  "status": "done",
+  "owner": "interface",
   "owns": [
     "src/main.js",
     "src/ui/"
   ],
   "needs": [],
   "body": "Both playtest-3 pages. Eraser: press and rub, everything of the first kind touched goes red, release removes, one undo; a click right after a removal in the same spot does nothing for a second, and shows a label of what would go next. Drag the entrance. Tray comes back to full with one press on its category or Esc, names and prices visible in the strip. While furnishing, come closer: keep the room being furnished large; the + button must keep it in the free area. Board does not cover the school in the morning. A one-time picture hint that things can be dragged. Undo survives reload if cheap. Evening card shows the next star step. Check the speaking button: visible feedback, hidden if no Russian voice.",
-  "notes": []
+  "notes": [
+    {
+      "by": "interface",
+      "text": "All 8 'hurts' of both playtest-3 pages done and replayed with a real mouse at 1366x768: entrance drags by sign, door or step, erasing the only one says why; eraser rubs one kind per stroke, one undo; second click in the same place does nothing for 1 s; tray comes back whole with Esc or one press, strip has names and prices; room being furnished comes near, + keeps it in view; wide wall things slide into the gap; evening shows the next star. Also: board folds away in the morning, drag hint once, undo survives reload, speaking button lights up. Weak: evening seen only for days without lessons, its 'Сделать' button not pressed; camera moves more often while furnishing; drag of entrance shows a room-door ghost."
+    }
+  ]
 }

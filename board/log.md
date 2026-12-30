@@ -82,3 +82,8 @@
 - 2026-12-30T22:43:43 kid3 finished #19
 - 2026-12-30T22:44:08 lead created #21 Version 4: rules
 - 2026-12-30T22:44:08 lead created #22 Version 4: interface
+- 2026-12-30T22:44:15 rules claimed #21
+- 2026-12-30T22:44:16 interface claimed #22
+- 2026-12-30T22:45:05 interface added to wiki/requests.md
+- 2026-12-30T22:49:40 rules finished #21
+- 2026-12-30T22:56:37 interface finished #22

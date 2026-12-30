@@ -1,6 +1,6 @@
 // Always on the screen: task board, money, clock, big buttons, trays, floors, marks above rooms.
 import { ROOMS, ITEMS, OUT, PRICE, TASKS } from '../data.js';
-import { G, aim, floorNow, paused, noDoor, clearTray } from './game.js';
+import { G, aim, floorNow, paused, noDoor, clearTray, showSchool } from './game.js';
 import { el, put, btn, coins, icon, feel, $ } from './dom.js';
 import { thumb } from './parts.js';
 import { canSpeak } from './sound.js';
@@ -14,24 +14,24 @@ const inTray = {
   rooms: () => Object.keys(ROOMS).filter(k => k !== 'stairs').map(k => ['room', k, ROOMS[k].name, 'room:' + k, PRICE.room * ROOMS[k].min[0] * ROOMS[k].min[1]]),
   walls: () => { const l = Object.entries(ITEMS).filter(([, D]) => D.place === 'wall').map(([k, D]) => ['hang', k, D.name, k, D.cost, k === 'door' ? L.s.rooms.filter(r => r.f === floorNow() && noDoor(r)).length : 0]); return groups([['Окна и двери', 'door', l.filter(t => ITEMS[t[1]].through)], ['Украшения', 'poster', l.filter(t => !ITEMS[t[1]].through)]]); },
   items: () => { const have = new Set(L.s.rooms.filter(r => r.f === floorNow()).map(r => r.type)); const l = Object.entries(ITEMS).filter(([, D]) => D.place !== 'wall' && (!D.rooms || D.rooms.some(r => have.has(r)))).map(([k, D]) => ['item', k, D.name, k, D.cost, L.s.rooms.filter(r => r.f === floorNow()).reduce((n, r) => n + Math.max(0, (ROOMS[r.type].need[k] || 0) - L.have(r, k)), 0)]);
-    return groups([...[...have].filter(t => t !== 'stairs').map(t => [ROOMS[t].name, 'room:' + t, l.filter(i => ITEMS[i[1]].rooms?.includes(t))]), ['Везде', 'plant', l.filter(i => !ITEMS[i[1]].rooms)]]); },
+    return groups([...[...have].filter(t => t !== 'stairs').map(t => [ROOMS[t].name, 'room:' + t, l.filter(i => ITEMS[i[1]].rooms?.includes(t)), t]), ['Везде', 'plant', l.filter(i => !ITEMS[i[1]].rooms)]]); },
   out: () => { const l = Object.entries(OUT).map(([k, D]) => ['out', k, D.name, k, D.cost]), kind = k => OUT[k].road || OUT[k].paint ? 2 : OUT[k].play || OUT[k].use ? 0 : 1; return groups([['Игры', 'swing', 0], ['Красота', 'tree', 1], ['Дороги', 'busstop', 2]].map(([n, th, i]) => [n, th, l.filter(t => kind(t[1]) === i)])); },
 };
 // A tray is one row of big tiles. More of them come in groups with a tab each, and in pages with arrows.
 const PAGE = 7, open = ([tool, k]) => { return tool === 'hang' && k === 'door' || L.unlocked(k); };
-const groups = l => { l = l.map(([n, th, t]) => [n, th, t.filter(open)]).filter(g => g[2].length); const all = [...new Map(l.flatMap(g => g[2]).map(t => [t[1], t])).values()]; return all.length <= PAGE ? all : { l }; };
+const groups = l => { l = l.map(([n, th, t, r]) => [n, th, t.filter(open), r]).filter(g => g[2].length); const all = [...new Map(l.flatMap(g => g[2]).map(t => [t[1], t])).values()]; return all.length <= PAGE ? all : { l }; };
 function drawTray(a, T) {
   if (!G.tray) return put(tray, ''); let L0 = inTray[G.tray](), tabs = '';
   const has = t => t[1] === a[1] && !T;
-  if (L0.l) { const l = L0.l, hot = l.findIndex(g => g[2].some(has)); if (G.group == null || !l[G.group]) G.group = Math.max(0, hot);
-    tabs = `<div class="groups">${l.map(([n, th, t], i) => btn('group:' + i, `${i === G.group ? 'on' : ''} ${i !== G.group && hot >= 0 && !l[G.group][2].some(has) && i === hot ? 'pulse' : ''}`, pic(th) + `<span>${n}</span>` + (i !== G.group && t.some(q => q[5]) ? '<em class="dot">!</em>' : ''))).join('')}</div>`; L0 = l[G.group][2]; }
-  else L0 = L0.filter(open);
+  if (L0.l) { const l = L0.l, hot = l.findIndex(g => g[2].some(has)), here = L.s.rooms.find(r => r.id === G.near)?.type; if (G.group == null || !l[G.group]) G.group = hot >= 0 ? hot : Math.max(0, here ? l.findIndex(g => g[3] === here) : l.findIndex(g => g[2].some(q => q[5])));
+    tabs = `<div class="groups">${l.map(([n, th, t], i) => btn('group:' + i, `${i === G.group ? 'on' : ''} ${i !== G.group && hot >= 0 && !l[G.group][2].some(has) && i === hot ? 'pulse' : ''}`, pic(th) + `<span>${n}</span>` + (i !== G.group && t.some(q => q[5]) ? '<em class="dot">!</em>' : ''))).join('')}</div>`; G.kind = l[G.group][3]; L0 = l[G.group][2]; }
+  else { G.kind = null; L0 = L0.filter(open); }
   const n = Math.ceil(L0.length / PAGE), at = L0.findIndex(has); if (G.page == null) G.page = Math.max(0, Math.floor(at / PAGE)); G.page = Math.max(0, Math.min(G.page, n - 1));
   const arrow = (d, ic) => n > 1 ? btn('page:' + d, 'tile arrow ' + (at >= 0 && Math.sign(Math.floor(at / PAGE) - G.page) === d ? 'pulse' : ''), ic, G.page + d < 0 || G.page + d >= n) : '';
   put(tray, tabs + `<div class="tiles">${arrow(-1, icon.left)}${L0.slice(G.page * PAGE, G.page * PAGE + PAGE).map(([tool, k, name, th, cost, miss]) => btn(`pick:${tool}:${k}`, `tile ${T?.key === k ? 'on' : ''} ${a[1] === k && !T ? 'pulse' : ''}`, pic(th) + `<span>${name}</span>` + (cost ? coins(cost) : '') + (miss ? `<em class="dot">${miss}</em>` : ''))).join('')}${arrow(1, icon.right)}${T && (T.tool === 'item' || T.tool === 'out') && canTurn(T.key) ? btn('turn', 'tile turnit', icon.turn + '<b>R</b>') : ''}</div>`);
 }
 export function updateHud(dt) {
-  const s = L.s, on = G.started; document.body.classList.toggle('playing', on); if (!on) return;
+  const s = L.s, on = G.started; document.body.classList.toggle('playing', on); document.body.classList.toggle('arriving', !!G.follow && !G.panel); if (!on) return;
   const clock = G.sim.clock, a = aim(), T = G.tool;
   if (money == null || Math.abs(s.money - money) < 1) money = s.money; else money += (s.money - money) * Math.min(1, dt * 7);
   put(top, `<div class="chip big">${icon.coin}<b>${Math.round(money)}</b></div><div class="chip">${icon.kids}<b>${L.kids()}</b></div>${s.classes.length ? `<div class="chip"><i>${feel(L.avgHappyStars(), L.avgStars())}</i>${icon.star}<b>${L.avgStars()}</b></div>` : ''}`);
@@ -55,8 +55,9 @@ export function updateHud(dt) {
     + (L.unlocked('c:build') ? '<div class="gap"></div>' + btn('cat:erase', 'cat c-erase ' + (T?.tool === 'erase' ? 'on' : ''), pic('tool:erase') + '<span>Снести</span>') + btn('undo', 'cat c-undo ' + (G.oops > performance.now() && L.canUndo() ? 'pulse' : ''), icon.undo + '<span>Отменить</span>', !L.canUndo()) : ''));
   drawTray(a, T);
   tray.style.display = G.tray ? 'flex' : 'none';
-  tray.classList.toggle('slim', !!T || !!G.placed); // while something is being placed, and after it, the tray leaves the view free
-  clearTray(tray, chalk.getBoundingClientRect().bottom); drawMarks(); drawGift();
+  tray.classList.toggle('slim', !!T || !!G.placed); // a lower strip while something is being placed; Esc or the big button brings the whole tray back
+  if (G.refit) { G.refit = false; showSchool(); } // now the height of the board is known
+  clearTray(tray); drawMarks(); drawGift();
 }
 // On the back wall of a room, where nothing stands: what is missing, or an empty class that waits for children.
 const onWall = (r, f, w) => { // the free stretch of w cells nearest to the middle

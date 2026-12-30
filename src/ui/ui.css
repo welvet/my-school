@@ -28,7 +28,7 @@ body:not(.playing) #ui>:is(.top,.floors,.bar,.tray,.marks){display:none!importan
 .stats,.right{padding-top:.8rem}.stats{display:flex;gap:.4rem;align-items:flex-start;white-space:nowrap}
 .chip{background:var(--paper);border-radius:.8rem;padding:.35rem .6rem;display:flex;align-items:center;gap:.3rem;box-shadow:0 .2rem 0 #0003;font-size:1.25rem;height:3.2rem}
 .chip b{font-size:1.75rem;font-weight:900}.chip i{font-size:1.7rem}.chip.big b{min-width:3.4rem}
-.chalk{display:flex;justify-content:center}
+.chalk{display:flex;justify-content:center;align-items:flex-start}.board{transition:transform .35s}.arriving .board{transform:translateY(-110%)}.saying .say{--b:#ffc72e;--d:#b97a08;color:#2d5b47;animation:talk .5s ease-in-out infinite alternate}@keyframes talk{to{transform:scale(1.15)}}
 .board{background:#2d5b47;color:#fff;border:.45rem solid #b9783a;border-top:0;border-radius:0 0 .9rem .9rem;box-shadow:inset 0 0 0 .1rem #1d4031,0 .3rem .8rem #0004;padding:.7rem 1rem .8rem;display:flex;align-items:center;gap:1rem;min-height:5.4rem;width:max-content;max-width:min(46rem,100%)}
 .what{display:flex;flex-direction:column;gap:.45rem}.what>b,.board>b{font-size:1.6rem;font-weight:900;line-height:1.12}
 .prize{font-size:1.5rem;color:#ffe48a}.say{--b:#3f7a60;--d:#1f4534;color:#fff;width:3rem;height:3rem;padding:0;flex:none}
@@ -51,7 +51,7 @@ body:not(.playing) #ui>:is(.top,.floors,.bar,.tray,.marks){display:none!importan
 .turner{z-index:2}.round{width:4rem;height:4rem;border-radius:50%;padding:0}.round .ic{width:2.3rem;height:2.3rem}.tag .key{display:flex;align-items:center;gap:.1rem;opacity:.85}.tag .key .ic{width:1.4rem;height:1.4rem}.tag .grow .ic{width:2.6rem;height:1.8rem}
 .tray{left:50%;bottom:8.3rem;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.5rem;background:#fffdf6f2;border-radius:1.1rem;padding:.7rem;max-width:min(96vw,82rem);width:max-content;box-shadow:0 .3rem 1rem #0004}
 .tile{--b:#fff;--d:#cfc6b0;flex-direction:column;gap:.1rem;width:7.6rem;min-height:7.4rem;padding:.3rem .2rem .4rem;font-size:1.125rem;font-weight:700;line-height:1.05;justify-content:flex-end;box-shadow:0 .28rem 0 var(--d),inset 0 0 0 .1rem #e6dfce}
-.tile img{width:4.4rem;height:4.4rem;object-fit:contain;flex:none}.tile .money{font-size:1.25rem}.slim{gap:.35rem;padding:.4rem .5rem .6rem}.slim .tile{width:4.2rem;min-height:3.9rem;padding:.1rem}.slim .tile img{width:3.4rem;height:3.4rem}.slim .tile>:is(span){display:none}
+.tile img{width:4.4rem;height:4.4rem;object-fit:contain;flex:none}.tile .money{font-size:1.25rem}.slim{gap:.35rem;padding:.4rem .5rem .6rem}.slim .tile{min-height:5.6rem;padding:.1rem .1rem .2rem;justify-content:flex-start;gap:0}.slim .tile img{width:2.7rem;height:2.7rem}.slim .tile>span:not(.money){min-height:1.2rem}.slim .tile .money{margin-top:auto;font-size:1.125rem}.slim .tile .money .ic{width:1.1rem;height:1.1rem}
 .tile.on{--b:#fff0b5;--d:#d79a14;outline:.22rem solid #e2a417}
 body.drawing :is(.bar,.tray,.floors,.marks){opacity:.25;pointer-events:none}.bar,.tray{transition:opacity .15s}
 /* room for a button that comes later, so the others never move */
@@ -92,3 +92,6 @@ h1{font-size:6rem;color:#fff;-webkit-text-stroke:1.1rem #b8392a;paint-order:stro
 .event{align-items:center;min-width:30rem;padding:1.6rem 2rem 2rem}.scene{font-size:7rem;line-height:1}.event .choice{min-width:12rem;min-height:9rem;font-size:1.5rem}.event .choice i{font-size:3.4rem}.event .good,.event .badly{border-radius:.6rem;padding:.3rem .8rem;font-size:1.6rem;display:flex;align-items:center}
 .bill{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}.bill>div{background:#f5efdf;border-radius:.9rem;padding:.7rem 1rem;display:flex;flex-direction:column;gap:.3rem}.bill div div{display:flex;justify-content:space-between;font-size:1.375rem}.sum .money{font-size:2.6rem}
 .start .full{justify-content:space-between;padding:3.5rem 0 5rem}
+
+.copy{left:0;top:0;pointer-events:none;z-index:1;display:none;opacity:.9;filter:drop-shadow(0 .3rem .2rem #0006)}.copy img{width:100%;display:block}
+.step{background:#d9efd3}.next{display:flex;align-items:center;font-size:2rem}.next .ic{width:2.6rem;height:2.6rem}.up{color:#2f7d3c;font-size:1.25rem}.new{font-size:1.375rem}.new span{display:flex;align-items:center;gap:.2rem}.new img{width:2.8rem;height:2.8rem}.new>.ic{width:2rem;height:2rem}.eve .tip{padding:.35rem 1rem .5rem}.eve .tip b{font-size:1.5rem}

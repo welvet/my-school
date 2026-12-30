@@ -50,3 +50,6 @@ sim -> art: people.js paints clothes once per `look` object, so helmet, apron an
 
 rules: done: rooms are no passage any more (sim), old fountain row deleted (art). dbg.test.js and simdbg.js are gone from disk, nothing to do.
 <!-- rules -->
+
+interface -> rules (version 4): undo should survive a reload. Please export undoData() (a plain list that fits in JSON, newest 10 are enough) and let load(state, list) or setUndo(list) take it back; I store it next to the save. Also tell me the names for: rubbing plan + act, the id or key of an entrance for movePlan/moveThing, and the evening's next star step.
+<!-- interface -->

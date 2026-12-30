@@ -1,6 +1,6 @@
 // Everything a click can do. Buttons carry data-do="name:a:b".
 import { ROOMS, WORKERS, ACT } from '../data.js';
-import { G, moved, save, saved, floorNow, paused, showSchool } from './game.js';
+import { G, zoomBy, save, saved, savedUndo, floorNow, paused, showSchool } from './game.js';
 import { el, put } from './dom.js';
 import { play, speak, toggleSound } from './sound.js';
 import { pickTool, drop, turn } from './tools.js';
@@ -16,7 +16,7 @@ export function toast(msg) { toastEl ||= el('toast'); toastEl.textContent = msg;
 const room = () => L.s.rooms.find(r => r.id === G.arg), cls = () => L.s.classes.find(c => c.id === G.cls) || L.s.classes[0];
 const show = (panel, arg = null) => { drop(); G.tray = null; G.panel = panel; G.arg = arg; };
 const change = () => { G.sim.sync(); G.dirty = true; };
-function begin(state) { L.load(state); G.started = true; G.cls = G.hint = G.follow = null; G.slot = 0; const min = state.min; show(null); G.sim.sync(); G.world.setView(0); showSchool(); if (min) { G.sim.clock.speed = 1; G.sim.startDay({ min }); } save(); }
+function begin(state, undo) { L.load(state, undo); G.started = true; G.cls = G.hint = G.follow = null; G.slot = 0; const min = state.min, still = state.still; show(null); G.sim.sync(); G.world.setView(0); showSchool(); G.refit = true; if (min) { G.sim.clock.speed = 1; G.sim.startDay({ min }); if (still) G.sim.clock.speed = 0; } save(); }
 const asks = {
   fire: id => ({ text: `${[...L.s.teachers, ...L.s.workers].find(t => t.id === id)?.name} уйдёт из школы?`, yes: 'Да, уйдёт', do() { L.fire(id); play('erase'); change(); } }),
   closeClass: id => ({ text: 'Класс уйдёт из школы?', yes: 'Да, уйдёт', do() { L.closeClass(L.s.classes.find(c => c.id === id)); play('erase'); change(); } }),
@@ -25,22 +25,22 @@ const asks = {
 export const asking = () => asks[G.arg.what](G.arg.id);
 
 export const act = {
-  cat(k) { G.placed = false; G.group = G.page = G.sel = null;
+  cat(k) { const slim = G.placed; G.placed = false; G.sel = null; if (G.tray !== k) G.group = G.page = null;
     play('click'); if (k === 'people' || k === 'plan') { const was = G.panel === k; show(was ? null : k); if (k === 'plan' && !was) act.first(); return; }
     if (k === 'erase') { G.tray = null; G.panel = null; return pickTool('erase'); }
-    drop(); G.panel = null; G.tray = G.tray === k ? null : k;
+    const strip = G.tray === k && !G.panel && (G.tool || slim); drop(); G.panel = null; if (!strip) G.tray = G.tray === k ? null : k;
   },
   group(i) { play('click'); G.group = +i; G.page = 0; }, page(d) { play('click'); G.page += +d; },
   turn() { turn(); },
   shrink(id) { play('click'); G.panel = null; pickTool('shrink'); G.teach = +id; }, bigger(k, id) { G.panel = null; G.tray = 'rooms'; G.group = G.page = null; act.pick('room', k); G.teach = +id; },
   pick(tool, k) { play('click'); G.panel = null; G.hint = null; G.follow = null; pickTool(tool, k); },
-  back() { if (!G.started) { if (G.panel === 'ask') return act.no(); if (G.panel === 'options') G.panel = 'start'; return; } if (G.panel === 'ask') return act.no(); if (G.panel === 'evening' || G.panel === 'event' || G.panel === 'trophy') return; if (G.panel) return act.close(); if (G.tool) return drop(); G.tray = null; },
+  back() { if (!G.started) { if (G.panel === 'ask') return act.no(); if (G.panel === 'options') G.panel = 'start'; return; } if (G.panel === 'ask') return act.no(); if (G.panel === 'evening' || G.panel === 'event' || G.panel === 'trophy') return; if (G.panel) return act.close(); if (G.tool || G.placed && G.tray) { drop(); G.placed = false; return; } G.tray = null; },
   finale() { show('trophy'); G.world.setView('out'); showSchool(); G.world.focus?.(G.world.ground(innerWidth * .36, innerHeight / 2).wx, G.world.ground(innerWidth / 2, innerHeight / 2).wz); G.sim.party?.(); G.world.fireworks?.(25); play('party'); },
   close() { play('click'); G.panel = null; G.hint = null; },
   undo() { if (G.sim && L.undo()) { play('erase'); G.oops = 0; G.sel = null; G.sim.sync(); G.dirty = true; if (floorNow() >= L.s.floors.length) G.world.setView(L.s.floors.length - 1); } else play('no'); },
   view(v) { play('click'); drop(); G.follow = null; if (v === 'out') return G.world.setView('out'); v = +v; if (G.hint?.[0] === 'view') G.hint = null; const far = G.world.view === 'out'; if (!L.s.floors[v]) { if (!L.canFloor(v)) return toast('Сначала достань стены'); L.openFloor(v); G.dirty = true; play('build'); } G.world.setView(v); far ? showSchool() : showSchool(26, true); },
-  zoom(d) { moved(); G.world.zoom(d > 0 ? 1.25 : .8, innerWidth / 2, innerHeight / 2); },
-  mute() { toggleSound(); play('click'); }, say() { speak(L.task()?.text || ''); },
+  zoom(d) { zoomBy(d > 0 ? 1.25 : .8); },
+  mute() { toggleSound(); play('click'); }, say() { speak(L.task()?.text || '', on => document.body.classList.toggle('saying', on)); },
   menu() { play('click'); save(); show('menu'); },
   reward() { const n = L.claim(); if (!n) return; play('win'); setTimeout(() => play('coin'), 700); G.dirty = true; G.gift = { n, t: performance.now() }; if (G.panel !== 'evening') G.panel = null; drop(); G.tray = G.hint = null; if (L.finale?.()) act.finale(); },
   // A tip leads to the button that helps: point = [category, key].
@@ -61,7 +61,7 @@ export const act = {
   answer(i) { const r = L.answerEvent(+i); if (!r.ok) { play('no'); return toast(r.msg); } play(r.money < 0 ? 'coin' : 'win'); G.said = r; G.dirty = true; },
   pause() { const c = G.sim.clock; if (c.speed) { G.speed = c.speed; c.speed = 0; } else c.speed = G.speed || 1; play('click'); },
   speed(n) { G.sim.clock.speed = +n; play('click'); },
-  room(id) { show('room', +id); G.world.view !== floorNow() && G.world.setView(0); const r = room(), p = G.world.toScreen(r.x, r.f * 2.2, r.z); if (p.px < innerWidth * .32) { G.eye = G.world.ground(innerWidth / 2, innerHeight / 2); G.world.focus(r.x + r.w / 2 - 3, G.eye.wz); } },
+  room(id) { G.near = +id; show('room', +id); G.world.view !== floorNow() && G.world.setView(0); const r = room(), p = G.world.toScreen(r.x, r.f * 2.2, r.z); if (p.px < innerWidth * .32) { G.eye = G.world.ground(innerWidth / 2, innerHeight / 2); G.world.focus(r.x + r.w / 2 - 3, G.eye.wz); } },
   open(g) { const c = L.openClass(room(), +g); if (!c) return play('no'); play('win'); G.cls = c.id; change(); },
   food(k) { L.s.food = k; play('pick'); G.dirty = true; },
   toPlan(id) { play('click'); G.cls = +id; show('plan'); act.first(); },
@@ -82,7 +82,7 @@ export const act = {
   start() { play('click'); G.panel = 'start'; },
   go() { play('click'); saved() ? act.ask('newGame', 0) : act.create(); },
   create() { play('win'); begin(L.newState({ litter: setup.litter, all: !!setup.all })); },
-  resume() { play('win'); begin(saved()); },
+  resume() { play('win'); begin(saved(), savedUndo()); },
   think(id) { const a = G.sim.agents.find(q => q.id === id), t = G.sim.thought(id); if (a && t) talk = { a, t: 3 }, bubble ||= el('bubble'), put(bubble, `<i>${t.icon}</i>${t.text}`); },
 };
 export function updateBubble(dt) {

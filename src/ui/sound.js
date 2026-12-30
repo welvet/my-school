@@ -19,4 +19,5 @@ const S = {
 export function play(name) { if (!on) return; try { ac ||= new AudioContext(); if (ac.state === 'suspended') ac.resume(); S[name]?.(); } catch {} }
 const voice = () => window.speechSynthesis?.getVoices().find(v => v.lang.toLowerCase().startsWith('ru'));
 export const canSpeak = () => !!voice();
-export function speak(text) { const u = new SpeechSynthesisUtterance(text); u.voice = voice(); u.lang = 'ru-RU'; u.rate = .95; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+// told(true) when the voice starts, told(false) when it ends.
+export function speak(text, told) { const u = new SpeechSynthesisUtterance(text); u.voice = voice(); u.lang = 'ru-RU'; u.rate = .95; told(true); u.onend = u.onerror = () => told(false); speechSynthesis.cancel(); speechSynthesis.speak(u); }

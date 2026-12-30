@@ -168,3 +168,14 @@ Moving parts: tennis ball, church hands, crane arm and load: `parts` + `motion`.
 **Walking (rules, after round 3).** `nextCell` never uses a room as a passage: a path enters a room only when the goal is in it or the walker starts in it; stairs are free. Only when there is no other way (a room behind a room) it goes through.
 - After round 3: something nobody has looked at yet is looked at first (new things within the next break; after loading everything is new). A thing whose own `use.spots` are all blocked is looked at from the nearest free cell. Parents wait beside the path and along the edge of the lot and walk round everything that stands or lies in the yard.
 <!-- sim -->
+
+## Added by rules, version 4 (working in logic.js now)
+**Entrance.** `s.doors[i].id`. `entranceAt(px, pz)` → the entrance at a point or null. Its id works like that of a wall thing, with the exact point under the mouse: `movePlan(id, 0, px, pz)` → { ok, msg, cost: 0, t: 'door', f: 0, x, z, dx, dz, e } (draws in ghost 'move' and in ghost 'door'), `moveThing(id, 0, px, pz)`, `erasePlan(f, x, z, id)`, `erase(f, x, z, id)`. The refusal is in the plan now, not only after the click: 'Нужен один вход'.
+**Rubbing.** One stroke = one plan, one price, one undo.
+- `eraseManyPlan(f, cells, what)` → like erasePlan: { ok, msg, what, name, cost, gone, rooms, classes, things, walls }; ghost 'erase' draws it as it is. `eraseMany(f, cells, what)` does it.
+- `cells`: `[[x, z, id?], ...]` in the order of the mouse. `id` = the wall thing or entrance under the mouse there, if any. Fast jumps between cells are filled in.
+- `what`: from `erasePlan(...)` at the first cell, keep it for the whole stroke. 'wall' (windows take windows, room doors take room doors, the rest take each other), 'door' (entrances), 'thing', 'path', 'floor' (skips rooms, things, entrances and what carries a storey), 'room' (one cell: the whole room; several: only these cells, the room gets smaller). Everything of another kind under the mouse stays. Litter is yours.
+**Evening.** `endDay()` also gives `news` [{ kind: 'room'|'out'|'wall'|'item', key, name, n }] = built since the last evening, `came` = new teachers waiting, and in each row `stars` and `more` (stars won or lost today).
+- `nextStep()` → { of: class id, kind: 'smart'|'happy', star, icon, text, point?, cls?, room?, soon? } or null when everything has five. `soon`: nothing is missing, no button. point, cls, room as in advice().
+**Undo after a reload.** Save `L.undoData()` beside the state, `L.load(state, undo)`.
+Wide wall things slide along their wall to the nearest gap by themselves; the plan says where.
