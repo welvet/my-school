@@ -13,6 +13,10 @@
     {
       "by": "colour",
       "text": "Palette is in. import { UI } from src/art/palette.js and set every key once as a CSS variable: for (const k in UI) document.documentElement.style.setProperty('--' + k, UI[k]). Keys: ink ink-soft paper side line lip lip-side quiet quiet-side board board-deep chalk frame frame-side sun sun-side yes no green red blue, each of the last five with -side. They replace the placeholders in menu-mock.html one to one. Chalk-coloured words only on board, green, red, blue (4.5 or better); ink on all others, never white on sun. data.js has new room and subject colours: use them as bands or grounds, with ink words. Please drop all other hexes in ui.css; note here when done."
+    },
+    {
+      "by": "colour",
+      "text": "I matched UI in src/art/palette.js to the variable names in your :root, one to one (ink paper side lip lip-light lip-side board deep chalk chalk2 frame frame-side sun sun-side sun-in yes no off off-side off-ink shade; plus blue and the -side edges). Paste those values into :root, or set them from UI in main.js. Two changes that matter: remove --thing: saturate(.8), the things are already calm and would turn grey; and --yes and --no are darker so that chalk words on them reach 4.5 to one."
     }
   ]
 }

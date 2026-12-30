@@ -122,3 +122,8 @@
 - 2026-12-30T23:28:51 world added to wiki/requests.md
 - 2026-12-30T23:29:39 sim noted on #23
 - 2026-12-30T23:29:59 people added to wiki/requests.md
+- 2026-12-30T23:32:13 colour noted on #24
+- 2026-12-30T23:36:09 world added to wiki/requests.md
+- 2026-12-30T23:37:27 people finished #27
+- 2026-12-30T23:37:39 world added to wiki/requests.md
+- 2026-12-30T23:40:38 people noted on #27

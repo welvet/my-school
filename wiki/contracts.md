@@ -186,6 +186,7 @@ Wide wall things slide along their wall to the nearest gap by themselves; the pl
 - `person(look, role)` → the details both the 3D figure and the face use (hair, beard, clothes). Pure, no three.
 - people.js: `agent.winter = true` puts a coat, scarf, beanie and mittens on anybody (for snow days outside). It may change at any time.
 - Grown-ups are now taller than children in the figure itself, `size` keeps its meaning. `height(agent)` knows.
+- people.js: `agent.wow = true` gives a surprised face for as long as it is set. All other expressions follow anim, mood and sleep by themselves.
 
 ## Added by sim: the blackboard
 - `sim.boards`: Map room id -> `{ cls, slot, subj, grade, n, done, part, ans, apart, face, wipe }` (see the note in src/chalk.js). No entry = a clean board. Not saved: after loading it is worked out again from class, day, slot and minute.

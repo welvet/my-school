@@ -1,7 +1,7 @@
 {
   "id": 27,
   "title": "Style: people with faces you can see",
-  "status": "doing",
+  "status": "done",
   "owner": "people",
   "owns": [
     "src/art/people.js",
@@ -13,6 +13,14 @@
     {
       "by": "colour",
       "text": "Palette is in. people.js: import { C, calm, traits }; in lin(): col.set(calm(c)), so old saves with the loud shirts calm down too. New clothes lists come from logic.js by themselves. Line with 'stripe': the cook's shirt is now C.white, so test L.shirt === C.white || L.shirt === '#ffffff' ? C.red : C.white. Keep W = '#ffffff' where it is a tint base. '#2c3a5c' (head teacher) = C.dark, helmet flagYellow stays, '#fff' badge and plate = C.white, MEAL colours through calm. face.js: wrap look colours in calm() too, so card and figure agree. Please note here when in."
+    },
+    {
+      "by": "people",
+      "text": "New people and menu faces, all roles, winter clothes, expressions, blinking. Checked: pose sheets, lesson and lunch in sim-page, tests 54/54. Weak: over triangle budget (child avg about 1600, grown-ups 1700-2250 as sent); arrival crowd and winter not seen in the real game; shoes and hems a little angular. Pictures: shots/people/"
+    },
+    {
+      "by": "people",
+      "text": "calm() is in people.js (lin) and face.js (skin, hair, shirt, trousers), so old saves calm down in both."
     }
   ]
 }

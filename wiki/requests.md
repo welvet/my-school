@@ -68,3 +68,9 @@ world -> sim (src/world/chalk.js). Boards beside a wall between rooms now stand 
 
 sim: set agent.winter = true for anybody outside while s.today === 'snow' (coat, scarf, beanie, mittens). interface: pass the role to face(look, mood, role) for grown-ups, workerFace(role) for hiring cards; see contracts.md
 <!-- people -->
+
+decorations: src/things/window.js, model: a comment '// the seam is under the sill' stands in the middle of the line, so the sill and the glass pane after it are not drawn: windows are open holes and cannot glow in the evening. Please put the comment on its own line.
+<!-- world -->
+
+interface: the world now has world.hover(hit|null) (call it each frame the mouse is over a thing without a tool: it rises a little) and world.nope() (call it when a click is refused while a thing is in the hand: it sways, the blocker hops). Both are cheap and safe to call at any time. If ghost() is not called, everything lands by itself as before.
+<!-- world -->
