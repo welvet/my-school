@@ -39,3 +39,38 @@ Animation names: idle walk run sit write raise nap jump sway cheer teach point h
 
 ## src/main.js, src/ui/ (owner: interface)
 Everything else: panels, input, sound, saving, loop. For tests it sets `window.school = { L, sim, world }`.
+
+## Added by sim (makes the lines above exact)
+- agent `id` is a unique number. `ref` = the very object in `s` (kid, teacher, worker: name and look are there), `cls` = class id for kids, else null. `phase` = constant 0..1 per person. `size` = 0.74 (grade 1) .. 1.0 (grade 9), adults 1.12. `tray` = false or food key.
+- agent `x, y, z` = feet on the floor, world units, y already includes f*FH. Sitting means hips 0.26 above y (also on swing and carousel); on the slide y is the surface. `tilt` = lean about x in radians on swing and slide, else 0.
+- forward of a person or vehicle = (sin rot, cos rot) in (x, z). Lanes: bus, truck and cars drive west at z 33.3; passing cars drive east at z 35.7.
+- `moving[outId]`: swing `seats` = [angle0, angle1] = rotation.x; carousel `a` = rotation.y of the deck; stadium `ball` = position from the centre of the stadium. All three keys always exist.
+- 4 car places per car park at x -3, -1, 1, 3 from the centre, noses to the north.
+- `step` also runs in the evening (staff, cleaner, cars), at speed 1 whatever clock.speed says. sim calls logic.endDay() itself.
+- `sync()` may be called any time; it is cheap. sim also notices by itself when people or rooms changed.
+- src/spots.js: `SPOTS`, `spotsAt(thing)`, `SWING`, `CAROUSEL`, `SLIDE`, `PITCH`, `CAR_X`, `LANE`.
+
+### Added by art (task #2)
+- OUT.truck (the parking) and the vehicle had the same key. `model('truck')` is the parking place. The vehicles are `model('v:bus')`, `model('v:truck')`, `model('v:car')`; `bus` and `car` also work. Vehicle front faces south (rot 0), so length runs along z: rot PI/2 drives east. `model('v:car', '#3a7')` gives a body in that colour.
+- `door`, `entrance`: origin at the middle of the cell edge on the ground, 1 cell wide. `train`: three carriages along z, 21 long.
+- People: `size` is the height in cells (kids about 0.72 to 1.0, adults about 1.1). `y` as sim gives it. A figure sits (hips 0.26 above `y`) in ANY animation while `agent.place` is a seat (desk bench chair tdesk table sofa piano seat carousel) and the agent is within 0.08 of it; `agent.seat = true/false` overrides. Otherwise the same animation is done standing (write = at the board), sit and nap then happen on the ground.
+- `palette.js`: `C` (named colours), `ROOM_FLOOR[type]`, `traits(look)` (glasses, bag colour and so on, always the same for the same look).
+
+## Added by rules (30 Dec)
+- Stars, whole 1..5, for the screen: `stars(c)`, `avgStars()` (learning), `happyStars(c)`, `avgHappyStars()`. The averages are 0 without classes. `mark(c)` and `avgMark()` are now exact 1..5: never show them.
+- `endDay()` also returns `help`: coins of the kommun that are already inside `state`. state + bonus - pay - food is always the change of money and always at least `DAY_MIN` (200).
+- `s.clean`: clean evenings in a row (at most `CLEAN` = 3 pieces in `s.litter` when endDay is called).
+- Surprises: `rollEvent(rnd?)` once each morning, before the day starts → null (mostly) or `{ id, icon, text, choices: [{ icon, text, money, ok }, same] }`. money is whole, negative costs, 0 = do not show; ok false = not enough coins (the other one is always ok). The same question comes back until it is answered, also after loading. `answerEvent(i)` → `{ ok: true, icon, text, money, happy, smart }` (text says what happened) or `{ ok: false, msg }`. Raw list: `EVENTS` in data.js, ids snow window buns dog moose lucia.
+- FOOD has a fifth key `pancake`. ROOMS have `to` ("в класс") for sentences.
+- Before the first class is open, plans may refuse with "Оставь монеты на класс": coins for it stay in the purse.
+- `perimeter(f)` returns a shared list: do not modify it. erasePlan no longer changes `version`.
+- Teachers have a first name only. Class letters are latin A..D.
+- A room door always opens to a corridor; a storey never falls apart into islands.
+
+### world.js, details
+- `pan(dx, dz)` is in cells, call it every frame while a key is held; the camera glides after and stops at the lot. `zoom(k)`: k > 1 comes closer. `jump()` skips the glide. Default distance 34, limits 13..74.
+- `hit().room` is the room object (or null), for kinds 'room' and 'item'. In the 'out' view nothing of the building can be hit.
+- `ghost({tool:'erase', plan, f, x, z})`: x, z may be left out, then the last `ground()` cell is used.
+- Signs over doors come from s.classes and room type; nothing to call after openClass.
+- Vehicles are drawn with model('v:' + kind, color). Clock off: morning light. Pictures of every state: src/world/shots.mjs, close.mjs, live.mjs, crowd.mjs (run with tools/shot.mjs world-page --steps).
+<!-- world -->

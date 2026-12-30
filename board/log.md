@@ -3,3 +3,24 @@
 - 2026-12-30T20:25:58 lead created #3 The world on screen
 - 2026-12-30T20:25:58 lead created #4 A living day
 - 2026-12-30T20:25:58 lead created #5 The interface
+- 2026-12-30T20:26:14 art claimed #2
+- 2026-12-30T20:26:14 sim claimed #4
+- 2026-12-30T20:26:14 rules claimed #1
+- 2026-12-30T20:26:15 world claimed #3
+- 2026-12-30T20:26:15 interface claimed #5
+- 2026-12-30T20:28:17 interface added to wiki/requests.md
+- 2026-12-30T20:36:46 sim added to wiki/requests.md
+- 2026-12-30T20:36:57 rules added to wiki/requests.md
+- 2026-12-30T20:39:16 rules finished #1
+- 2026-12-30T20:39:46 interface added to wiki/requests.md
+- 2026-12-30T20:40:11 world added to wiki/contracts.md
+- 2026-12-30T20:40:11 world finished #3
+- 2026-12-30T20:40:28 world noted on #3
+- 2026-12-30T20:42:16 art finished #2
+- 2026-12-30T20:42:38 art noted on #2
+- 2026-12-30T20:46:47 art noted on #2
+- 2026-12-30T20:51:45 sim finished #4
+- 2026-12-30T20:59:33 interface finished #5
+- 2026-12-30T21:00:15 interface noted on #5
+- 2026-12-30T21:00:37 lead created #6 Playtest: the first half hour
+- 2026-12-30T21:00:37 lead created #7 Playtest: from the canteen to the fifth storey

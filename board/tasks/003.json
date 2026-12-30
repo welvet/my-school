@@ -1,8 +1,8 @@
 {
   "id": 3,
   "title": "The world on screen",
-  "status": "open",
-  "owner": null,
+  "status": "done",
+  "owner": "world",
   "owns": [
     "src/world.js",
     "src/world/",
@@ -10,5 +10,14 @@
   ],
   "needs": [],
   "body": "The lot, the building with its floors, dollhouse walls, roofs, doors, room signs, stairs that really go up (stairwell 2x3: ramp in the west column rising from south to north, landing column in the east; see stairLink in logic.js), Täby around it, camera, light through the day, picking, ghosts, litter, vehicles, fx icons. Pop-in animation when something is built is the main reward in this game: make it lovely, quick, staggered. world-page.js builds a sample school through logic.js for screenshots: bare ground, floor only, half the walls, full school, 3 storeys on each view, 'out' view with roof. Until src/art exists use boxes, then switch. No rotation. Arrow panning must feel soft and stop at the edge of the lot.",
-  "notes": []
+  "notes": [
+    {
+      "by": "world",
+      "text": "Works: lot, Taby around it (houses, forest, road, train), 5 storeys with dollhouse cut, full facades, deck to draw the next floor on, hip roofs for any outline with clock turret, stairs, signs, day light, picking, ghosts, litter, vehicles, fx. Pop-in/out runs on the GPU in one draw call per layer. src/art and src/sim are wired in; the real game (main) opens on this world. Checked: screenshots of all stages and views, tools in hand, halfway pop frames, U-shaped roof, live days, hit() on agent/item/out. 72 children: 310 fps on this PC, 1.6M triangles, 0.6 ms CPU. Placing one thing in a full floor costs one 10 ms rebuild. Weak: litter and the passing train were never seen in a screenshot; not measured on a weak laptop; class signs cover the desk behind the door; things outside cannot be clicked at their top while floor 2+ is viewed."
+    },
+    {
+      "by": "world",
+      "text": "Since then checked too: litter (drawn, clickable) and the passing train, both fine."
+    }
+  ]
 }

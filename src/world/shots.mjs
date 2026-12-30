@@ -1,0 +1,3 @@
+// node tools/shot.mjs world-page --steps src/world/shots.mjs   -> shots/world-*.png for every stage and view
+const all = [['bare', 0], ['floor', 0], ['half', 0], ['walls', 0], ['full', 0], ['three', 0], ['three', 1], ['three', 2], ['three', 'out'], ['full', 'out']];
+export default async (p, shot) => { const only = process.env.ONLY?.split(','); for (const [n, v] of all) { if (only && !only.includes(n + '-' + v)) continue; await p.evaluate((n, v) => { show(n, v); if (v === 'out' || n === 'three' || n === 'full') live(600); }, n, v); await new Promise(r => setTimeout(r, 2600)); await shot(`world-${n}-${v}`); console.log(n, v, JSON.stringify(await p.evaluate(() => world.stats()))); } };

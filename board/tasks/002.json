@@ -1,13 +1,26 @@
 {
   "id": 2,
   "title": "People, things, faces",
-  "status": "open",
-  "owner": null,
+  "status": "done",
+  "owner": "art",
   "owns": [
     "src/art/",
     "src/art-page.js"
   ],
   "needs": [],
   "body": "Everything you can see that is not the building itself, per look.md and contracts. src/art-page.js is your show page: all models in rows, people doing every animation, all thumbs and faces; check it with tools/shot.mjs at several zooms, and at the game's own camera and distance. The people matter most: readable poses from above at 52 degrees, funny and alive. Then furniture, playground, vehicles, scenery. 72 people under 20 draw calls. Models must fit the seat table in contracts.",
-  "notes": []
+  "notes": [
+    {
+      "by": "art",
+      "text": "All exports of the art contract work: models (18 items, 13 outside things, vehicles, litter, doors, Täby scenery), people, thumbs, faces, palette. All people are one draw call (plus one for shadow), 72 people cost about 0.4 ms of script per frame. Every animation has a seated and a standing version, chosen from agent.place. Checked by eye on art-page (#items #out #rest #people #desk #line #crowd #thumbs #faces) and inside world-page with the live sim: swing, slide, carousel, sandbox, lessons, lunch, kitchen, piano, sofa. Weak: about 4800 triangles per person, not measured on a slow laptop; children at desks face away, so jokes there read from arms and head only; the kick lasts under half a second and was only seen on the show page, not caught in a match; raised-hand and nap poses may want a bigger exaggeration at the farthest zoom."
+    },
+    {
+      "by": "art",
+      "text": "art: second round on people.js, triangles and desk poses"
+    },
+    {
+      "by": "art",
+      "text": "Round 2. My earlier 4,800 triangles per person was wrong: it was 9,709 per person, about 19,400 with the shadow pass. Now 1,163 on average, 1,500 at most. 72 people: 699,048 -> 83,756 (shadow pass not counted); up to 10 draw calls plus 9 for shadows. raise, nap and plane exaggerated at desks; at farthest zoom nap and plane read well, raise is weakest."
+    }
+  ]
 }

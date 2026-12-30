@@ -1,8 +1,8 @@
 {
   "id": 4,
   "title": "A living day",
-  "status": "open",
-  "owner": null,
+  "status": "done",
+  "owner": "sim",
   "owns": [
     "src/sim.js",
     "src/spots.js",
@@ -10,5 +10,10 @@
   ],
   "needs": [],
   "body": "Children, teachers and workers through the day, per contracts, headless. An hour of the day lasts about 26 s at speed 1. Arrival by bus if there is a stop, else on foot; lessons with a teacher at the board and children who write, raise hands, nap, throw a paper plane; special rooms; lunch with trays in the canteen, sandwiches at desks without one; games on real playground places, tag for those without; free time; home. Truck brings food at 10:30. Cars of teachers. Cleaner hunts litter, cook cooks. Use logic.nextCell for walking (doors and stairs are handled there). Must survive the school being rebuilt, rooms erased and people fired in the middle of the day; nobody may walk through walls or stay stuck, prove it with a randomised test that also measures step() cost with 72 children (under 2 ms). Little comic moments are your chance to shine.",
-  "notes": []
+  "notes": [
+    {
+      "by": "sim",
+      "text": "Whole day works per contracts: bus/on foot, lessons, special rooms, lunch, games, home, truck, cars, cleaner, cook. Checked: 7 tests; 1200 seeded days with 344k building changes and firings, nobody through walls or stuck; step mean 0.02 ms at 72 children; looked at screenshots. The day-1 test failure was a stale yard copy in tag; the seeded sweep found two more bugs, all three fixed. Weak: long walks eat part of short slots in big schools; people overlap in doorways; rebuilding restarts games."
+    }
+  ]
 }

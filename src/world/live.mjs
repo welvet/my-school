@@ -1,0 +1,4 @@
+// A living day: node tools/shot.mjs world-page --steps src/world/live.mjs   -> shots/live-*.png, frame times
+export default async (p, shot) => { const js = (f, ...a) => p.evaluate(f, ...a), rest = t => new Promise(r => setTimeout(r, t));
+  for (const [m, x, z, k] of [[470, 21, 24, 1], [560, 14, 9, 1.7], [625, 34, 8, 1.3], [765, 21, 10, 1.6], [860, 14, 9, 1.7]]) { await js((m, x, z, k) => { show('full', 0); live(m); world.zoom(.1); world.zoom(2.17); world.focus(x, z); world.zoom(k); world.jump(); }, m, x, z, k); await rest(1700); await js(() => { times.length = 0; }); await rest(1500); await shot('live-' + m);
+    console.log(m, await js(() => { const t = [...times].sort((a, b) => a - b); return JSON.stringify({ ...world.stats(), frames: t.length, cpuMid: t[t.length >> 1], cpuWorst: t.at(-1), people: sim.agents.filter(a => !a.hidden).length, gl: (g => g.getParameter(37446) + '')(document.getElementById('view').getContext('webgl2')) }); })); } };
