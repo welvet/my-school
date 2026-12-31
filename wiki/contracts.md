@@ -271,3 +271,13 @@ Ids everywhere (class, room, child), never objects. Every refusal is `{ ok: fals
 - New words in roomPlan: «Тут стена. Подвинь», «Место занято», «Нужен коридор».
 - data.js: `ROOMS[k].good`, `ITEMS/OUT[k].many`, `FLOOR_GOOD`, `LIKES`, `TASKS[i].kids`. The window task counts windows of a class.
 <!-- rules -->
+
+## Added by sim, version 7: the queue at the gate, the liked thing
+- src/gate.js, pure: the first five of `L.s.queue`, each with a parent, on open grass at the pavement beside the way in (the ground has no fence towards the street). `gatePlaces()` gives the places; things, paths, driveways, snowmen and the moose are kept clear, and the queue moves by itself when something is built there. No room at all: nobody stands there.
+- **They are not in `sim.agents`.** `sim.gate.folk` holds them, drawn like agents (ids are strings, 'gate:' + id of the child, + 'p' for the parent). So counts, bells, plans and saves know nothing of them.
+- **Who moves them:** world.render calls `sim.gate.step(dt)` for every picture. They move before «Начать день», under an open board and while the day is stopped. `sim.step()` is not needed for them.
+- They follow `L.s.queue` by themselves, no call is needed: accepted -> the child jumps as long as a board stands still over the game, then goes home by the hand, or, when the day runs (or begins), in: `sim` takes both over as real agents. Sent back or class closed: they walk back to the gate. A free place is taken by the next in the queue, who comes along the pavement.
+- `world.poke` answers for them too: a hop. New anims: `whisper`, `listen`.
+- A break (play, free) begins with the thing in `like`, if the school has it and a place is free.
+- Tests: `SEED=2 node --test` changes all names, looks, teachers and the simulation. Without it every run is the same.
+<!-- sim -->

@@ -150,3 +150,5 @@
 - 2026-12-31T02:33:42 world added to wiki/contracts.md
 - 2026-12-31T08:38:53 rules added to wiki/requests.md
 - 2026-12-31T09:04:03 world added to wiki/requests.md
+- 2026-12-31T09:21:25 rules added to wiki/contracts.md
+- 2026-12-31T09:21:25 rules added to wiki/requests.md

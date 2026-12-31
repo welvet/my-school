@@ -21,7 +21,7 @@ export function createWorld(canvas) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(LOOK.back); scene.fog = new THREE.Fog(LOOK.fog, 90, 190);
   const cam = new THREE.PerspectiveCamera(30, 1, 1, 260); cam.rotation.x = -PITCH;
   const sun = new THREE.DirectionalLight('#fff', LOOK.power), sky = new THREE.HemisphereLight(LOOK.shade, LOOK.bounce, LOOK.fill); sun.castShadow = true; sun.shadow.mapSize.set(LIGHT.shadow, LIGHT.shadow); sun.shadow.radius = LIGHT.blur; sun.shadow.intensity = LIGHT.dark; sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; scene.add(sun, sun.target, sky);
-  const place = createPlace(scene), building = createBuilding(scene), yard = new Layer(scene, popOutMat), sky2 = createSky(scene), people = new People(scene, 160), chalk = createBoards(scene);
+  const place = createPlace(scene), building = createBuilding(scene), yard = new Layer(scene, popOutMat), sky2 = createSky(scene), people = new People(scene, 176), chalk = createBoards(scene);
   const now = { x: 22, z: 17, y: 0, d: 34 }, goal = { ...now }; let evening = 0, W = 1, H = 1, view = 0, seen = -1, state = null, simNow = null, min = 585, T = 0, lifted = null, liftNow = null, today = null, back = null, yardSig = '', landSig = '', last = { x: 0, z: 0 };
 
   /* ---------- camera ---------- */
@@ -118,7 +118,7 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
   // what belongs to the town and not to the school: neighbours, their dog, their cars
   function pokeTown(px, py) {
     const u = H / (2 * Math.tan(Math.PI / 12) * now.d); let best = null, bd = 1; const near = (key, x, y, z, r) => { const p = project(x, y, z), d = Math.hypot(p.px - px, p.py - py) / Math.max(16, u * r); if (d < bd) { bd = d; best = key; } };
-    for (const a of place.folk(T)) near(a.id, a.x, a.y + .6, a.z, .55); for (const m of place.walkers) near(m, m.position.x, m.position.y + .3, m.position.z, .5); for (const m of place.parked) near(m, m.position.x, m.position.y + .5, m.position.z, 1.1);
+    for (const a of [...(simNow?.gate?.folk || []), ...place.folk(T)]) near(a.id, a.x, a.y + .6, a.z, .55); for (const m of place.walkers) near(m, m.position.x, m.position.y + .3, m.position.z, .5); for (const m of place.parked) near(m, m.position.x, m.position.y + .5, m.position.z, 1.1);
     if (!best) return false; jumps.set(best, T); say('hop'); return true;
   }
   function jumping(folk) { if (!jumps.size) return; for (const [k, t] of jumps) { const j = jump(T - t); if (k.isMesh) { if (place.walkers.includes(k)) k.position.y += j.up; else { k.position.y = height(k.position.x, k.position.z) + .04 + j.up; k.scale.set(j.w, j.s, j.w); } } else { const a = folk.find(a => a.id === k); if (a) a.y += j.up; } if (T - t > TOUCH.jump) jumps.delete(k); } }
@@ -177,7 +177,7 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
       sky2.snowfall(T, snow.value, now.x, now.y, now.z);
       const k = 1 - Math.exp(-dt * 9); for (const i in now) now[i] += (goal[i] - now[i]) * k; aim(); light(dt, sim?.clock);
       if (sim) fun.update(dt, sim, { cam: { x: now.x, z: now.z, d: now.d, aspect: W / H }, eye: cam.position, view, top: view === 'out' ? building.height + CAP * SLOPE : (view + 1) * FH, tool: !!hand.busy });
-      const all = [...(sim?.agents || []), ...fun.folk, ...place.folk(T)], flat = all.map(a => a.y), turned = all.map(a => a.rot); watch(all); // the simulation is flat: lift everybody for the picture only
+      sim?.gate?.step(dt); const all = [...(sim?.agents || []), ...(sim?.gate?.folk || []), ...fun.folk, ...place.folk(T)], flat = all.map(a => a.y), turned = all.map(a => a.rot); watch(all); // the simulation is flat: lift everybody for the picture only
       for (const a of all) { a.y = feet(a); if (a.bike) a.bike.y = height(a.bike.x, a.bike.z); } jumping(all); people.update(all, T, visible); all.forEach((a, i) => { a.y = flat[i]; a.rot = turned[i]; });
       const used = new Set(), told = id => sim?.moving?.[id]; for (const a of all) if (a.place?.thing) used.add(a.place.thing.id);
       const busy = (id, key, p) => used.has(id) || key === 'door' && all.some(a => !a.hidden && Math.abs(a.x - p.x) < .8 && Math.abs(a.z - p.z) < .8 && Math.abs(a.y - p.y) < 1); yardMovers.update(told, busy); building.movers(told, busy); chalk.update(sim?.boards, view, lifted); drawCars(sim?.vehicles || []); drawLitter(); drawFx(dt);
