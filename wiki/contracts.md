@@ -253,3 +253,21 @@ World: world.hop(id) makes a placed thing (items, out) or a vehicle duck and jum
 - Who sits where: `ROOMS[type].seats[0]`, never 'desk'. At a low table a child does the `anim` of its spot.
 - Boards for grade 0 are the table `F` in src/chalk.js, five for each subject they may have. `boards(subj, 0)` gives them. All steps are written at the start of the lesson, the answer comes in the second half.
 <!-- sim -->
+
+## Added by rules, version 7: pupils, helpers, drafts (working in logic.js now)
+Ids everywhere (class, room, child), never objects. Every refusal is `{ ok: false, msg }`. Every `*Plan`, `undoMsg`, `kidTabs`, `places`, `waiting` changes nothing.
+- **Queue.** `s.queue: [{ id, name, look, like, grade, day }]`, first come first. Children in a class: `{ id, name, look, like }`. `like` is a key of ITEMS or OUT (list `LIKES` in data.js). `L.waiting(grade?)` gives the children.
+- `L.kidTabs()`: `{ cls, grade, letter }`, `{ room, grade, letter }` (empty room, ready to open) or `{ grade, letter }` (no room yet). `L.className(tab)` is its name. The two kinds without a class appear only while somebody of that grade waits. F classes come last.
+- `L.places(class or empty room)` -> `{ have, free }`.
+- `L.accept(kidId, tab)` -> `{ ok, msg, cls, opened }`; `L.acceptAll(tab)` -> the same and `kids: [ids]`; `L.sendBack(kidId)` -> `{ ok, msg, cls }`, to the end of the queue; `L.closeClass(c)`: the children stand first in the queue.
+- `endDay()` has three more: `joined`, `left`, `back` (whose desk is gone), lists of children.
+- `openClass(room, grade)` fills the class at once, from the queue first. Only for tests and show pages. Nothing else ever fills a class, a new desk stays empty.
+- An erased room: its children stand in the queue at once; undo puts them back.
+- **Undo** survives the opening of a class. `L.undo()` false and `L.undoMsg()` not '': say it («Тут уже учатся дети»). `canUndo()` is still true then.
+- **Helpers.** `L.helpersWanted(role)`, `L.canHireWorker(role)`, `L.hireWorker(role)` refuses above that: «Больше не нужно», «Сначала кухня», «Сначала кабинет», «Тут и так чисто». `L.nextWorker(role)`: the candidate; when nobody more is wanted, the person who works here. `WORKERS[role]`: `from`, `room` instead of `max`. Tests that need a helper without his room: `helper(role)` in test/helpers.js.
+- **Drafts.** `L.fitPlan(type, f, x, z)`: what a click without a pull gives, round the cell x, z; type is a key of ROOMS (stairs too) or 'floor'. Answers like `roomPlan` or `floorPlan`, with x, z, w, h. Build it with `addRoom` or `addFloor`.
+- `poor: n` in `roomPlan`, `floorPlan`, `fitPlan`, `sidesPlan`: the place is good, only n coins are missing (before the first class the coins kept for it count).
+- `L.sidesPlan(id, { n, e, s, w })` (+ out, - in) -> `{ ok, msg, cost, list, gone, cells, x, z, w, h, poor? }`, cells as [x, z]; `L.resizeRoom(id, sides)` -> `{ ok, id, cost }`, one undo. The cost is exact, below 0 coins come back. Doors, windows and pictures go along with their side.
+- New words in roomPlan: «Тут стена. Подвинь», «Место занято», «Нужен коридор».
+- data.js: `ROOMS[k].good`, `ITEMS/OUT[k].many`, `FLOOR_GOOD`, `LIKES`, `TASKS[i].kids`. The window task counts windows of a class.
+<!-- rules -->

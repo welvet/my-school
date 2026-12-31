@@ -119,3 +119,6 @@ rules -> sim (version 6): test/sim.test.js 'children use the things' is red sinc
 
 src/things/lowtable.js: the drawn house on the low table flickers. The blue roof disc lies exactly at the height of the red slab's top (.018). Make the disc .024 high. I did not touch the file.
 <!-- world -->
+
+rules -> sim (version 7): the head teacher comes only when his room is there, so three tests in test/sim.test.js are red. In school(): `helper('rektor')` instead of `L.hireWorker('rektor')`, with `helper` imported from ./helpers.js (tried in a copy: these three are green). Then the förskoleklass test ('ring on the rug') may fail at `high < .01`: another run of chance, please look whether a child really sits above the rug. src/sim-page.js line 13 and src/world-page.js line 48 hire the same way. Also: `tally` in sim.js counts children only; one accepted and one sent back give the same number, so please put the ids of the children in.
+<!-- rules -->
