@@ -18,7 +18,33 @@ const SCENES = { // a few things that say what the room is; positions in cells f
   class: [2.7, 2.1, [['board', 0, -.62], ['desk', -.68, .42], ['desk', .62, .42]]], wc: [2.1, 1.25, [['toilet', -.5, -.2], ['sink', .5, -.2]]], canteen: [2.3, 2.1, [['table', 0, 0]]], dish: [2.1, 1.25, [['counter', -.52, -.2], ['sink', .5, -.2]]], kitchen: [2.1, 1.3, [['fridge', -.52, -.2], ['stove', .5, -.2]]],
   rektor: [1.9, 1.7, [['tdesk', -.1, .0], ['plant', .66, -.5]]], staff: [2.1, 1.35, [['sofa', 0, -.2]]], gym: [2.1, 1.8, [['hoop', 0, -.45], ['mat', .3, .36]]], music: [2.2, 1.5, [['piano', 0, -.25]]], work: [1.7, 1.6, [['bench', .15, -.1]]], stairs: [1.7, 2.3, []],
 };
+// Pictures that are no thing of the game: they say one word. A page, a book, paints, food.
+const lines = (k, w, d, n, c) => { for (let i = 0; i < n; i++) k.slab(w * (i === n - 1 ? .6 : 1), .012, .05, i === n - 1 ? -w * .2 : 0, 0, (i - (n - 1) / 2) * d, c); };
+const WORDS = {
+  'pic:paper'(k) { // a page out of an exercise book, crooked, with one corner up, and a smaller piece on it
+    k.at(-.1, .1, .05, .35, () => { k.pad(1.5, .07, 1.9, 0, 0, 0, C.white, { R: .1, r: .03 }); k.at(.08, .075, .05, 0, () => lines(k, 1.05, .24, 6, C.blue)); k.slab(.04, .012, 1.8, -.56, .075, 0, C.red); k.pad(.62, .07, .5, .62, .16, -.78, C.line, { R: .08, r: .03, rz: .75 }); }, .12);
+    k.at(.72, .2, .75, -.5, () => { k.pad(.8, .07, .72, 0, 0, 0, C.flagYellow, { R: .1, r: .03, rz: .22 }); k.at(0, .08, 0, 0, () => lines(k, .5, .2, 3, C.red)); }, -.1);
+  },
+  'pic:book'(k) { // open, with a pencil on it
+    k.pad(2.5, .12, 1.75, 0, .06, 0, C.red, { R: .14, r: .05 });
+    for (const s of [-1, 1]) k.at(s * .6, .2, 0, 0, () => { k.pad(1.16, .16, 1.56, 0, 0, 0, C.white, { R: .1, r: .06, rz: s * .1 }); if (s < 0) { k.pad(.62, .04, .52, 0, .13, -.36, C.sky, { R: .08, r: .015, rz: s * .1 }); k.cyl(.13, .13, .03, .06, .19, -.36, C.flagYellow); k.at(0, .16, .34, 0, () => lines(k, .8, .2, 3, C.metalDark)); } else k.at(0, .16, 0, 0, () => lines(k, .8, .22, 6, C.metalDark)); });
+    k.bar([.2, .42, .78], [1.15, .42, -.4], .085, C.flagYellow, { own: 1, seg: 8 }); k.bar([.2, .42, .78], [.09, .42, .92], .085, C.woodLight, { t2: .02, own: 1, seg: 8 }); k.bar([1.15, .42, -.4], [1.24, .42, -.51], .09, C.red, { own: 1, seg: 8 });
+  },
+  'pic:paints'(k) { // a palette with fat blobs and a brush
+    k.at(0, 0, 0, 0, () => { k.pad(2.5, .16, 1.9, 0, .1, 0, C.wood, { R: .85, r: .07 }); k.pad(.42, .02, .34, .62, .19, .52, C.woodDark, { R: .16, r: .009 });
+      [[-.8, .25, C.red], [-.72, -.32, C.flagYellow], [-.15, -.6, C.green], [.48, -.55, C.blue], [.92, -.08, C.orange]].forEach(([x, z, c]) => k.pillow(.46, .24, .42, x, .24, z, c, { p: 2.3 })); }, .35);
+    k.bar([-.1, .42, .5], [1.1, 1.1, -.75], .075, C.woodLight, { own: 1, seg: 8 }); k.bar([-.1, .42, .5], [-.24, .34, .65], .1, C.metal, { own: 1, seg: 8 }); k.bar([-.24, .34, .65], [-.5, .2, .92], .13, C.red, { t2: .03, own: 1, seg: 8 });
+  },
+  'pic:lunch'(k) { // a plate with meatballs, potatoes and peas, a fork and a glass of milk
+    k.pad(3.3, .1, 2.2, .1, 0, 0, C.red, { R: .2, r: .045 }); k.lathe([[0, 0], [.6, 0], [.95, .14], [.98, .18], [.9, .19], [.62, .09], [0, .08]], 0, .05, .05, C.white, { seg: 28 });
+    for (const [x, y, z] of [[-.38, .25, -.12], [-.1, .25, .22], [-.44, .25, .28], [-.24, .5, .1]]) k.ball(.21, x, y, z, C.woodDark); for (const [x, z] of [[.18, -.34], [.5, -.12]]) k.pillow(.44, .32, .36, x, .27, z, C.flagYellow, { p: 2.3 });
+    for (const [x, z] of [[.3, .32], [.46, .24], [.42, .42], [.56, .36], [.26, .48], [.58, .18]]) k.ball(.09, x, .2, z, C.green);
+    k.bar([-1.25, .12, .75], [-1.25, .12, -.15], .06, C.metalDark, { own: 1, seg: 7 }); k.pad(.34, .09, .26, -1.25, .12, -.22, C.metalDark, { R: .08, r: .04 }); for (const x of [-.12, 0, .12]) k.bar([-1.25 + x, .12, -.3], [-1.25 + x, .12, -.68], .038, C.metalDark, { own: 1, seg: 6 });
+    k.lathe([[0, 0], [.24, 0], [.3, .74], [.25, .74], [.22, .62], [0, .62]], 1.36, .05, -.5, C.line, { seg: 18 });
+  },
+};
 function scene(key) {
+  if (WORDS[key]) return kit(WORDS[key]);
   const g = new THREE.Group();
   if (key.startsWith('room:')) { const type = key.slice(5), [w, d, list] = SCENES[type] || [3, 3, []]; g.add(box(w, d, ROOM_FLOOR[type] || C.floor)); list.forEach(([k, x, z, r], i) => g.add(thing(k, x, z, r, 1, i ? 3 : 0))); if (type === 'stairs') g.add(kit(k => { for (let i = 0; i < 6; i++) k.box(1.2, .23 * (i + 1), .36, -.2, .115 * (i + 1), .95 - i * .34, i % 2 ? C.woodLight : C.wood, { r: .05, n: 1 }); k.bar([.52, .85, 1.02], [.52, 2.0, -.78], .075, C.red, { own: 1, seg: 9 }); for (let i = 0; i < 4; i++) k.bar([.52, .1 + i * .36, .98 - i * .56], [.52, .88 + i * .37, .98 - i * .56], .05, C.red, { own: 1, seg: 7 }); })); }
   else if (key === 'tool:floor') g.add(kit(k => { k.pad(3.1, .24, 3.1, 0, -.12, 0, C.grass, { R: .4, r: .1 }); for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) if (x + z < 4) k.pad(.9, .16, .9, x * .93 - .93, .06, z * .93 - .93, (x + z) % 2 ? C.woodLight : C.wood, { R: .14, r: .06 }); k.pad(.9, .16, .9, 1, .62, 1, C.flagYellow, { R: .14, r: .06, rx: .28, rz: -.32 }); }));
@@ -37,7 +63,7 @@ export async function makeThumbs(size = 128, only) {
   const out = document.createElement('canvas'), ink = document.createElement('canvas'), g2 = out.getContext('2d'), gi = ink.getContext('2d'); out.width = out.height = ink.width = ink.height = size; const line = size * .011, dark = mix(C.dark, C.woodDark, .35);
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, .1, 400), sun = new THREE.DirectionalLight(LOOK.sun, LOOK.power * 1.08), dir = new THREE.Vector3(.42, .66, 1).normalize(), bb = new THREE.Box3(), v = new THREE.Vector3(), c = new THREE.Vector3();
   sc.add(new THREE.HemisphereLight(LOOK.shade, LOOK.bounce, LOOK.fill), sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.set(512, 512); sun.shadow.normalBias = .02; sun.shadow.bias = -.001;
-  const keys = only || [...Object.keys(ITEMS), ...Object.keys(OUT), ...Object.keys(THINGS), ...Object.keys(ROOMS).map(k => 'room:' + k), 'tool:floor', 'tool:wall', 'tool:door', 'tool:erase', 'rink', 'climb', 'pond', 'moose', 'elk', 'snowman', 'litter:paper', 'litter:peel', 'litter:can'].filter((k, i, a) => a.indexOf(k) === i);
+  const keys = only || [...Object.keys(ITEMS), ...Object.keys(OUT), ...Object.keys(THINGS), ...Object.keys(ROOMS).map(k => 'room:' + k), 'tool:floor', 'tool:wall', 'tool:door', 'tool:erase', 'rink', 'climb', 'pond', 'moose', 'elk', 'snowman', 'litter:paper', 'litter:peel', 'litter:can', ...Object.keys(WORDS)].filter((k, i, a) => a.indexOf(k) === i);
   let n = 0; for (const key of keys) {
     const g = scene(key); if (VEHICLE[key]) { const [k, x, z, a] = VEHICLE[key]; g.add(thing(k, x, z, a)); }
     sc.add(g); bb.setFromObject(g); bb.getCenter(c); const R = bb.getSize(v).length() / 2;

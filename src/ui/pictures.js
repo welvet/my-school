@@ -22,13 +22,15 @@ export const DISH = {
 export const planPic = `<svg class="plan" viewBox="2 10 76 61"><rect x="4" y="16" width="72" height="54" rx="10" fill="var(--frame-side)"/><rect x="4" y="12" width="72" height="54" rx="10" fill="var(--frame)"/><rect x="10" y="18" width="60" height="42" rx="5" fill="var(--board)"/><rect x="15" y="23" width="14" height="14" rx="3.500" fill="var(--paper)"/><rect x="33" y="23" width="14" height="14" rx="3.500" fill="var(--sun)"/><rect x="51" y="23" width="14" height="14" rx="3.500" fill="var(--paper)"/><rect x="15" y="41" width="14" height="14" rx="3.500" fill="#d98a73"/><rect x="33" y="41" width="14" height="14" rx="3.500" fill="var(--paper)"/></svg>`;
 const back = 'M30 20L14 36l16 16M16 36h30a15 15 0 0 1 0 30h-8';
 export const undoPic = `<svg class="undo" viewBox="6 8 66 72"><g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="11"><path d="${back}" stroke="#8d9b8e" transform="translate(0 5)"/><path d="${back}" stroke="#5f7468"/></g></svg>`;
-const SUBJ_PIC = { read: 'letters', nature: 'volcano', art: 'drawings', eng: 'worldmap', music: 'piano', sport: 'hoop', work: 'bench' }; export const ACT_PIC = { lunch: 'table', play: 'slide', free: 'sofa' };
+const SUBJ_PIC = { read: 'letters', nature: 'volcano', art: 'pic:paints', eng: 'worldmap', music: 'piano', sport: 'hoop', work: 'bench' }; export const ACT_PIC = { lunch: 'pic:lunch', play: 'slide', free: 'sofa' };
+// Somebody who comes tomorrow: only the shape, nobody to press yet.
+export const shade = i => `<svg class="shade" viewBox="0 0 60 72"><g fill="var(--deep)"><path d="M6 72c0-17 8-25 24-25s24 8 24 25z"/><circle cx="30" cy="28" r="16"/>${['<path d="M12 30C10 8 24 6 32 7c14 1 18 10 16 23-8-8-26-8-36 0z"/>', '<path d="M11 46c-3-24 2-38 19-38s22 14 19 38c-8 5-30 5-38 0z"/>', '<circle cx="30" cy="8" r="8"/>'][i % 3]}</g></svg>`;
 // Numbers have no thing of their own: a small board with a sum.
 const sum = `<svg class="sum" viewBox="0 0 84 60"><rect x="2" y="5" width="80" height="54" rx="9" fill="var(--frame-side)"/><rect x="2" y="1" width="80" height="54" rx="9" fill="var(--frame)"/><rect x="8" y="7" width="68" height="42" rx="5" fill="var(--board)"/><text x="42" y="37" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="25" fill="var(--chalk)">2+3</text></svg>`;
 export const subj = k => k === 'math' ? sum : pic(SUBJ_PIC[k]);
-const MEANS = { '🛝': 'slide', '🎠': 'carousel', '🍽️': 'table', '🥪': 'picnic', '🪑': 'chair', '📚': 'booknook', '🥱': 'sofa', '😌': 'sofa', '🚽': 'toilet', '🌷': 'flowers', '🖼️': 'drawings', '🪟': 'window', '🗑️': 'obin', '🚪': 'door', '🚚': 'truck', '🏫': 'room:class',
-  '📖': 'booknook', '🌱': 'volcano', '🎨': 'drawings', '💬': 'worldmap', '🎵': 'piano', '⚽': 'hoop', '🔨': 'bench', '🍳': 'room:kitchen', '☕': 'room:staff', '🏀': 'room:gym', '🪜': 'room:stairs',
-  '🌨️': 'snowman', '⛄': 'snowman', '📦': 'lostbox', '🧁': 'picnic', '😋': 'picnic', '🐕': 'dog', '🎾': 'balls', '🏠': 'dog', '🫎': 'elk', '👀': 'elk', '✏️': 'drawings', '🕯️': 'lucia', '🎶': 'lucia' };
+const MEANS = { '🛝': 'slide', '🎠': 'carousel', '🍽️': 'table', '🥪': 'picnic', '🪑': 'chair', '📚': 'pic:book', '🥱': 'sofa', '😌': 'sofa', '🚽': 'toilet', '🌷': 'flowers', '🖼️': 'drawings', '🪟': 'window', '🗑️': 'obin', '🚪': 'door', '🚚': 'truck', '🏫': 'room:class',
+  '📖': 'pic:book', '🌱': 'volcano', '🎨': 'pic:paints', '💬': 'worldmap', '🎵': 'piano', '⚽': 'hoop', '🔨': 'bench', '🍳': 'room:kitchen', '☕': 'room:staff', '🏀': 'room:gym', '🪜': 'room:stairs',
+  '🌨️': 'snowman', '⛄': 'snowman', '📦': 'lostbox', '🧁': 'picnic', '😋': 'picnic', '🐕': 'dog', '🎾': 'balls', '🏠': 'dog', '🫎': 'elk', '👀': 'elk', '✏️': 'pic:paints', '🕯️': 'lucia', '🎶': 'lucia' };
 const FOODS = { '🍲': 'soup', '🍝': 'pasta', '🐟': 'fish', '🥞': 'pancake', '🌮': 'pizza' }, PEOPLE = { '🧹': 'cleaner', '🧼': 'washer', '👨‍🍳': 'cook', '👔': 'rektor' };
 export const known = i => !!(MEANS[i] || FOODS[i] || PEOPLE[i]);
 // Any picture sign of the rules, drawn with our own things.

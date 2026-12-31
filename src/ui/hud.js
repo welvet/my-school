@@ -34,30 +34,31 @@ function row(list, taken) {
   const hot = p.findIndex(q => q.some(t => t.at)), next = `<span class="next">${btn('page:1', 'round ' + (hot >= 0 && hot !== G.page ? 'hot' : ''), icon.right)}<span>${p.length > 4 ? `${G.page + 1} из ${p.length}` : p.map((_, i) => `<u class="${i === G.page ? 'on' : ''}"></u>`).join('')}</span></span>`;
   return p[G.page].map(t => t.html).join('') + (p.length > 1 ? next : ''); // one button goes round the pages, the dots show where we are
 }
-const tools = T => thing('cat:erase', T?.tool === 'erase' ? 'on' : '', pic('tool:erase'), 'Ластик') + thing('undo', `${G.oops > performance.now() && L.canUndo() ? 'hot' : ''} ${L.canUndo() ? '' : 'off'}`, undoPic, 'Отменить');
+// The eraser and undo are not goods: they stand on a small shelf of their own.
+const tools = T => '</div><div class="plank kit">' + thing('cat:erase', T?.tool === 'erase' ? 'on' : '', pic('tool:erase'), 'Ластик') + thing('undo', `${G.oops > performance.now() && L.canUndo() ? 'hot' : ''} ${L.canUndo() ? '' : 'off'}`, undoPic, 'Отменить');
 const sep = '<span class="sep"></span>';
 function drawShelf(a, T) {
   let h = '', ears = '', low = '', p = G.panel, key = [G.tray, G.group, p === 'plan' || p === 'people' ? p : ''].join(); const s = L.s;
   if (p === 'plan') h = row([...Object.entries(ACT).map(([k, A]) => ({ w: 7.4, html: thing('card:' + k, '', pic(ACT_PIC[k]), A.name, null, '', 7.4) })), ...s.classes.length ? planTeachers() : []], 0), low = 'two';
-  else if (p === 'people') h = row([...s.teachers.map(t => [t, SUBJ[t.subj].name]), ...s.workers.map(w => [w, WORKERS[w.role].name])].map(([t, sub]) => { const w = Math.max(8, wide(t.name, sub)); return { w, html: `<div class="thing person" style="width:${w}rem"><span class="art">${adult(t)}</span><span class="lip"><b>${t.name}</b><i>${sub}</i></span>${`<button class="x" data-do="ask:fire:${t.id}">${icon.close}</button>`}</div>` }; }), 0), low = 'two';
+  else if (p === 'people') h = row([...s.teachers.map(t => [t, SUBJ[t.subj].name]), ...s.workers.map(w => [w, WORKERS[w.role].name])].map(([t, sub]) => { const w = Math.max(8, wide(t.name, sub)); return { w, html: `<div class="thing person" style="width:${w}rem"><span class="art">${adult(t)}</span><span class="lip"><b>${t.name}</b><i>${sub}</i>${btn('ask:fire:' + t.id, 'small', 'Уволить')}</span></div>` }; }), 0), low = 'two';
   else if (G.tray) {
     let names = 0, l = inTray[G.tray](); const has = t => t[1] === a[1] && (G.tray === a[0] || !a[0] || t[0] === 'item' || t[0] === 'hang');
     if (l.l) { const g = l.l, hot = g.findIndex(q => q[1].some(has)), here = s.rooms.find(r => r.id === G.near)?.type; if (G.group == null || !g[G.group]) G.group = hot >= 0 ? hot : Math.max(0, here ? g.findIndex(q => q[2] === here) : g.findIndex(q => q[1].some(t => t[5])));
       names = g.reduce((n, q) => n + q[0].length * .8 + 5.6, 0); ears = `<div class="ears">${g.map(([n, t, , th], i) => `<button class="ear ${i === G.group ? 'on' : ''} ${i !== G.group && (i === hot && !T && !g[G.group][1].some(has) || t.some(q => q[5])) ? 'hot' : ''}" data-do="group:${i}">${pic(th)}<b>${n}</b></button>`).join('')}</div>`; G.kind = g[G.group][2]; l = g[G.group][1]; }
     else { G.kind = null; l = l.filter(open); }
     const away = a[0] && a[0] !== G.tray && a[0] !== 'view' && !T;
-    h = btn('back', 'round back ' + (away ? 'hot' : ''), icon.left) + row(l.map(t => { const [tool, k, name, th, cost, miss] = t, on = T?.key === k && T.tool === tool, w = wide(name); return { w, at: !T && has(t), html: thing(`pick:${tool}:${k}`, on ? 'on' : cost > s.money ? 'off' : has(t) && !T ? 'hot' : '', pic(th), name, cost ? coins(cost) : 'даром', miss ? badge(miss) : '', w) }; }), 18.6) + sep + tools(T);
+    h = btn('back', 'round back ' + (away ? 'hot' : ''), icon.left) + row(l.map(t => { const [tool, k, name, th, cost, miss] = t, on = T?.key === k && T.tool === tool, w = wide(name); return { w, at: !T && has(t), html: thing(`pick:${tool}:${k}`, on ? 'on' : cost > s.money ? 'off' : has(t) && !T ? 'hot' : '', pic(th), name, cost ? coins(cost) : 'даром', miss ? badge(miss) : '', w) }; }), 22.4) + tools(T);
     if (names > Math.max(20, Math.min(innerWidth / rem() - 5, l.reduce((n, t) => n + wide(t[2]), 18)) - (T ? 12 : 0))) ears = ears.replace('"ears"', '"ears short"'); // not wider than the shelf: only the open tab keeps its word
     if (T && (T.tool === 'item' || T.tool === 'out') && canTurn(T.key)) ears = (ears || '<div class="ears"></div>').replace(/<\/div>$/, `<button class="ear spin" data-do="turn">${icon.turn}Повернуть</button></div>`);
     low = 'two';
   } else {
     const blank = L.unlocked('c:plan') && s.classes.some(c => c.plan.some(p => !p)), lead = s.teachers[0] || s.cands[0], have = CATS.filter(([k]) => L.unlocked('c:' + k)), w = innerWidth / rem() < 70 ? 6.3 : 7;
     const one = ([k, name, th]) => thing('cat:' + k, a[0] === k && !T || k === 'plan' && blank && a[0] !== 'day' && !a[0] ? 'hot' : '', th ? pic(th) : k === 'plan' ? planPic : lead ? adult(lead) : '', name, null, '', w), world = have.filter(q => q[2]), rest = have.filter(q => !q[2]);
-    h = world.map(one).join('') + (rest.length ? sep + rest.map(one).join('') : '') + (have.length ? sep + tools(T) : ''); low = 'low';
+    h = world.map(one).join('') + (rest.length ? sep + rest.map(one).join('') : '') + (have.length ? tools(T) : ''); low = 'low';
   }
-  const lost = p && !['plan', 'people', 'room'].includes(p) || !h; tray.className = `tray ${low} ${lost ? 'away' : ''} ${tray.classList.contains('fresh') ? 'fresh' : ''}`;
+  const lost = p && !['plan', 'people', 'room'].includes(p) || !h; tray.className = `tray ${low} ${p === 'people' ? 'p-shelf' : ''} ${lost ? 'away' : ''} ${tray.classList.contains('fresh') ? 'fresh' : ''}`;
   if (key + G.page !== shelfKey) { shelfKey = key + G.page; tray.classList.remove('fresh'); void tray.offsetWidth; tray.classList.add('fresh'); clearTimeout(freshT); freshT = setTimeout(() => tray.classList.remove('fresh'), 700); }
-  if (h) put(tray, ears + `<div class="plank">${h}</div>`);
+  if (h) put(tray, ears + `<div class="planks"><div class="plank">${h}</div></div>`);
 }
 const planTeachers = () => { const c = L.s.classes.find(k => k.id === G.cls) || L.s.classes[0]; return L.s.teachers.map(t => [t, L.canTeach(c, G.slot, t)]).sort((a, b) => !!b[1].ok - !!a[1].ok).map(([t, ok]) => { const S = SUBJ[t.subj], sub = ok.ok ? t.name : ok.msg, w = Math.max(9.4, wide(S.name, sub)); return { w, html: thing('card:lesson:' + t.id, 'duo ' + (ok.ok ? '' : 'off'), adult(t) + subj(t.subj), S.name, sub, '', w) }; }); };
 
@@ -68,7 +69,7 @@ export function updateHud(dt) {
   put(top, `<div class="piece still purse">${icon.coin}<b>${num(money)}</b></div>`);
   // the day: the clock with six lessons, stop and go, one button for how fast
   const day = clock.on ? `<div class="piece still clock"><b class="time"></b><span>${Array.from({ length: 6 }, (_, i) => `<u class="${i < clock.slot ? 'gone' : i === clock.slot ? 'now' : ''}"></u>`).join('')}</span></div>` + btn('pause', 'round ' + (clock.speed ? '' : 'hot'), clock.speed ? icon.pause : icon.play) + btn('speed:' + ({ 1: 2, 2: 4, 4: 1 }[clock.speed || G.speed || 1]), 'round', icon.speed({ 1: 1, 2: 2, 4: 3 }[clock.speed || G.speed || 1]))
-    : L.unlocked('day') ? btn('day', `day ${done || s.day === 1 && a[0] !== 'day' ? '' : 'main'} ${a[0] === 'day' ? 'hot' : ''}`, 'Начать день') : '';
+    : L.unlocked('day') ? btn('day', `day ${done || s.day === 1 && a[0] !== 'day' ? '' : 'sky'} ${a[0] === 'day' ? 'hot' : ''}`, icon.sun + 'Начать день') : '';
   put(right, day + btn('menu', 'round', icon.menu));
   if (clock.on) { const e = right.querySelector('.time'), m = Math.floor(clock.min / 5) * 5, x = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; if (e.textContent !== x) e.textContent = x; }
   // the storeys, drawn as a little house: the roof shows the school from outside
@@ -79,8 +80,8 @@ export function updateHud(dt) {
   if (G.refit) { G.refit = false; showSchool(); } // now the height of the board is known
   clearTray(tray); drawMarks(); drawGift();
 }
-// On the title screen some things of the game stand on the shelf. They only hop.
-function title() { const h = G.panel === 'start'; tray.className = 'tray low toys ' + (h ? '' : 'away'); if (h) put(tray, `<div class="plank">${['globe', 'desk', 'hamster', 'slide', 'piano', 'robot', 'swing', 'plant'].map(k => `<button class="thing" data-do="hop" style="width:7.2rem"><span class="art">${pic(k)}</span></button>`).join('')}</div>`); }
+// The title is the board, one button and the living school behind them. No shelf.
+function title() { tray.className = 'tray away'; }
 // On the back wall of a room, where nothing stands: what is missing, or an empty class that waits for children.
 const onWall = (r, f, w) => { // the free stretch of w cells nearest to the middle
   let best = r.x, bb = 1e9; for (let x = r.x; x <= r.x + r.w - w; x++) { let bad = Math.abs(x + w / 2 - r.x - r.w / 2); for (let i = 0; i < w; i++) if (!L.inRoom(r, x + i, r.z)) bad += 99; else if (L.thingAt(f, x + i, r.z)) bad += 20; if (bad < bb) { bb = bad; best = x; } }

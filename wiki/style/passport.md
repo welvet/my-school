@@ -14,6 +14,20 @@ menu.md is accepted, with these changes:
 - People always have faces: cook, cleaner, washer and head teacher too, drawn from the game's own figures.
 - The evening photo is a real picture of the child's school taken that day.
 
+Added after the third judge (31 December):
+- **Chosen** is a thick yellow frame round the whole card and a green tick, never only a dark word. A card that is not chosen never tilts or lifts.
+- **Two questions** never stand in one row. Each has a ground of its own, the question on the left, the answers on the right.
+- **A button is raised** and has a side: cream, yellow, sky or green. Beige (the lip of the shelf) is never a button. Closed tabs are board green, the open one is cream.
+- **One loud thing on a screen.** Yellow: the next step. If a reward waits, "Забрать" is loud and "Начать день" is cream. Otherwise "Начать день" is sky blue with a sun, when starting makes sense. Green: hire, the same on every card.
+- **A finished task looks finished**: tick, "Готово!", "Забрать 50". The order is not repeated.
+- **Nothing looks like a button that is not one.** No toys without names, no empty dashed boxes: teachers who come tomorrow are dark shapes on the board. No signs from the day hang over the evening board.
+- **The title** shows a living school: the child's own, or one that could be built (src/ui/promise.js). It is never saved. The board is small, the button is half as big again.
+- **A picture says what its word says**: lessons are an open book, drawing is paints, lunch is a plate with food. These live in WORDS in src/art/thumbs.js.
+- **Tools are not goods**: eraser and undo have a small shelf of their own. All names stand on one line, prices are as heavy as names.
+- **Every board has a short title and at most one line of what to do** ("План", "Выбери урок"). Faces stand beside pictures, never on them.
+- **What takes something away says so in a word** ("Уволить") and asks before it happens. The cross on the plan stays: a lesson is put back with one click.
+- Money in the evening is a sum: + 400, − 100, = 18 642, a coin at each number.
+
 ## Colour: decided
 Palette **B, "Summer morning"** from colour.md, with its lamps, shade and no tone mapping.
 - Quiet ground, loud toys: the larger the area, the calmer the colour. One bright spot at a time.

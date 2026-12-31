@@ -61,7 +61,7 @@ export const act = {
   morning() { show(null); G.hint = null; G.world.setView(0); showSchool(); G.follow = { t: 0 };
     play('bell'); G.sim.clock.speed = 1; G.sim.startDay(); save(); },
   answer(i) { const r = L.answerEvent(+i); if (!r.ok) { play('no'); return toast(r.msg); } play(r.money < 0 ? 'coin' : 'win'); G.said = r; G.dirty = true; },
-  side(k) { G.side = k; play('click'); }, hop() { play('hop'); },
+  side(k) { G.side = k; play('click'); },
   pause() { const c = G.sim.clock; if (c.speed) { G.speed = c.speed; c.speed = 0; } else c.speed = G.speed || 1; play('click'); },
   speed(n) { G.speed = +n; if (G.sim.clock.speed) G.sim.clock.speed = +n; play('click'); },
   room(id) { G.near = +id; show('room', +id); if (G.world.view !== room().f) G.world.setView(room().f); G.seek = true; },
@@ -94,4 +94,3 @@ export function updateBubble(dt) {
 }
 addEventListener('click', e => { const b = e.target.closest?.('[data-do]'); if (!b || b.disabled) return; const [n, ...a] = b.dataset.do.split(':'); b.blur();
   if (b.classList.contains('off') && n !== 'card') { play('no'); nudge(b); return n === 'pick' && nudge(document.querySelector('.purse'), 'hop'); } act[n]?.(...a); });
-addEventListener('click', e => { const b = e.target.closest?.('.toys .thing'); if (b) nudge(b, 'jump'); });

@@ -56,8 +56,9 @@ export function clearTray(tray) {
   const w = G.world, out = w.view === 'out', key = G.tray && !out ? [G.tray, w.view, G.group].join() : '', top = key ? tray.offsetTop : 0, now = performance.now(); if (G.follow || !key && !trayWas || key === trayWas && top >= trayTop - 4) return;
   trayWas = key; trayTop = top;
   if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; if (G.panel === 'room') return G.eye = { wx: h.x, wz: h.z, d: h.d }; home = h; homeUntil = now + 900; return lookAt(h.x, h.z, h.d); }
-  const r = working(), q = r ? around(r) : school(); if (!q) return; const back = now < homeUntil ? home : null, px = seen(q), yard = G.tray === 'out' && w.stats().distance < 40;
-  const e = frame(q, r ? 21 : yard ? 44 : G.lift?.d || w.stats().distance);
+  // A small school is shown whole, with its entrance; only in a large one the camera goes to the room.
+  let r = working(), q = r ? around(r) : school(); if (!q) return; if (r && frame(school(), 21).d < 38) { r = null; q = school(); } const back = now < homeUntil ? home : null, px = seen(q), yard = G.tray === 'out' && w.stats().distance < 40;
+  const e = frame(q, r ? 21 : yard ? 44 : working() ? 21 : G.lift?.d || w.stats().distance);
   if (!back && !yard && (r ? px > 40 : px)) return;
   if (!r && !yard && !back && w.toScreen(q.b, 0, q.m).px - w.toScreen(q.a, 0, q.m).px > innerWidth) return; // the child came close on purpose
   G.lift ||= back || camera(); lookAt(e.x, e.z, e.d);
