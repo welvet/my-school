@@ -21,6 +21,7 @@ export function go(t) {
   if (w.home === 'day') { if (G.panel) act.close(); play('click'); return nudge(document.querySelector('.day'), 'hop'); }
   if (w.home === 'view') { if (G.panel) show(null); return act.view(w.f); }
   play('click');
+  if (w.home === 'size') { show(null); if (w.f !== floorNow() || G.world.view === 'out') { G.world.setView(w.f); showSchool(26); } act.room(w.room); act.size(w.room); G.grown = w.room; return; }
   if (w.home === 'people') { show('people'); G.side = w.side; return; }
   if (w.home === 'kids') { show('kids'); G.kids = w.cls ? { cls: w.cls } : w.room ? { room: w.room } : null; G.kidPage = null; return; }
   if (w.home === 'plan') { if (w.cls) G.cls = w.cls; show('plan'); act.first(); if (w.slot != null) { G.slot = w.slot; G.tip = { cls: cls()?.id, slot: w.slot, name: w.name }; } return; }
@@ -89,7 +90,7 @@ export const act = {
   group(i) { play('click'); G.group = +i; G.page = 0; }, page(d) { play('click'); G.page = Math.max(0, G.page + +d); },
   turn() { turn(); },
   build() { buildDraft(); }, cancel() { play('click'); const id = G.draft?.id; if (id) { drop(); act.sized(id); } else G.draft = null; },
-  size(id) { play('click'); const r = L.s.rooms.find(r => r.id === +id); G.panel = null; pickTool('size', r.id); G.draft = newSize(r); }, sized(id) { G.tray = null; act.room(id); },
+  size(id) { play('click'); const r = L.s.rooms.find(r => r.id === +id); G.panel = null; pickTool('size', r.id); G.draft = newSize(r); }, sized(id) { G.tray = null; act.room(id); const next = G.grown === +id && L.advice().find(a => a.key === 'basin' && a.room === +id && a.point[0] === 'items'); G.grown = null; if (next) go(next); },
   pick(tool, k) {
     play('click'); G.panel = null; G.hint = null;
     if (tool === 'room' && G.tool?.key !== k && L.wallGap(floorNow())) return wallFirst(floorNow(), [k === 'stairs' ? 'build' : 'rooms', k]); if (k === 'stairs' && G.tool?.key !== k && doorFirst()) return;
@@ -142,10 +143,10 @@ export const act = {
   new_game() { play('click'); saved() ? act.ask('newGame', 0) : act.create(); },
   create() { play('win'); begin(L.newState({ litter: setup.litter, all: !!setup.all })); },
   resume() { play('win'); begin(saved(), savedUndo()); },
-  think(id) { const a = G.sim.agents.find(q => q.id === id), t = G.sim.thought(id); if (a && t) talk = { a, t: readTime(t.text) / 1000 }, bubble ||= el('bubble'), put(bubble, `${known(t.icon) ? `<span class="art">${art(t.icon)}</span>` : ''}${t.text}`); },
+  think(id) { const a = G.sim.agents.find(q => q.id === id), t = G.sim.thought(id); if (a && t && !a.veil) talk = { a, t: readTime(t.text) / 1000 }, bubble ||= el('bubble'), put(bubble, `${known(t.icon) ? `<span class="art">${art(t.icon)}</span>` : ''}${t.text}`); },
 };
 export function updateBubble(dt) {
-  if (!bubble) return; if (talk && ((talk.t -= dt) < 0 || talk.a.hidden || talk.a.f !== floorNow() || G.panel)) talk = null;
+  if (!bubble) return; if (talk && ((talk.t -= dt) < 0 || talk.a.hidden || talk.a.veil || talk.a.f !== floorNow() || G.panel)) talk = null;
   bubble.style.display = talk ? 'flex' : 'none'; if (!talk) return;
   const a = talk.a, p = G.world.toScreen(a.x, a.y + 1.15, a.z); bubble.style.transform = `translate(${p.px}px,${p.py}px) translate(-50%,-100%)`;
 }

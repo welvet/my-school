@@ -1,6 +1,7 @@
 // Written by tools/things.mjs. Do not edit: add a file next to this one instead.
 import aquarium_ from './aquarium.js';
 import balls_ from './balls.js';
+import basin_ from './basin.js';
 import basket_ from './basket.js';
 import beehotel_ from './beehotel.js';
 import bigchess_ from './bigchess.js';
@@ -50,4 +51,4 @@ import vegbed_ from './vegbed.js';
 import volcano_ from './volcano.js';
 import window_ from './window.js';
 import worldmap_ from './worldmap.js';
-export const THINGS = { aquarium: aquarium_, balls: balls_, basket: basket_, beehotel: beehotel_, bigchess: bigchess_, bikerack: bikerack_, birdbath: birdbath_, booknook: booknook_, bricks: bricks_, cactus: cactus_, classphoto: classphoto_, clock: clock_, dog: dog_, door: door_, drawings: drawings_, dressup: dressup_, flagpole: flagpole_, foosball: foosball_, fountain: fountain_, globe: globe_, gnome: gnome_, goal: goal_, hamster: hamster_, hatshelf: hatshelf_, hedgehog: hedgehog_, hopscotch: hopscotch_, icecream: icecream_, letters: letters_, lostbox: lostbox_, lowtable: lowtable_, lucia: lucia_, maypole: maypole_, oddhats: oddhats_, picnic: picnic_, pingpong: pingpong_, playkitchen: playkitchen_, postbox: postbox_, poster: poster_, ring: ring_, robot: robot_, skeleton: skeleton_, snowlantern: snowlantern_, tent: tent_, toybox: toybox_, trampoline: trampoline_, trophies: trophies_, ukuleles: ukuleles_, vegbed: vegbed_, volcano: volcano_, window: window_, worldmap: worldmap_ };
+export const THINGS = { aquarium: aquarium_, balls: balls_, basin: basin_, basket: basket_, beehotel: beehotel_, bigchess: bigchess_, bikerack: bikerack_, birdbath: birdbath_, booknook: booknook_, bricks: bricks_, cactus: cactus_, classphoto: classphoto_, clock: clock_, dog: dog_, door: door_, drawings: drawings_, dressup: dressup_, flagpole: flagpole_, foosball: foosball_, fountain: fountain_, globe: globe_, gnome: gnome_, goal: goal_, hamster: hamster_, hatshelf: hatshelf_, hedgehog: hedgehog_, hopscotch: hopscotch_, icecream: icecream_, letters: letters_, lostbox: lostbox_, lowtable: lowtable_, lucia: lucia_, maypole: maypole_, oddhats: oddhats_, picnic: picnic_, pingpong: pingpong_, playkitchen: playkitchen_, postbox: postbox_, poster: poster_, ring: ring_, robot: robot_, skeleton: skeleton_, snowlantern: snowlantern_, tent: tent_, toybox: toybox_, trampoline: trampoline_, trophies: trophies_, ukuleles: ukuleles_, vegbed: vegbed_, volcano: volcano_, window: window_, worldmap: worldmap_ };

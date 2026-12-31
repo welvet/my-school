@@ -1,5 +1,5 @@
 // One door for everything: where a thing that is wanted has its home. Only thinks, touches no page: tested in test/go.test.js.
-// The homes: shelf (tray, take), room (room, tab, take), people (side, role), plan (cls), kids (cls), view (f), day.
+// The homes: shelf (tray, take), room (room, tab, take), size (room), people (side, role), plan (cls), kids (cls), view (f), day.
 import { ROOMS, ITEMS, OUT, WORKERS } from '../data.js';
 import * as L from '../logic.js';
 // A room without a door, or one that nobody can walk to: one more door in the right wall helps.
@@ -22,6 +22,11 @@ export const missing = r => { if (noDoor(r)) return ['hang', 'door']; const m = 
 export const toolOf = k => k === 'door' || ITEMS[k]?.place === 'wall' ? 'hang' : ITEMS[k] ? 'item' : 'out';
 // Does the room need more of this thing? The key may come from a task, so it can be a room, a helper or nothing at all.
 export const lacks = (r, k) => k === 'door' ? noDoor(r) : !!ITEMS[k] && (L.needs(r)[k] || 0) > L.have(r, k);
+// What the rules advise about washing hands in this canteen, or undefined. Asked in every picture, so it is remembered.
+let handsAt = '', handsIs = [];
+export const handsTip = r => { if (r?.type !== 'canteen' || missing(r)) return; const key = L.version + '/' + L.s.day; if (key !== handsAt) { handsAt = key; handsIs = L.advice().filter(a => ['basin', 'tap'].includes(a.key)); } return handsIs.find(a => a.room === r.id); };
+// A canteen that is too full for a basin has to grow first.
+const noPlace = r => handsTip(r)?.point[0] === 'room';
 const byId = id => L.s.rooms.find(r => r.id === id);
 const open = (list, k) => list.filter(r => r.type === k);
 const at_ = t => t.f != null ? { f: t.f } : {};
@@ -37,7 +42,7 @@ export function where(t, f = 0, near = null) {
   if (k === 'plan') return { home: 'plan', cls: t.cls || (byId(+v) ? null : +v) || null, slot: t.slot ?? null, name: t.slot == null ? null : t.name || t.text?.split(': ').at(-1) || null };
   if (k === 'kids') return { home: 'kids', cls: t.cls || null, room: t.room || null };
   if (k === 'food') { const r = best(open(real, 'canteen')); return r ? { ...need(r), tab: 'food', take: null } : where({ point: ['rooms', 'canteen'] }, f, near); }
-  if (k === 'room') { const r = byId(+v); return r ? need(r) : null; }
+  if (k === 'room') { const r = byId(+v); return r ? noPlace(r) ? { home: 'size', ...at(r) } : need(r) : null; }
   if (k === 'out') return { home: 'shelf', tray: 'out', f: 0, take: OUT[v] ? ['out', v] : null };
   if (k === 'build') return v === 'stairs' ? { home: 'shelf', tray: 'build', ...at_(t), take: ['room', 'stairs'] } : { home: 'shelf', tray: 'build', ...(v === 'door' ? { f: 0 } : at_(t)), take: v ? [v, v] : null };
   if (k === 'rooms') { // a room of this kind that is not finished is finished first
@@ -46,7 +51,7 @@ export function where(t, f = 0, near = null) {
   }
   if (k === 'items') { const r = own || best(real.filter(r => (!type || r.type === type) && missing(r)?.[1] === v)) || best(real.filter(r => (!type || r.type === type) && (!v || lacks(r, v)))) || best(real.filter(r => ITEMS[v]?.rooms?.includes(r.type))) || null;
     if (!r && ITEMS[v]?.rooms) return where({ point: ['rooms', ITEMS[v].rooms[0]] }, f, near);
-    return r && missing(r) ? { ...need(r), ...(lacks(r, v) && v !== 'door' ? { take: [toolOf(v), v] } : {}) } : { home: 'room', ...(r ? at(r) : { room: null }), tab: r && ROOMS[r.type].need[v] ? 'need' : 'items', take: v ? ['item', v] : null }; }
+    return r && missing(r) ? { ...need(r), ...(lacks(r, v) && v !== 'door' ? { take: [toolOf(v), v] } : {}) } : { home: 'room', ...(r ? at(r) : { room: null }), tab: r && L.needs(r)[v] ? 'need' : 'items', take: v ? ['item', v] : null }; }
   if (k === 'walls') { if (own && v === 'door' && noDoor(own)) return need(own);
     const r = own || (v === 'door' ? best(real.filter(noDoor)) : best(real.filter(r => L.isHome(r) && (v !== 'window' || !L.have(r, 'window')))) || best(real.filter(r => L.isHome(r)))) || null;
     return { home: 'room', ...(r ? at(r) : { room: null }), tab: r && v === 'door' && noDoor(r) ? 'need' : 'walls', take: v ? ['hang', v] : null }; }

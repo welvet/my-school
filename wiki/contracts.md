@@ -319,3 +319,50 @@ Ids everywhere (class, room, child), never objects. Every refusal is `{ ok: fals
 - `wayDoor(room)` also looks at the other storeys: `{ x, z, f, room }`, room: whose wall gets the door, on storey f (it may be on a storey below, by the stairs). Without a door: `{ msg, f, at? }`, f: the storey where something is to be done. Advice of key `door`, nextStep and dayCheck carry that room and f, and `for`: the room nobody can walk to. Text then: «Нужна дверь у лестницы».
 - New stairs need a way from the entrance to the cell in front, else «Сначала сделай сюда дверь». Such a place counts in roomFits/needFloor: floor is not what is missing.
 <!-- rules -->
+
+## version 10: clean hands (rules)
+- New thing `basin` «Умывальник», src/things/basin.js: 60 coins, 2 x 1, back to the wall, only in the canteen. `ROOMS.canteen` needs it (`need.basin`), min 5 x 5, good 5 x 6. The child buys and places it; nothing places it for them.
+- A canteen from a save older than this stays ready without a basin: its room id stands in `s.dry`. Ask `L.needs(room)` and `L.furnished(room)`, never `ROOMS[type].need`. For such a canteen the advice of key `basin` says «Поставь умывальник в столовую», point ['items', 'basin'], room, f; when no place is left «Увеличь столовую для умывальника», point ['room', id].
+- `L.endDay({ washed: { wc, lunch } })`: how often children washed their hands today, after the toilet and before lunch. The answer has `hands`: `{ n, star: 1, icon, text: 'Чистые руки' }` or null; every class gets a small joy (+2). Without the argument, or with zeros: null, and nothing else happens. No basin is never a reproach.
+- **For sim, washing before lunch:** the basins of the canteen the child eats in: things `basin` in that room, places from `use.spots` in src/things/basin.js (three each, x -.6 0 .6, z .8, `wash`), taken and released like every place. A place may be blocked by furniture. No basin, no free or reachable place, or a line that takes too long: the child goes to eat without washing. **No child may miss lunch or stay hungry because of the line**, and the class starts eating in time; so give the waiting an end. Count into `washed.lunch` only who really washed.
+- **For sim, breaks:** the basin has `use` like a toy, but it is not one: leave it out of the things children play with in a break.
+<!-- rules -->
+
+Hands and toilet (version 10).
+- `sim.covered`: Map toilet id -> { id, x, z, y, f, rot, k }: a cloud stands over this toilet, k 0..1 how far it has grown (.33 s of the simulation). k is 1 whenever a child is at the toilet, also after loading, on pause, after erasing. The world draws it (src/world/clouds.js) and adds nothing of its own to whether it is there.
+- `agent.covered` true: stands in the cloud, is not drawn and not hit. `agent.veil` true: in or beside it; sim.hop does nothing. New anim `stand`: stands still (only in a cloud, people.js never draws it). `agent.say`: 'wc' on the way there, in line and in the cloud, 'hands' at the sink.
+- `function* washHands(a, places, what, line = [])` in src/sim.js, for everybody the same: takes a free place or waits calmly in line, washes, lifts both hands to the camera, gets the star. places: () => list of places now (inRoom(r, 'sink'), or placesOf a basin); what: 'wc' or 'lunch'; line: places to wait at (lineOf(r) or []). Returns false only when no place can be reached. `yield* washHands(...)`.
+- event `clean` { id, what }: hands are clean; the world draws star and bubbles over that child. `sim.washed` = { wc, lunch }: how many today, anew each morning; goes to L.endDay({ washed }). It is not saved, after loading it counts from 0.
+- a child that was at the toilet and is called away by the bell washes first (`a.unwashed`).
+- world.hit may return kind 'cloud' { id: toilet, room }; world.poke answers a click on it with a puff.
+<!-- world -->
+
+### Version 10, sim: hands before lunch, and presses
+
+- Order: basin, food, table. A few seconds (3 to 6.5) before a lunch bell the children who eat in a canteen with a basin set off one after another (`trickle`), so the lesson before it ends a little sooner for them; `agent.early` is then the slot of the lunch.
+- At a tap: first come, first served, also while still walking to a place in the line (`tapTurn`, `serve`). The line is along the wall next to the basin (`tapLine`), clear of door, taps and chairs. When others wait the washing is shorter.
+- The wait ends: whoever could not wash and still eat all of the food before the bell goes and eats at once. Once per lunch, never while a saved day is resumed.
+- No basin (`s.dry`): a free sink in a toilet room on the same storey, if it is hardly a detour. Otherwise straight to lunch.
+- If furniture stands right in front of a basin, one child at a time washes from the nearest free cell: keep the cells in front of it open.
+- The basin is not in the list of things children look at or play with (`G.deeds`).
+- `sim.hop(id)` never holds anybody up: only a child at leisure who stands about stops for it. Whoever walks, washes, eats, learns or works goes on and jumps or waves meanwhile. One answer in 4 seconds, in between only a sign.
+
+### Version 10, rules: who washes, and what helps
+- The evening compares `washed.lunch` with who ate. sim gives nothing new: logic counts the lunches itself from the plans of the day (`c.plan`, ready canteens with a basin, four chairs a table, seated like `canteenOf`). A day that goes on from a save in the middle (`s.part`) is not judged, because `washed` starts at 0 there.
+- `hands.star`: 1 when more than half of the lunches began with clean hands (or nobody ate in such a canteen), else 0: then the line «Чистые руки» comes without a star. **For the interface:** draw the star only when `e.hands.star` is 1.
+- Advice of key `basin`: «Нужен ещё один умывальник», point ['items', 'basin'], or «Увеличь столовую для умывальника», point ['room', id]. It comes when at least three children and more than 15 % did not wash, one basin a day, up to one for eight children and never more than four in a canteen: in the simulation more bring nothing. `nextStep()` says it first for one evening at each number of basins, later it waits in `advice()`.
+- Advice of key `tap`: «Освободи место у умывальника», point ['items'], room, f, `at: { f, x, z }` the cell in front of a basin where a thing stands. Placing there stays allowed.
+- Saved: `s.wash`, `s.part`. Old saves have neither, nothing is said before their first evening.
+<!-- rules -->
+<!-- rules -->
+
+### Version 11, people: the caretaker («Мастер», role key stays `cleaner`)
+
+- Look: orange cap with a blue peak, blue overalls, tool belt, rolled sleeves. Any skin, hair, woman or man. The overalls are always blue, `look.pants` is not used for this role; the shirt is `look.shirt` (orange, as logic deals it). `face(look, mood, 'cleaner')` and `workerFace('cleaner')` draw the same person. In winter clothes the cap stays, the belt is under the coat.
+- `agent.hand = 'toolbox'`: the red toolbox hangs from the right hand (walk, idle, run, others). In `repair`, `fixed`, `point`, `wave`, `cheer`, `sweep` it stands on the floor to the right, about .36 away. Set it to 0 when the box is put away. For children and parents `hand` stays a number (1, -1, 0: holding hands).
+- `agent.fix = { y, tool }` for `repair`. y: height of the broken spot above the floor the person stands on, in metres (default .4). Below about .7 the person kneels, above that stands, above about 1.2 on tiptoe with the arms up. tool: 'hammer' (default) or 'spanner'. Face the thing, about .45 away from it.
+- Anim `repair`: loop of 4 s, best shown for one whole loop. Hammer blows land at .5, 1.15, 1.8, 3.2 and 3.52 s: good moments for a sound or a puff. Spanner: pulls at .1 to 1 and 1.2 to 2, slips at 3.05 s.
+- Anim `fixed`: 1.1 s: wipes the forehead, hops, thumb up. Then holds the thumb up until the next anim.
+- Anim `hurry`: runs at full speed, one hand on the cap that nearly flies off. `run` together with `hand: 'toolbox'` looks the same, so sim may keep using `run`.
+- Tidying: `sweep` as before. Children near by: `clap` was there already, standing and sitting.
+<!-- people -->

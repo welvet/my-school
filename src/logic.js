@@ -15,11 +15,14 @@ let edges = [], floorG, roomG, itemG, solidG, blockG, doorSet, openSet, sideG, r
 
 export function newState(opts = {}) {
   return { v: 2, opts: { litter: 'grow', all: false, ...opts }, money: opts.all ? 20000 : 2500, day: 1, task: 0, un: {}, floors: [{ cells: {}, walls: {} }],
-    doors: [], rooms: [], items: [], wall: [], out: [], paths: {}, stairs: null, classes: [], queue: null, teachers: [], workers: [], cands: [], food: 'soup', litter: [], clean: 0, today: null, min: null, ev: { now: null, day: 0, seen: [] }, id: 1 };
+    doors: [], rooms: [], items: [], wall: [], out: [], paths: {}, stairs: null, classes: [], queue: null, teachers: [], workers: [], cands: [], food: 'soup', litter: [], clean: 0, today: null, min: null, ev: { now: null, day: 0, seen: [] }, dry: [], id: 1 };
 }
 // undo: what undoData() gave when this very state was saved.
 export function load(state, undo) {
   s = state; undoStack = Array.isArray(undo) && s.v === 2 ? undo : []; redoStack = []; lifted = 0; s.ev ||= { now: null, day: 0, seen: [] }; s.today ??= null; s.min ??= null; if ((s.v || 1) < 2) fromV1(); for (const d of s.doors) d.id ||= s.id++;
+  // Canteens from before the basin stay ready without one, also those that undo brings back.
+  s.dry ||= [...s.rooms, ...undoStack.flatMap(u => u.b ? JSON.parse(u.b).rooms : [])].filter(r => r.type === 'canteen').map(r => r.id).filter((id, i, l) => l.indexOf(id) === i);
+  if (s.min != null) s.part = s.day; // goes on in the middle: the simulation counts clean hands from here on only
   if (s.at && TASKS[s.task]?.text !== s.at) { const i = TASKS.findIndex(t => t.text === s.at || t.was === s.at); if (i >= 0) s.task = i; } // tasks may be added in the middle later
   const known = s.queue && taking();
   // A task added to the game later may unlock things an old save has not seen.
@@ -432,15 +435,19 @@ export const itemsIn = r => s.items.filter(i => i.f === r.f && inRoom(r, i.x, i.
 // Things on the walls of a room, seen from inside; doors and windows count for both sides.
 export const wallIn = r => s.wall.filter(w => w.f === r.f && (inRoom(r, w.x, w.z) || ITEMS[w.t].through && inRoom(r, w.x + w.dx, w.z + w.dz)));
 export const have = (r, t) => (ITEMS[t].place === 'wall' ? wallIn(r) : itemsIn(r)).filter(i => i.t === t && i.id !== lifted).length;
+// What a room of this kind must have. A canteen of an old save (s.dry) does well without the basin.
+const must = r => { const { basin, ...rest } = ROOMS[r.type].need; return basin && !s.dry.includes(r.id) ? ROOMS[r.type].need : rest; };
 // What a room needs now: { thing: n }. Desks and low tables grow with the pupils who sit there.
-export function needs(r) { const need = { ...ROOMS[r.type].need }, c = classOf(r); if (c && isHome(r)) { const [t, each] = ROOMS[r.type].seats; need[t] = Math.max(need[t], Math.ceil(c.kids.length / each)); } return need; }
-// Is there any place left in the room for this thing? Coins do not count.
-function canStand(r, t) {
+export function needs(r) { const need = { ...must(r) }, c = classOf(r); if (c && isHome(r)) { const [t, each] = ROOMS[r.type].seats; need[t] = Math.max(need[t], Math.ceil(c.kids.length / each)); } return need; }
+// Is there any place left in the room for this thing? Coins do not count. open: with nothing in front of it, nor it in front of a basin.
+function canStand(r, t, open) {
   const D = ITEMS[t]; for (const rot of D.back ? [0, 1, 2, 3] : D.w === D.d ? [0] : [0, 1]) { const [w, d] = dims(t, rot); for (const k in r.cells) {
     const [x, z] = split(k); let ok = true; each(x, z, w, d, (a, b) => { if (!inRoom(r, a, b) || thingAt(r.f, a, b) || atDoor(r.f, a, b)) ok = false; });
-    if (ok && (!D.back || backSides(r.f, x, z, t, rot).every(e => hasWall(...e) && !(D.hang && sideG.has(sideKey(...e)))))) return true;
+    if (ok && (!D.back || backSides(r.f, x, z, t, rot).every(e => hasWall(...e) && !(D.hang && sideG.has(sideKey(...e))))) && (!open || before(t, x, z, rot).every(([a, b]) => inRoom(r, a, b) && !solidG[ci(r.f, a, b)]) && !itemsIn(r).some(i => i.t === 'basin' && before(i.t, i.x, i.z, i.rot).some(([a, b]) => a >= x && a < x + w && b >= z && b < z + d)))) return true;
   } } return false;
 }
+// The cells right in front of a thing.
+function before(t, x, z, rot = 0) { const [w, d] = dims(t, rot), [dx, dz] = FRONT[rot], l = []; each(x, z, w, d, (a, b) => { if (a + dx < x || a + dx >= x + w || b + dz < z || b + dz >= z + d) l.push([a + dx, b + dz]); }); return l; }
 // The first needed thing that fits nowhere in the room any more, or null.
 export const tooTight = r => Object.entries(needs(r)).find(([t, n]) => have(r, t) < n && !canStand(r, t))?.[0] || null;
 const TIGHT = 'Мало места. Увеличь комнату', MORE_FLOOR = 'Сначала построй ещё пол';
@@ -454,7 +461,7 @@ function where(a) {
   const f = r ? r.f : p === 'out' || k === 'door' && p === 'build' ? 0 : p === 'rooms' && k ? fitAt(k) : p === 'build' && k === 'floor' ? top && cells(top) < cells(top - 1) ? top : 0 : -1; return f < 0 ? a : { ...a, f };
 }
 const floorFirst = a => where(a.point?.[0] === 'rooms' && a.point[1] && !a.room && needFloor(a.point[1]) ? { ...a, text: MORE_FLOOR, point: ['build', 'floor'] } : a);
-export const furnished = r => Object.entries(ROOMS[r.type].need).every(([t, n]) => have(r, t) >= n);
+export const furnished = r => Object.entries(must(r)).every(([t, n]) => have(r, t) >= n);
 // The ways into a room: [{ x, z, dx, dz }], x,z is the cell inside, dx,dz looks out.
 export const doorsOf = r => r.type === 'stairs' ? [{ x: r.x + 1, z: r.z + 2, dx: 0, dz: 1 }]
   : s.wall.filter(w => w.t === 'door' && w.f === r.f).flatMap(w => inRoom(r, w.x, w.z) ? [{ x: w.x, z: w.z, dx: w.dx, dz: w.dz }] : inRoom(r, w.x + w.dx, w.z + w.dz) ? [{ x: w.x + w.dx, z: w.z + w.dz, dx: -w.dx, dz: -w.dz }] : []);
@@ -512,7 +519,7 @@ const atDoor = (f, x, z) => DIRS.some(([dx, dz]) => doorSet.has(f + edgeKey(x, z
 // The room a thing is for: one that lacks it, one that stands, one the task asks for, one that may be built.
 function homeOf(t) {
   const R = ITEMS[t].rooms, ask = [...(task()?.unlock || [])];
-  return s.rooms.find(q => R.includes(q.type) && have(q, t) < (ROOMS[q.type].need[t] || 0))?.type || R.find(count) || R.find(k => ask.includes(k)) || R.find(unlocked) || R[0];
+  return s.rooms.find(q => R.includes(q.type) && have(q, t) < (must(q)[t] || 0))?.type || R.find(count) || R.find(k => ask.includes(k)) || R.find(unlocked) || R[0];
 }
 // x,z: the corner, for a thing of the size dims(t, rot). It goes to the nearest place where it fits, and a thing with a back to the nearest wall.
 // The answer says where and how it is turned.
@@ -940,6 +947,34 @@ const eatersAt = i => sum(s.classes.filter(c => c.plan[i]?.k === 'lunch').map(c 
 // Places in all canteens, and the most children who come to eat at the same time.
 export const seats = () => ({ have: sum(readyRooms('canteen').map(r => have(r, 'table') * 4)), need: Math.max(...Array.from({ length: SLOTS }, (_, i) => eatersAt(i))) });
 const crowded = c => ready('canteen') > 0 && c.plan.some((p, i) => p?.k === 'lunch' && eatersAt(i) > seats().have);
+/* ---------- clean hands before lunch ---------- */
+// Who eats in which canteen, as the simulation seats them: [{ r, kids, meals }]. Who finds no chair is not counted.
+function dining() {
+  const all = readyRooms('canteen').map(r => ({ r, kids: new Set(), meals: 0 }));
+  if (all.length) for (let i = 0; i < SLOTS; i++) {
+    for (const q of all) q.left = have(q.r, 'table') * 4; const most = () => all.reduce((p, q) => q.left > p.left ? q : p);
+    for (const c of s.classes) if (c.plan[i]?.k === 'lunch') { const big = most(), whole = big.left >= c.kids.length; for (const k of c.kids) { const q = whole ? big : most(); if (q.left > 0) { q.left--; q.meals++; q.kids.add(k.id); } } }
+  }
+  return all.map(({ r, kids, meals }) => ({ r, kids: kids.size, meals }));
+}
+const basins = () => s.items.filter(i => i.t === 'basin').length;
+// One basin for eight children, never more than four: in the simulation a fifth brings nothing, the children only stand in each other's way.
+const enoughBasins = kids => Math.min(4, Math.ceil(kids / 8));
+// The evening looks back: s.wash = { few, n, told, first }. few: clearly fewer washed than ate; n: basins that day; first: not yet said for this number.
+function lookAtHands(lunch) {
+  const ate = sum(dining().filter(q => have(q.r, 'basin')).map(q => q.meals)), whole = s.part !== s.day, n = basins(), told = s.wash?.told;
+  if (whole) { const few = ate - lunch > 2 && lunch < ate * .85; s.wash = { few, n, told: few ? n : told, first: few && told !== n }; }
+  return !whole || !ate || lunch > ate / 2; // is it worth the star?
+}
+// What helps more children to wash, or null. A new basin is tried for a day before the next is asked for.
+function washTip() {
+  for (const r of s.rooms) if (r.type === 'canteen') for (const i of itemsIn(r)) if (i.t === 'basin') {
+    const c = before(i.t, i.x, i.z, i.rot).find(([x, z]) => inRoom(r, x, z) && solidG[ci(r.f, x, z)]); if (c) return { key: 'tap', icon: '🧼', text: 'Освободи место у умывальника', point: ['items'], room: r.id, at: { f: r.f, x: c[0], z: c[1] } };
+  }
+  if (!s.wash?.few || basins() > s.wash.n) return null;
+  const { r } = dining().map(q => ({ r: q.r, n: have(q.r, 'basin') && enoughBasins(q.kids) - have(q.r, 'basin') })).filter(q => q.n > 0).sort((a, b) => b.n - a.n)[0] || {}; if (!r) return null;
+  return { key: 'basin', icon: '🧼', room: r.id, ...(canStand(r, 'basin', true) ? { text: 'Нужен ещё один умывальник', point: ['items', 'basin'] } : { text: 'Увеличь столовую для умывальника', point: ['room', r.id] }) };
+}
 export const kitchen = () => { // which kitchen feeds the school today
   if (!ready('canteen') || !outs(o => o.t === 'truck')) return null;
   if (ready('kitchen') && s.workers.some(w => w.role === 'cook')) return 'kitchen';
@@ -986,14 +1021,17 @@ export const avgHappyStars = () => s.classes.length ? whole(1 + avgHappy() / 25)
 export const avgMark = () => s.classes.length ? sum(s.classes.map(mark)) / s.classes.length : 0;
 export const avgHappy = () => s.classes.length ? sum(s.classes.map(c => c.happy)) / s.classes.length : 60;
 export const DAY_MIN = 100, GOOD_DAY = 200, CLEAN = 3; // least coins a day brings; below a good day the commune pays three quarters of what is missing; litter that still counts as clean
-export function endDay() {
+// washed: { wc, lunch }: how often children washed their hands today, counted by the simulation. A small joy for everybody, never a reproach.
+export function endDay({ washed } = {}) {
+  const shine = washed && lookAtHands(washed.lunch || 0);
   const rows = s.classes.map(c => { const m = mood(c), was = c.smart, before = stars(c); c.happy += (m.target - c.happy) * PACE; c.smart += (smartTarget(c) - c.smart) * PACE; return { c, mood: m.list, up: c.smart - was, stars: stars(c), more: stars(c) - before }; });
+  const clean = (washed?.wc || 0) + (washed?.lunch || 0), hands = clean > 0 && s.classes.length ? { n: clean, star: shine ? 1 : 0, icon: '🧼', text: 'Чистые руки' } : null; if (hands) for (const c of s.classes) c.happy = Math.min(100, c.happy + 2);
   const eaters = kitchen() ? sum(s.classes.filter(c => c.plan.some(p => p?.k === 'lunch')).map(c => c.kids.length)) : 0;
   let state = 200 + kids() * 35; const bonus = Math.max(0, avgStars() - 2) * 50;
   const pay = sum(s.teachers.map(t => t.pay)) + sum(s.workers.map(w => WORKERS[w.role].pay)), food = eaters * foodCost();
   const net = state + bonus - pay - food, help = net < GOOD_DAY ? Math.max(DAY_MIN, Math.round(GOOD_DAY - (GOOD_DAY - net) / 4)) - net : 0; state += help; // whoever is hired costs a little, but every day brings something
   s.money += state + bonus - pay - food; s.day++; s.today = s.min = null; s.clean = s.litter.length <= CLEAN ? (s.clean || 0) + 1 : 0; const back = s.classes.flatMap(c => syncKids(c)), { joined, left } = eveningKids(), seen = new Set(s.cands); morningCands(); clearUndo();
-  return { joined, left, back, rows, state, bonus, pay, food, help, news: news(), hint: hintF(), came: s.cands.filter(t => !seen.has(t)).length };
+  return { joined, left, back, hands, rows, state, bonus, pay, food, help, news: news(), hint: hintF(), came: s.cands.filter(t => !seen.has(t)).length };
 }
 // Is there an outer wall, so that a window can be hung?
 const outerRoom = q => Object.keys(q.cells).some(k => { const [x, z] = split(k); return DIRS.some(([dx, dz]) => !isFloor(q.f, x + dx, z + dz)); });
@@ -1034,8 +1072,10 @@ export function advice() {
     }
   }
   if (s.litter.length > CLEAN && unlocked('cleaner') && !s.workers.some(w => w.role === 'cleaner')) add('litter', '🧹', 'Много мусора. Найми уборщика', ['people', 'cleaner']);
-  for (const q of s.rooms) if (tooTight(q)) add('tight', ROOMS[q.type].icon, TIGHT, ['room', q.id], { room: q.id }); else if (!furnished(q)) add('room', ROOMS[q.type].icon, 'Поставь мебель: ' + ROOMS[q.type].name, ['items', Object.keys(ROOMS[q.type].need).find(t => have(q, t) < ROOMS[q.type].need[t])], { room: q.id });
+  for (const q of s.rooms) if (tooTight(q)) add('tight', ROOMS[q.type].icon, TIGHT, ['room', q.id], { room: q.id }); else if (!furnished(q)) add('room', ROOMS[q.type].icon, 'Поставь мебель: ' + ROOMS[q.type].name, ['items', Object.keys(must(q)).find(t => have(q, t) < must(q)[t])], { room: q.id });
   for (const c of s.classes) { const q = home(c); if (!have(q, 'window') && outerRoom(q)) add('window', '🪟', 'Повесь окно: ' + className(c), ['walls', 'window'], { cls: c.id, room: q.id }); }
+  for (const q of s.rooms) if (s.dry.includes(q.id) && furnished(q) && !have(q, 'basin')) canStand(q, 'basin') ? add('basin', '🧼', 'Поставь умывальник в столовую', ['items', 'basin'], { room: q.id }) : add('basin', '🧼', 'Увеличь столовую для умывальника', ['room', q.id], { room: q.id });
+  const wash = washTip(); if (wash) r.push(wash);
   if (s.classes.length && unlocked('wc') && !count('wc')) add('wc', '🚽', 'Построй туалет', ['rooms', 'wc']);
   return r.map(floorFirst);
 }
@@ -1120,6 +1160,7 @@ function way(c, kind) {
 // A finished room nobody can walk to comes before everything: { key: 'door', icon, text, point, room, f }.
 export function nextStep() {
   const shut = s.rooms.some(q => !linked(q)) && cutOff(); if (shut) return shut;
+  const wash = s.wash?.first && washTip(); if (wash) return where(wash); // said first for one day, then it waits among the advice
   const all = s.classes.flatMap(c => [{ c, kind: 'smart', is: c.smart, n: stars(c) }, { c, kind: 'happy', is: c.happy, n: happyStars(c) }]).filter(e => e.n < 5).sort((a, b) => a.n - b.n || (a.kind === 'happy') - (b.kind === 'happy') || b.is - a.is);
   let late = null; for (const { c, kind } of all) { const w = way(c, kind); if (w && (!w.soon || w.days <= 2)) return w; late ||= w; } return late;
 }

@@ -128,3 +128,14 @@ rules -> sim (version 7): the head teacher comes only when his room is there, so
 
 world → rules: windows in inner walls are drawn (whole on the low wall, from both sides). One thing for logic.js: movePlan of such a window looks only for outer walls, so it cannot be put back at its own place in the hand; letting go is refused and it stays. Allow its old place if you like.
 <!-- world -->
+
+rules -> interface (version 10): 1) src/ui/go.js, where(), kind 'items': `ROOMS[r.type].need[v] ? 'need'` should be `L.needs(r)[v] ? 'need'`: in a canteen of an old save the basin lies on the furniture tab. 2) The evening may show `e.hands` = { n, star: 1, icon, text: 'Чистые руки' } or null, one line for the whole school. 3) src/ui/promise.js: the canteen on the title picture has no basin; it needs one now to count as ready.
+<!-- rules -->
+<!-- rules -->
+
+world -> interface: the bubble of a child clicked on its way to the toilet still hangs over the cloud for its last second. In src/ui/actions.js, where talk ends (talk.a.hidden || ...), please add || talk.a.veil. Nothing else is needed: clicks and the hand cursor on a cloud are handled by world.poke and world.hit.
+<!-- world -->
+
+rules -> interface (version 10): in src/ui/panels.js, evening(), `${icon.star}` after `e.hands.text` should be `${e.hands.star ? icon.star : ''}`: with few clean hands the line comes without a star. The new advice «Освободи место у умывальника» has `at` { f, x, z }, the hand could point there; without it the button opens the furniture of that canteen.
+<!-- rules -->
+<!-- rules -->

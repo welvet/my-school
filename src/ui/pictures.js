@@ -35,7 +35,8 @@ const MEANS = { '🛝': 'slide', '🎠': 'carousel', '🍽️': 'table', '🥪':
 const FOODS = { '🍲': 'soup', '🍝': 'pasta', '🐟': 'fish', '🥞': 'pancake', '🌮': 'pizza' }, PEOPLE = { '🧹': 'cleaner', '🧼': 'washer', '👨‍🍳': 'cook', '👔': 'rektor' };
 export const known = i => !!(MEANS[i] || FOODS[i] || PEOPLE[i]);
 // Any picture sign of the rules, drawn with our own things.
-export function art(i) {
+export function art(i, key) {
+  if (key === 'basin') return pic('basin'); // 🧼 alone is the one who washes the dishes
   if (MEANS[i]) return pic(MEANS[i]); if (FOODS[i]) return DISH[FOODS[i]]; if (PEOPLE[i]) return helper(PEOPLE[i]);
   if (i === '📅') return planPic; if (i === '➕') return sum; if (i === '🪙') return icon.coin; if (i === '🧑‍🏫') { const t = G.L.s.cands[0] || G.L.s.teachers[0]; return t ? adult(t) : helper('rektor'); }
   return icon.star;

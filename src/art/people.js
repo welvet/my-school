@@ -100,6 +100,10 @@ const PARTS = {
   apron(k) { around(k, .22, -.155, .01, W, 6, .07); around(k, .085, .045, .013, tint(.86)); flat(k, .1, .06, .012, 0, -.05, .17, tint(.86), { rx: -.2 }); for (const s of SS) flat(k, .026, .13, .012, s * .07, .275, front(.27, .05) - .005, W, { rx: -.3, rz: s * .12 }); },
   hat(k) { shell(k, line(.68, .56, .42), { fat: 1.21, sx: 12, sy: 3, hem: 1 }); const g = pillow(.47, .27, .44, 2.2, few(15, 10), few(6, 4)), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), q = 1 + .1 * cos(Math.atan2(z, x) * 5) * clamp(Math.hypot(x, z) * 8); P.setXYZ(i, x * q, y, z * q); } g.computeVertexNormals(); k.add(g, W, 0, HY + .27, -.03); },
   kerchief(k) { shell(k, line(.52, .06, -.4), { fat: 1.22, sx: 14, sy: 4, hem: 1 }); for (const s of SS) pill(k, .1, .05, .05, s * .045, HY - .04, -.225, tint(.88), { rz: s * .7, sx: 6, sy: 4 }); for (const [x, y] of [[-.11, .118], [0, .134], [.11, .118], [-.055, .155], [.055, .155]]) k.add(new THREE.CircleGeometry(.017, 6), C.white, x, HY + y + .042, HD * .5 * (y > .15 ? .81 : 1.04) + .014, { rx: y > .15 ? -1 : -.55, ry: x * 1.5 }); },
+  // the caretaker: a cap with its peak turned up, so that the face is free; rolled sleeves, a belt full of tools, a thumb for "done!"
+  cap(k) { shell(k, line(.5, .16, -.2), { fat: 1.21, dome: .12, sx: 14, sy: 3, hem: 1, color: C.orange }); pill(k, .35, .05, .19, 0, HY + .165, .205, C.flagBlue, { p: 2.4, rx: -1.05, sx: 10, sy: 4, cut: (x, y, z) => z < -.05 }); k.ball(.026, 0, HY + .25, 0, C.flagBlue, { seg: 5 }); },
+  belt(k) { around(k, .045, -.035, .022, C.woodDark); flat(k, .06, .05, .014, 0, .005, front(.005) + .026, C.yellow); for (const s of SS) pill(k, .075, .125, .13, s * .185, -.02, .02, C.wood, { p: 3, sx: 7, sy: 4, cut: x => x * s < .005 }); k.bar([.195, .02, .045], [.215, .13, .045], .017, C.red, { own: 1, seg: 5, open: 1 }); k.bar([-.195, .02, .04], [-.21, .11, .04], .014, C.metal, { own: 1, seg: 4, open: 1 }); k.ball(.03, -.213, .125, .04, C.metal, { seg: 5 }); flat(k, .09, .06, .012, 0, .115, front(.115) + .012, C.blue, { rx: -.05 }); },
+  rollL: roll, rollR: roll, thumb(k) { pill(k, .05, .1, .055, 0, .06, 0, W, { p: 2.2, sx: 5, sy: 4 }); },
   glasses(k) { for (const s of SS) { k.at(0, HY, 0, 0, () => bow(k, .054, .008, s * .077, 0, W, 0, TAU, { n: 12, lift: .013 })); flat(k, .012, .014, .07, s * .19, HY, .105); } k.at(0, HY, 0, 0, () => stick(k, new THREE.PlaneGeometry(.05, .014, 2), W, 0, .004, .014)); },
   bag(k) { pill(k, .27, .3, .17, 0, .16, -.185, W, { p: 3.4, sx: 10, sy: 6 }); pill(k, .2, .13, .07, 0, .105, -.265, tint(.8), { p: 3.4, sx: 8, sy: 5 }); for (const s of SS) flat(k, .038, .25, .012, s * .092, .205, front(.2, .092) + .002, tint(.72), { rx: -.16, rz: s * .2 }); },
   /* grown-ups in their coats, the head teacher's suit, bicycle and stroller */
@@ -128,6 +132,8 @@ const PARTS = {
   plane(k) { for (const s of SS) { const p = [new THREE.Vector3(0, 0, .15), new THREE.Vector3(s * .1, .025, -.09), new THREE.Vector3(0, 0, -.09)]; for (const q of [p, [p[0], p[2], p[1]]]) { const g = new THREE.BufferGeometry().setFromPoints(q); g.setIndex([0, 1, 2]); g.computeVertexNormals(); k.add(g, q === p ? C.white : C.porcelain); } } flat(k, .012, .045, .2, 0, -.02, -.01, C.sky); },
   ladle(k) { k.bar([0, 0, -.05], [0, 0, .25], .02, C.woodDark, { own: 1, seg: 6 }); pill(k, .11, .06, .13, 0, -.01, .28, C.wood, { sx: 8, sy: 5 }); },
   hammer(k) { k.bar([0, 0, -.05], [0, 0, .19], .02, C.woodLight, { own: 1, seg: 6 }); pill(k, .07, .16, .075, 0, 0, .2, C.metalDark, { p: 4, sx: 8, sy: 6 }); },
+  spanner(k) { k.bar([0, 0, -.06], [0, 0, .19], .021, C.metal, { own: 1, seg: 6 }); pill(k, .085, .04, .07, 0, 0, .2, C.metal, { p: 3, sx: 8, sy: 4 }); for (const s of SS) pill(k, .036, .042, .085, s * .034, 0, .25, C.metal, { p: 3, sx: 6, sy: 4, ry: -s * .15 }); },
+  toolbox(k) { pill(k, .19, .17, .37, 0, -.165, 0, C.red, { p: 5, sx: 12, sy: 6 }); pill(k, .2, .075, .385, 0, -.075, 0, C.faluDark, { p: 4, sx: 12, sy: 5 }); for (const z of SS) { k.bar([0, -.05, z * .09], [0, .005, z * .075], .02, C.dark, { own: 1, seg: 6 }); for (const x of SS) pill(k, .02, .06, .05, x * .098, -.105, z * .1, C.yellow, { p: 4, sx: 6, sy: 4 }); } k.bar([0, .005, -.09], [0, .005, .09], .026, C.dark, { own: 1, seg: 7 }); },
   pointer(k) { k.bar([0, 0, -.06], [0, 0, .42], .014, C.woodDark, { own: 1, seg: 6 }); k.ball(.028, 0, 0, .43, C.red, { seg: 7 }); },
   spade(k) { k.bar([0, 0, -.04], [0, 0, .13], .019, C.yellow, { own: 1, seg: 6 }); pill(k, .1, .03, .14, 0, 0, .19, C.red, { p: 3.4 }); pill(k, .08, .06, .09, 0, .025, .19, C.sand, { sx: 6, sy: 4 }); },
   sponge(k) { pill(k, .12, .06, .085, 0, -.045, .02, C.yellow, { p: 4 }); for (const [x, y, z] of [[.05, -.07, .04], [-.035, -.075, .035], [.01, -.02, .06]]) k.ball(.026, x, y, z, C.porcelain, { seg: 6 }); },
@@ -137,18 +143,19 @@ const PARTS = {
 };
 const disc = (k, r, y, c) => k.add(new THREE.CircleGeometry(r, 12), c, -.045, y, 0, { rx: -PI / 2 });
 function sleeve(k) { limb(k, [[0, .055], [.043, .036], [.054, -.01], [.054, -.14], [0, -.145]], 7); }
+function roll(k) { limb(k, [[.056, -.1], [.075, -.112], [.075, -.135], [.046, -.148]], 7); }
 function fore(k) { limb(k, [[.03, .03], [.036, .0], [.034, -.12]], 7); }
 function hand(k) { pill(k, .1, .115, .095, 0, -.15, .004, W, { p: 2.2, sx: 7, sy: 4 }); }
 function thigh(k) { limb(k, [[0, .06], [.062, .02], [.064, -.2], [0, -.225]], 7); } // .2 long, stretched to the leg
 function shin(k) { limb(k, [[0, .045], [.055, .012], [.054, -.18]], 7); } // .16 long
-function shoe(k) { pill(k, .13, .108, .2, 0, .05, .034, W, { p: 2.6, sx: 8, sy: 5, cut: (x, y) => y < -.03 }); }
+function shoe(k) { pill(k, .13, .108, .2, 0, .05, .034, W, { p: 2.6, sx: 8, sy: 5, cut: FAR && ((x, y) => y < -.03) }); } // near: with a sole, seen when somebody kneels or runs
 function brow(k) { pill(k, .066, .021, .024, 0, 0, 0, tint(.72), { p: 2.2, sx: 6, sy: 4, cut: (x, y, z) => z < -.002 }); }
 const NAMES = Object.keys(PARTS), NB = NAMES.length, ID = Object.fromEntries(NAMES.map((n, i) => [n, i])), ROW = NB * 4;
 // What is drawn together. The first group is everybody's body. flat: too small or too close to the body to need a shadow
 const GROUPS = [
   { parts: 'torso pelvis armL armR foreL foreR handL handR thighL thighR shinL shinR shoeL shoeR head' }, { parts: 'eyes browL browR', flat: 1 }, { parts: 'shut glad', flat: 1 }, { parts: 'smile grin sad', flat: 1 }, { parts: 'laugh oh', flat: 1 },
   ...'quiff crew crop bowl side long bob curls'.split(' ').map(parts => ({ parts })), { parts: 'parted' }, { parts: 'tail tie' }, { parts: 'pigs ties' }, { parts: 'buns' }, { parts: 'bun' }, { parts: 'beard' }, { parts: 'moustache', flat: 1 }, { parts: 'band', flat: 1 },
-  { parts: 'skirt' }, { parts: 'stripe star', flat: 1 }, { parts: 'bib', flat: 1 }, { parts: 'badge glasses', flat: 1 }, { parts: 'bag' }, { parts: 'apron' }, { parts: 'hat' }, { parts: 'kerchief' }, { parts: 'coat front' }, { parts: 'scarf' }, { parts: 'beanie cuff pom' }, { parts: 'helmet' }, { parts: 'suit', flat: 1 }, { parts: 'racket' },
+  { parts: 'skirt' }, { parts: 'stripe star', flat: 1 }, { parts: 'bib', flat: 1 }, { parts: 'badge glasses', flat: 1 }, { parts: 'bag' }, { parts: 'apron' }, { parts: 'hat' }, { parts: 'kerchief' }, { parts: 'cap belt rollL rollR thumb' }, { parts: 'toolbox spanner' }, { parts: 'coat front' }, { parts: 'scarf' }, { parts: 'beanie cuff pom' }, { parts: 'helmet' }, { parts: 'suit', flat: 1 }, { parts: 'racket' },
   { parts: 'bike bikeRest wheelF wheelB' }, { parts: 'pram pramRest' }, { parts: 'pencil chalk spoon brush' }, { parts: 'bread plane' }, { parts: 'tray' }, { parts: 'soup' }, { parts: 'pasta' }, { parts: 'fish' }, { parts: 'pancake' }, { parts: 'pizza' }, { parts: 'ball' }, { parts: 'ladle hammer pointer spade' }, { parts: 'sponge plate mop' },
 ].map(g => ({ ...g, parts: g.parts.split(' ') })), GROUP = NAMES.map(n => GROUPS.findIndex(g => g.parts.includes(n)));
 function solid(g) { // triangles without area cost time and show nothing
@@ -162,7 +169,7 @@ function bare(g, n) {
   const test = ONTOP.has(n) ? inHead(HAIRY.has(n)) : LAID.has(n) ? inBody : null; if (!test) return g; const p = g.attributes.position, I = g.index ? g.index.array : [...Array(p.count).keys()], keep = [], hid = i => test(p.getX(i), p.getY(i), p.getZ(i));
   for (let i = 0; i < I.length; i += 3) if (!(hid(I[i]) && hid(I[i + 1]) && hid(I[i + 2]))) keep.push(I[i], I[i + 1], I[i + 2]); g.setIndex(keep); return g;
 }
-const set_ = t => new Set(t.split(' ')), HAIRY = set_('quiff crew side'), ONTOP = set_('quiff crew crop bowl side long bob parted curls pigs buns bun ties moustache hat kerchief beanie cuff helmet'), LAID = set_('bag front badge suit bib scarf');
+const set_ = t => new Set(t.split(' ')), HAIRY = set_('quiff crew side'), ONTOP = set_('quiff crew crop bowl side long bob parted curls pigs buns bun ties moustache hat kerchief cap beanie cuff helmet'), LAID = set_('bag front badge suit bib scarf');
 // Two sets of figures, near and far
 const shared = []; const geometries = far => shared[+far] ??= (FAR = far, TS = far ? 8 : 12, GROUPS).map(G => solid(mergeVertices(mergeGeometries(G.parts.map(n => { const k = new Kit(); PARTS[n](k); const g = bare(k.build(0), n); g.setAttribute('bone', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(ID[n]), 1)); return g; })))));
 
@@ -176,6 +183,7 @@ const now_ = (t, period, len, seed = 0) => { const x = ((t + seed * 7.31) % peri
 const legsDown = (p, t, q) => { p.Lf = p.Rf = 1.5; p.Lk = 1.45 + sin(t * 2.2 + q) * .22; p.Rk = 1.45 + sin(t * 2.2 + q + 2.2) * .22; p.Lo = p.Ro = .06; };
 function seated(p, size, t, q) { p.lift = .26 / size + .05 - HIP; legsDown(p, t, q); }
 function onGround(p, size, y = 0) { p.lift = y / size + .07 - HIP; p.Lf = p.Rf = 1.3; p.Lo = p.Ro = .55; p.Lk = p.Rk = 1.9; }
+const BLOWS = [[.5, 1], [1.15, 1], [1.8, 1], [3.2, .6], [3.52, .6]]; // [second, strength]
 // Everybody gets the legs first (seat or floor), then the pose of the upper body. on: sits on a seat now. w: worker
 const A = {
   idle(p, t, a, q, s) { p.tr = sin(t * .7 + q) * .04; if (!s.on) p.roll = p.tr * -.5; p.hy = sin(t * .5 + q * 3) * .55 * now_(t, 7, 4, q); p.hr = sin(t * .9 + q) * .06; p.tp = sin(t * 1.8 + q) * .015; const f = now_(t, 11, 2.2, q); p.lf += f * 2.5; p.le += f * 1.5; p.lt += f * .3; },
@@ -211,6 +219,23 @@ const A = {
   dig(p, t, a, q, s) { onGround(p, a.size, .1); p.Lk = p.Rk = .5; const x = (t * .95 + q) % 1, d = x < .4 ? ease(x / .4) : 1 - ease((x - .4) / .18); p.tp = .1 + d * .38; p.rf = 1.55 - d * .75 + (x > .4 && x < .75 ? .5 : 0); p.re = .55 - d * .3; p.rt = .15; p.lf = .8; p.lo = .3; p.le = .5; p.hp = -.05; p.open = x > .45 && x < .7 ? .7 : 0; s.tool('spade'); },
   paint(p, t, a, q, s) { const w = t * 3.4 + q; p.rf = 1.3 + sin(w) * .12; p.re = .72; p.rt = .22 + cos(w * .7) * .42; p.lf = 1.2; p.le = 1; p.lt = .6; p.tp = .2; p.hp = .2; p.hr = sin(w * .35) * .3; p.tr = -p.hr * .3; const j = now_(t, 7, 1.5, q); p.hp -= j * .5; p.tp -= j * .22; p.re += j * .8; p.open = j * .4; if (!s.on) { p.rf += .5; p.tp = 0; p.hp = 0; p.lf = .6; } s.tool('brush'); },
   play_piano(p, t, a, q, s) { p.Lk = 1.45; p.lf = 1.3 + max(0, sin(t * 9)) * .3; p.rf = 1.3 + max(0, -sin(t * 9)) * .3; p.le = .5; p.re = .5; p.lt = -.05 + sin(t * 1.6) * .28; p.rt = -.05 - sin(t * 1.6 + .8) * .28; p.tr = sin(t * 1.6) * .13; p.hr = sin(t * 3.2) * .16; p.hp = -.1 + sin(t * 4.5) * .12; const f = now_(t, 7, .9, q); p.rf += f * 1.4; p.hp -= f * .3; if (s.on) p.Rk = 1.2 + max(0, sin(t * 9)) * .15; },
+  /* the caretaker. a.fix: { y: height of the hands above the floor, tool: 'hammer' or 'spanner' }; a.hand 'toolbox': the box stands beside */
+  // 4 s, again and again. Hammer: three blows, a close look, two quick ones. Spanner: two hard pulls, the third one slips
+  repair(p, t, a, q, s) {
+    const x = s.age % 4, y = (a.fix?.y ?? .4) / a.size, low = y < .62, pull = a.fix?.tool === 'spanner'; if (low) { p.lift = -.19; p.Rf = .02; p.Rk = 1.5; p.Lf = 1.5; p.Lk = 1.45; p.Lo = .16; p.Ro = .1; } else { p.Lf = .22; p.Lk = .12; p.Rf = -.2; p.Rk = .05; if (y > 1.1) p.lift = .035; }
+    const dy = y - (HIP + p.lift + .31), aim = clamp(PI / 2 + Math.atan2(dy, .36), .5, 2.85), look = sin(clamp((x - 2.05) / .85) * PI) ** .7; p.tp = clamp(-dy * .7, -.08, .42); p.long = clamp(Math.hypot(dy, .36) / 1.12 - .32, 0, .4); p.hp = clamp(-dy * .5, -.5, .12);
+    p.lf = aim + p.tp - .3; p.le = .5; p.lt = .3; p.ro = .1; let knock = 0;
+    if (!pull) { let up = 0; for (const [h, big] of BLOWS) { const u = x - h; if (u > -.42 * big && u < 0) up = max(up, (u < -.09 ? ease((u + .42 * big) / (.33 * big)) : -u / .09) * big); if (u >= 0 && u < .22) knock = sin(u / .22 * PI) * big; } p.rf = aim + p.tp - .3 + up * 1.25 + knock * .15; p.re = .45 + up * .85; p.rt = .22; p.tp -= up * .16; p.eye = knock > .3 ? .12 : 1; p.lift += knock * .018; s.tool('hammer'); }
+    else { const slip = ease((x - 3.05) / .1) * (1 - ease((x - 3.5) / .4)), w = x < 1 ? ease(x / .9) : x < 1.2 ? 1 - ease((x - 1) / .2) : x < 2.05 ? ease((x - 1.2) / .8) : x < 2.6 ? 1 - ease((x - 2.05) / .3) : x < 3.05 ? ease((x - 2.6) / .45) * .8 : 0, shake = w > .3 && look < .3 ? sin(t * 38) * .03 : 0; p.rf = aim + p.tp - .15 - w * .5 + slip * 1.1 + shake; p.re = .35 + w * .9; p.rt = .3 - w * .5; p.lf = p.rf + .05 - slip * .3; p.le = p.re; p.lt = .42; p.lo += slip * .5; p.ty = -w * .28; p.tp += -w * .2 - slip * .45; p.hp -= slip * .3; p.dz = -w * .03 - slip * .07; p.open = slip; knock = slip * .5; p.eye = w > .45 && !slip ? .35 : 1; s.tool('spanner'); }
+    p.tp += look * .12; p.hr = look * .42; p.hy = look * sin(x * 7) * .3; p.dx = look * .03; s.knock = knock;
+  },
+  // 1.1 s: wipes the forehead, then thumb up and stays like that
+  fixed(p, t, a, q, s) {
+    const x = s.age, wipe = ease(x / .14) * (1 - ease((x - .48) / .14)), up = ease((x - .5) / .16), hop = sin(clamp((x - .5) / .3) * PI); p.lift = hop * .1; p.Lk = p.Rk = hop * .4; p.lf = wipe * 1.4; p.le = .15 + wipe; p.lo = .12 + up * .35; s.reach = wipe; s.to = [.1 - clamp((x - .12) / .34) * .2, .1, .225]; if (up) { p.le += up * 1.35; p.lt -= up * .5; } // the fist on the hip
+    p.hp = -.12 - wipe * .1; p.hr = -wipe * .16 + up * .16; p.rf = up * 1.35; p.re = .15 + up * .85; p.ro = .12 + up * .22; p.fist = 1 + up * .25; p.long = .05 + up * .15; p.open = up * .55; p.ty = up * -.12; s.thumb = up;
+  },
+  // full speed, one hand on the cap. Everybody who runs with the toolbox runs like this
+  hurry(p, t, a, q, s) { A.run(p, t, a, q, s); const w = s.stride, k = sin(w); p.Lf = .2 + k * 1.15; p.Rf = .2 - k * 1.15; p.lift = abs(k) * .13 - .02; p.pitch = .24; p.tp = .04; p.hp = -.42; p.lf = 1.9; p.le = 1.5; s.reach = 1; s.to = [.14, .2 + abs(k) * .03, .1]; p.ty = k * .1; p.roll = k * .06; },
   // hands and feet follow the height, so a climber who stops hangs still; now and then one looks back and waves
   climb(p, t, a, q, s) { const w = a.y * 8 + q, k = sin(w), back = now_(t, 8, 1.6, q); p.lf = 2.55 + k * .5; p.rf = 2.55 - k * .5; p.le = .25 - k * .2 + .25; p.re = .25 + k * .2 + .25; p.lo = p.ro = .32; p.long = .3; p.Lf = .85 - k * .55; p.Rf = .85 + k * .55; p.Lk = 1.25 - k * .5; p.Rk = 1.25 + k * .5; p.Lo = p.Ro = .5; p.tr = k * .12; p.roll = -k * .06; p.hp = -.45; p.pitch = .05; p.lift = .03; p.rf += back * (2.6 - p.rf); p.ro += back * (.8 + sin(t * 12) * .3); p.re *= 1 - back; p.hy = -back * 1.1; p.tr -= back * .15; p.open = back * .8; },
   // every third one is a beginner with arms like a windmill, the others glide
@@ -248,7 +273,7 @@ function inTime(anim, E, at, t, s) {
 export const ANIMS = Object.keys(A); // every pose there is
 const SEATS = new Set(['desk', 'bench', 'chair', 'tdesk', 'table', 'sofa', 'piano', 'seat', 'carousel']);
 // On a seat right now? The simulation keeps the taken spot in agent.place
-const onSeat = a => a.seat ?? (a.anim !== 'walk' && a.anim !== 'run' && !!a.place && (a.place.seat || SEATS.has(a.place.thing.t)) && (a.place.thing.t === 'carousel' ? a.on && a.y > .15 : abs(a.x - a.place.x) + abs(a.z - a.place.z) < .08));
+const onSeat = a => a.seat ?? (a.anim !== 'repair' && a.anim !== 'fixed' && a.anim !== 'walk' && a.anim !== 'run' && !!a.place && (a.place.seat || SEATS.has(a.place.thing.t)) && (a.place.thing.t === 'carousel' ? a.on && a.y > .15 : abs(a.x - a.place.x) + abs(a.z - a.place.z) < .08));
 
 /* ---------- drawing ---------- */
 const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), EU = new THREE.Euler(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3(), col = new THREE.Color();
@@ -258,7 +283,7 @@ const joint = (to, parent, x, y, z, rx, ry, rz, order = 'YXZ', s = 1) => to.mult
 const lin = c => { col.set(calm(c)); return [col.r, col.g, col.b]; };
 
 // What a face does while its owner does something, when nothing better is known: eyes, brows, mouth
-const MOODS = { cheer: 'glad', clap: 'glad', listen: 'glad', jump: 'glad', slide: 'glad', sway: 'glad', wave: 'glad', swing: 'glad', hug: 'glad', carousel: 'glad', hammer: 'busy', kick: 'busy', tennis: 'busy', climb: 'busy', plane: 'busy', skate: 'glad', star: 'glad', bounce: 'busy', shoot: 'busy', pass: 'busy' };
+const MOODS = { cheer: 'glad', clap: 'glad', listen: 'glad', jump: 'glad', slide: 'glad', sway: 'glad', wave: 'glad', swing: 'glad', hug: 'glad', carousel: 'glad', hammer: 'busy', kick: 'busy', tennis: 'busy', climb: 'busy', plane: 'busy', skate: 'glad', star: 'glad', bounce: 'busy', shoot: 'busy', pass: 'busy', repair: 'busy', fixed: 'glad', clap: 'glad' };
 const MERRY = new Set(['lunch', 'play', 'thing', 'tag', 'ball', 'snow', 'party']); // lunch and play are fun for everybody. Queueing for a chair or eating a sandwich in class is not: the player can mend that
 const roleOf = a => a.kind === 'kid' ? 'kid' : a.look?.hat ? 'cook' : a.kind === 'rektor' ? 'rektor' : a.ref?.role || (a.kind === 'teacher' || a.kind === 'parent' ? a.kind : 'adult');
 
@@ -266,20 +291,21 @@ function colours(a) {
   const L = a.look || {}, t = person(L, roleOf(a)), kid = t.kid, winter = !!a.winter, coat = t.role === 'parent' || winter, c = {}, set = (v, ...n) => n.forEach(k => c[ID[k]] = lin(v)), on = [];
   const wear = (cond, ...n) => { if (cond) on.push(...n); }, skirt = L.skirt && !t.boss && !t.bib && !t.apron, legs = ['thighL', 'thighR', 'shinL', 'shinR'];
   set(L.skin || SKIN, 'head', 'foreL', 'foreR', 'handL', 'handR'); set(t.hairColor, 'quiff', 'crew', 'crop', 'bowl', 'side', 'long', 'bob', 'parted', 'curls', 'tail', 'pigs', 'buns', 'bun', 'beard', 'moustache', 'browL', 'browR');
-  set(t.hat ? C.white : L.shirt || C.blue, 'torso', 'armL', 'armR'); set(L.pants || C.dark, 'pelvis', 'skirt', 'bib', ...legs); set(C.dark, 'glasses', 'suit'); set(C.white, 'stripe', 'apron', 'hat'); set(t.star, 'star'); set(t.bag, 'bag', 'band', 'tie', 'ties', 'bike', 'pram'); set(kid ? t.shoe : t.boss ? C.rubber : C.woodDark, 'shoeL', 'shoeR'); set(C.flagYellow, 'helmet'); set(t.warm, 'scarf', 'beanie'); set(t.cuff, 'cuff'); set(C.white, 'pom'); set(t.coat, 'coat', 'front');
+  set(t.hat ? C.white : L.shirt || C.blue, 'torso', 'armL', 'armR'); set(t.pants, 'pelvis', 'skirt', 'bib', ...legs); set(C.dark, 'glasses', 'suit'); set(C.white, 'stripe', 'apron', 'hat'); set(t.star, 'star'); set(t.bag, 'bag', 'band', 'tie', 'ties', 'bike', 'pram'); set(kid ? t.shoe : t.boss ? C.rubber : C.woodDark, 'shoeL', 'shoeR'); set(C.flagYellow, 'helmet'); set(t.warm, 'scarf', 'beanie'); set(t.cuff, 'cuff'); set(C.white, 'pom'); set(t.coat, 'coat', 'front');
   if (L.shirt === '#ffffff' || L.shirt === C.white) set(C.red, 'stripe'); if (skirt) set(t.alt ? L.skin : C.white, ...legs); else if (kid && t.alt && !winter && t.top !== 'bib') set(L.skin, 'shinL', 'shinR'); // shorts
-  if (!kid && (t.alt || t.hat)) set(t.hat ? C.white : L.shirt, 'foreL', 'foreR'); if (t.role === 'washer') set(C.yellow, 'foreL', 'foreR', 'handL', 'handR'); if (t.kerchief) set(t.role === 'cleaner' ? C.orange : C.yellow, 'kerchief'); if (t.hat) set(C.red, 'scarf');
+  if (!kid && !t.cap && (t.alt || t.hat)) set(t.hat ? C.white : L.shirt, 'foreL', 'foreR'); if (t.role === 'washer') set(C.yellow, 'foreL', 'foreR', 'handL', 'handR'); set(C.yellow, 'kerchief'); set(W, 'cap'); set(L.shirt || C.blue, 'rollL', 'rollR'); set(L.skin || SKIN, 'thumb'); if (t.hat) set(C.red, 'scarf');
   if (t.boss) set(C.dark, 'torso', 'armL', 'armR', 'foreL', 'foreR', 'pelvis', ...legs); if (coat) set(t.coat, 'torso', 'armL', 'armR', 'foreL', 'foreR', 'pelvis'); if (winter) set(t.warm, 'handL', 'handR'); if (coat && (winter || !t.alt)) set(kid ? t.shoe : C.woodDark, 'shinL', 'shinR'); // boots
-  for (const k of ['suit', 'badge']) c[ID[k]] = [1, 1, 1];
-  const warm = t.beanie || winter && !t.hat, bare = !warm && !t.kerchief && !a.helmet && !t.hat; on.push(...GROUPS[0].parts, 'browL', 'browR');
+  for (const k of ['suit', 'badge', 'belt']) c[ID[k]] = [1, 1, 1];
+  const warm = t.beanie || winter && !t.hat && !t.cap, bare = !warm && !t.cap && !t.kerchief && !a.helmet && !t.hat; on.push(...GROUPS[0].parts, 'browL', 'browR');
   if (t.hair === 'tail') on.push('parted', 'tail', 'tie'); else if (t.hair === 'bun') { on.push('parted'); wear(bare, 'bun'); } else if (t.hair === 'pigs') on.push('parted', 'pigs', 'ties'); else if (t.hair === 'buns') { on.push('parted'); wear(bare, 'buns', ); } else on.push(bare || t.hair === 'long' || t.hair === 'bob' ? t.hair : 'crop');
   wear(t.beard, 'beard', 'moustache'); wear(t.moustache, 'moustache'); wear(t.glasses, 'glasses'); wear(t.band && bare, 'band'); wear(coat, 'coat', 'front'); wear(t.scarf || winter || t.hat, 'scarf'); wear(warm && !a.helmet, 'beanie', 'cuff', 'pom'); wear(t.boss && !winter, 'suit'); wear(a.helmet, 'helmet');
-  wear((a.apron || t.apron) && !winter, 'apron'); wear(t.hat, 'hat'); wear(t.kerchief && !warm, 'kerchief'); wear(skirt && !coat, 'skirt'); wear(t.role === 'teacher' && !coat, 'badge'); wear(t.bib && !coat, 'bib'); wear(t.top && !coat && !a.apron, t.top);
+  wear((a.apron || t.apron) && !winter, 'apron'); wear(t.hat, 'hat'); wear(t.kerchief && !warm, 'kerchief'); wear(t.cap && !a.helmet, 'cap'); wear(t.cap && !coat, 'belt', 'rollL', 'rollR'); wear(t.cap, 'thumb'); wear(skirt && !coat, 'skirt'); wear(t.role === 'teacher' && !coat, 'badge'); wear(t.bib && !coat, 'bib'); wear(t.top && !coat && !a.apron, t.top);
   return { c, on: new Set(on.map(n => ID[n])), kid, warm: winter, flat: bare ? 1 : .94, band: t.hair === 'bob' ? .985 : .945 }; // flat: a cap presses the hair down
 }
 
-const TILT = .22, DOWN = new THREE.Vector3(0, -1, 0), trunkM = new THREE.Matrix4(), shinM = new THREE.Matrix4(), ONBODY = ['torso', 'stripe', 'star', 'bib', 'apron', 'badge', 'suit', 'front', 'scarf'].map(n => ID[n]), HAIR = ['quiff', 'crew', 'crop', 'bowl', 'side', 'long', 'bob', 'parted', 'curls'].map(n => ID[n]), ONHEAD = ['head', 'pigs', 'buns', 'bun', 'ties', 'beard', 'moustache', 'glasses', 'hat', 'kerchief', 'beanie', 'cuff', 'pom', 'helmet'].map(n => ID[n]);
+const TILT = .22, DOWN = new THREE.Vector3(0, -1, 0), trunkM = new THREE.Matrix4(), shinM = new THREE.Matrix4(), ONBODY = ['torso', 'stripe', 'star', 'bib', 'apron', 'badge', 'suit', 'front', 'scarf', 'belt'].map(n => ID[n]), HAIR = ['quiff', 'crew', 'crop', 'bowl', 'side', 'long', 'bob', 'parted', 'curls'].map(n => ID[n]), ONHEAD = ['head', 'pigs', 'buns', 'bun', 'ties', 'beard', 'moustache', 'glasses', 'hat', 'kerchief', 'beanie', 'cuff', 'pom', 'helmet'].map(n => ID[n]);
 const put2 = (P, part, x, y, d, bend, c) => { joint(out, head, x, HY + y, surf(x, y) + .006, 0, d * .28, -d * bend); P.put(part, out, c[part]); };
+const STILL = new Set(['repair', 'fixed', 'point', 'wave', 'cheer', 'sweep']); // both hands are needed: the toolbox stands on the floor
 const DISTANT = 24; // camera this high above the ground: the simple figures
 export class People {
   constructor(scene, maxCount = 150) {
@@ -310,16 +336,16 @@ export class People {
       if (!s || s.look !== a.look || s.paint.warm !== !!a.winter) { s = { look: a.look, paint: colours(a), pose: null, stride: (a.phase || 0) * 9, x: a.x, z: a.z, anim: '', t0: time, q: ((a.phase || 0) * 97 + String(a.id).length) % TAU, tools: [], tail: 0, tool(name) { this.tools.push(ID[name]); } }; this.state.set(a.id, s); }
       s.seen = this.tick; const moved = Math.hypot(a.x - s.x, a.z - s.z); s.x = a.x; s.z = a.z;
       if (a.anim !== s.anim) { s.anim = a.anim; s.t0 = time; } s.age = time - s.t0; s.tools.length = 0; s.on = onSeat(a);
-      const B = s.build = BUILD[s.paint.kid ? 'kid' : 'big']; HIP = B.hip; LEG = B.leg; if (moved < 1.5) s.stride += moved * TAU / ((a.anim === 'run' ? 1.25 : .8) * (a.size || .85)); s.roll = ((s.roll || 0) + (moved < 1.5 ? moved : 0) / (WHEEL * (a.size || .85))) % TAU;
-      const T = this.T ||= {}; Object.assign(T, REST); const q = s.q, size = a.size || .85; if (s.on) seated(T, size, time, q); s.beat = undefined; const beat = a.place?.every && HIGH[a.anim]; (A[a.anim] || A.idle)(T, beat ? inTime(a.anim, a.place.every, a.place.at || 0, time, s) : time, a, beat ? 0 : q, s);
+      const B = s.build = BUILD[s.paint.kid ? 'kid' : 'big']; HIP = B.hip; LEG = B.leg; if (moved < 1.5) s.stride += moved * TAU / ((a.anim === 'run' || a.anim === 'hurry' ? 1.25 : .8) * (a.size || .85)); s.roll = ((s.roll || 0) + (moved < 1.5 ? moved : 0) / (WHEEL * (a.size || .85))) % TAU;
+      const T = this.T ||= {}; Object.assign(T, REST); const q = s.q, size = a.size || .85; if (s.on) seated(T, size, time, q); s.thumb = s.knock = s.reach = 0; const box = a.hand === 'toolbox', rush = s.rush = box && a.anim === 'run' || a.anim === 'hurry'; s.beat = undefined; const beat = a.place?.every && HIGH[a.anim]; (rush ? A.hurry : A[a.anim] || A.idle)(T, beat ? inTime(a.anim, a.place.every, a.place.at || 0, time, s) : time, a, beat ? 0 : q, s);
       if (a.floor && !s.on && a.anim !== 'walk' && a.anim !== 'run') { onGround(T, size, a.anim === 'raise' || a.anim === 'cheer' ? abs(sin(time * 6 + q)) * .035 : 0); T.dx = T.dz = T.pitch = T.roll = T.yaw = 0; } // on the rug: the legs stay crossed, whatever the arms do
       if (a.tray && !s.on) { T.lf = T.rf = .75; T.le = T.re = 1.0; T.lt = T.rt = .12; T.lo = T.ro = .02; T.ty = 0; }
       if (a.ball === 1 && (a.anim === 'walk' || a.anim === 'run' || a.anim === 'idle')) { T.lf = T.rf = 1; T.le = T.re = .95; T.lt = T.rt = .1; T.lo = T.ro = .04; T.ty = 0; }
       if (a.push && a.anim !== 'ride') { T.lf = T.rf = .62; T.le = T.re = .5; T.lo = T.ro = .03; T.lt = T.rt = -.02; T.ty = 0; T.long = .12; }
-      if (a.hand && (a.anim === 'walk' || a.anim === 'idle' || a.anim === 'run')) { const h = a.hand > 0 ? 'l' : 'r', kid = a.kind === 'kid'; T[h + 'f'] = .05; T[h + 'o'] = kid ? 1.25 : .42; T[h + 'e'] = kid ? .25 : .05; T[h + 't'] = 0; T.ty = 0; }
+      if (box) { if (!STILL.has(a.anim)) { T.rf = T.rf * .25 + .05; T.re = .05; T.ro = .34; T.rt = 0; } } else if (a.hand && (a.anim === 'walk' || a.anim === 'idle' || a.anim === 'run')) { const h = a.hand > 0 ? 'l' : 'r', kid = a.kind === 'kid'; T[h + 'f'] = .05; T[h + 'o'] = kid ? 1.25 : .42; T[h + 'e'] = kid ? .25 : .05; T[h + 't'] = 0; T.ty = 0; }
       if (T.eye === 1 && now_(time, 3.4, .16, q)) T.eye = .08;
       const p = s.pose ||= { ...T }, k = 1 - Math.exp(-dt * 17); for (const key of KEYS) p[key] += (T[key] - p[key]) * k;
-      s.gaze = (s.gaze || 0) + ((a.gaze || 0) - (s.gaze || 0)) * (1 - Math.exp(-dt * 7)); this.row = n; this.at = n * ROW * 4; this.data.fill(0, this.at, this.at + ROW * 4); this.figure(a, p, s, size, time); n++;
+      s.grab = (s.grab || 0) + (s.reach - (s.grab || 0)) * k; s.gaze = (s.gaze || 0) + ((a.gaze || 0) - (s.gaze || 0)) * (1 - Math.exp(-dt * 7)); this.row = n; this.at = n * ROW * 4; this.data.fill(0, this.at, this.at + ROW * 4); this.figure(a, p, s, size, time); n++;
       if (a.anim !== 'climb' && a.anim !== 'swing' && a.anim !== 'slide' && a.anim !== 'passenger') dark.push([a.x, a.y, a.z, (a.anim === 'ride' ? .3 : .3 * B.tx) * size, (a.anim === 'ride' ? 1 : .26) * size, a.rot]);
     }
     if (this.tick % 300 === 0) for (const [id, s] of this.state) if (this.tick - s.seen > 300) this.state.delete(id);
@@ -355,26 +381,38 @@ export class People {
     joint(chest, hip, 0, .015, 0, p.tp, p.ty, p.tr); m2.makeScale(...body); trunkM.multiplyMatrices(chest, m2); for (const n of ONBODY) put(n, trunkM); if (a.bag) this.put(ID.bag, trunkM, c[ID.bag]);
     joint(head, chest, 0, .325 * B.ty, .012, p.hp - (s.on && a.rot && cos(a.rot) < -.5 ? 0 : TILT), clamp(p.hy * (1 - min(1, abs(s.gaze))) + s.gaze, -1.3, 1.3), p.hr, 'YXZ', hs); for (const n of ONHEAD) put(n, head);
     const grown = (part, f) => { if (!has(part)) return; m2.makeScale(f, f, f).setPosition(0, HY * (1 - f), 0); put(part, out.multiplyMatrices(head, m2)); }; for (const n of HAIR) grown(n, s.paint.flat); grown(ID.band, s.paint.band);
-    if (has(ID.tail)) { s.tail += ((p.lift * 5 + sin(s.stride) * .25 - p.hp * .8) - s.tail) * .2; joint(out, head, 0, HY + .09, -.215, s.tail + .1, 0, sin(s.stride) * .2); put(ID.tail, out); put(ID.tie, out); }
+    if (has(ID.cap)) { const f = s.fly = (s.fly || 0) + ((s.rush ? .055 + abs(sin(s.stride)) * .05 : 0) - (s.fly || 0)) * .3; joint(out, head, 0, f, -f * .5, -f * 3.2, 0, sin(s.stride) * f); put(ID.cap, out); }
+    if (has(ID.tail)) { s.tail += ((p.lift * 5 + sin(s.stride) * .25 - p.hp * .8) - s.tail) * .2; joint(out, head, 0, HY + (has(ID.cap) ? -.07 : .09), -.215, s.tail + .1, 0, sin(s.stride) * .2); put(ID.tail, out); put(ID.tie, out); }
     this.look(a, p, s, time, c);
     for (const [i, d, f, u, t, e] of [[0, 1, p.lf, p.lo, p.lt, p.le], [1, -1, p.rf, p.ro, p.rt, p.re]]) {
       const up = clamp((f - 1.75) / .7), wideUp = u + max(0, (kid ? .5 : .34) - u * .7) * up; // arms go up beside the big head, not through it
       joint(out, chest, d * .148 * B.tx, .262 * B.ty, 0, 0, -d * t, 0); m2.makeRotationFromEuler(EU.set(-f, 0, d * wideUp, 'XZY')); out.multiply(m2); const wide = i ? 1 + (p.fist - 1) * .45 : 1; m2.makeScale(wide, B.arm + p.long, wide); out.multiply(m2); put(i ? ID.armR : ID.armL, out);
-      const mate = a.hand && (a.hand > 0) === !i && (a.anim === 'walk' || a.anim === 'idle' || a.anim === 'run') && (kid ? a.parent : a.kid);
+      const roll = i ? ID.rollR : ID.rollL; if (has(roll)) put(roll, out);
+      const mate = a.hand && a.hand !== 'toolbox' && (a.hand > 0) === !i && (a.anim === 'walk' || a.anim === 'idle' || a.anim === 'run') && (kid ? a.parent : a.kid);
       if (mate) { // hand in hand: both arms reach for the same point between the two
         P3.set(d * .148 * B.tx, .262 * B.ty, 0).applyMatrix4(chest); S3.set(a.x + (mate.x - a.x) * (kid ? .52 : .48), a.y + .5, a.z + (mate.z - a.z) * (kid ? .52 : .48)).sub(P3); const far = S3.length(); Q.setFromUnitVectors(DOWN, S3.divideScalar(far)); out.compose(P3, Q, S3.set(size, size * clamp(far / (.295 * size), .7, 1.7), size)); put(i ? ID.armR : ID.armL, out);
         joint(hands[i], out, 0, -ARM, 0, 0, 0, 0); put(i ? ID.foreR : ID.foreL, hands[i]); put(i ? ID.handR : ID.handL, hands[i]); continue;
       }
-      const H = hands[i]; joint(H, out, 0, -ARM, 0, -e, 0, 0); put(i ? ID.foreR : ID.foreL, H); if (i && p.fist > 1.01) { const g = p.fist / (1 + (p.fist - 1) * .45); m2.makeScale(g, 1, g); put(ID.handR, out.multiplyMatrices(H, m2)); } else put(i ? ID.handR : ID.handL, H); m2.makeTranslation(0, -.15, .012); H.multiply(m2);
+      const H = hands[i]; joint(H, out, 0, -ARM, 0, -e, 0, 0);
+      if (!i && s.grab > .02) { // the left hand goes to a place on the head, s.to; the elbow points outwards
+        S3.fromArray(s.to); S3.y += HY; S3.applyMatrix4(head); const T = P3.set(0, -.15, 0).applyMatrix4(H).lerp(S3, s.grab).clone(), S = P3.set(.148 * B.tx, .262 * B.ty, 0).applyMatrix4(chest).clone(), E = S.clone().lerp(T, .5), k = B.arm * size, far = S.distanceTo(T), side = S3.set(1, -.35, 0).transformDirection(chest), l = max(.15 * k, far * .52); E.addScaledVector(side, Math.sqrt(max(0, l * l - far * far / 4)));
+        for (const [m, a, b] of [[out, S, E], [H, E, T]]) { const d = a.distanceTo(b); Q.setFromUnitVectors(DOWN, S3.subVectors(b, a).divideScalar(d)); m.compose(a, Q, S3.set(size, d / .15, size)); } put(ID.armL, out); put(ID.rollL, out);
+      } put(i ? ID.foreR : ID.foreL, H); if (i && p.fist > 1.01) { const g = p.fist / (1 + (p.fist - 1) * .45); m2.makeScale(g, 1, g); put(ID.handR, out.multiplyMatrices(H, m2)); } else put(i ? ID.handR : ID.handL, H); m2.makeTranslation(0, -.15, .012); H.multiply(m2);
     }
     for (const [i, d, f, u, k] of [[0, 1, p.Lf, p.Lo, p.Lk], [1, -1, p.Rf, p.Ro, p.Rk]]) { joint(out, hip, d * .073 * B.tx, 0, 0, -f, 0, d * u, 'XZY'); joint(shinM, out, 0, -LEG, 0, k, 0, 0); m2.makeScale(1, LEG / .2, 1); put(i ? ID.thighR : ID.thighL, out.multiply(m2)); m2.makeScale(1, (SHIN - .045) / .17, 1); put(i ? ID.shinR : ID.shinL, out.multiplyMatrices(shinM, m2)); m2.makeTranslation(0, -SHIN, 0); put(i ? ID.shoeR : ID.shoeL, out.multiplyMatrices(shinM, m2)); }
     if (a.tray) { if (s.on) { m2.makeScale(1 / size, 1 / size, 1 / size).setPosition(0, .53 / size, .43 / size); out.multiplyMatrices(root, m2); } else joint(out, hip, 0, .16, .25, 0, 0, 0); this.put(ID.tray, out); this.put(ID[a.tray] ?? ID.soup, out); }
+    if (a.hand === 'toolbox') { // hangs from the fist, always upright; on the floor it jumps a little at every blow
+      if (STILL.has(a.anim)) joint(out, root, -.36, .25 + (s.knock || 0) * .05, .02, 0, .35, 0); else { P3.setFromMatrixPosition(hands[1]); out.compose(P3, Q.setFromEuler(EU.set(sin(s.stride) * (a.anim === 'idle' ? 0 : s.rush ? .45 : .16), turn, 0, 'YXZ')), S3.set(size, size, size)); }
+      this.put(ID.toolbox, out);
+    }
+    if (s.thumb > .1 && has(ID.thumb)) { P3.setFromMatrixPosition(hands[1]); const f = size * 1.6 * s.thumb; out.compose(P3, Q.setFromEuler(EU.set(0, turn, 0)), S3.set(f, f, f)); put(ID.thumb, out); }
     if (a.ball) this.throwBall(a, s, size, time);
     for (const t of s.tools) {
       if (t === ID.mop) joint(out, root, s.mop * .2, 0, .36 + abs(s.mop) * -.04, -.32, s.mop * .3, -s.mop * .18);
       else if (t === ID.plate) joint(out, hands[0], -.02, -.05, .03, .9, 0, 0);
       else if (t === ID.plane) joint(out, hands[1], 0, -.02, .04, -PI / 2 + .3, 0, 0, 'YXZ', 1.9);
       else if (t === ID.pointer) joint(out, hands[1], 0, 0, 0, 1.15, 0, 0);
+      else if (a.anim === 'repair') joint(out, hands[1], 0, 0, 0, 0, 0, 0, 'YXZ', 1.35);
       else out.copy(hands[1]);
       this.put(t, out);
     }

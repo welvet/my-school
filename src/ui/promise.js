@@ -7,8 +7,8 @@ export function promise() {
   L.load(L.newState({ all: true, litter: 'none' })); L.s.money = 1e6; L.addFloor(0, 11, 5, 17, 12);
   for (let i = 0; i < 90 && !L.wallsDone(0); i++) { const m = L.missingWalls(0)[0]; L.addWall(0, m.x + .5 + m.dx / 2, m.z + .5 + m.dz / 2); } L.addDoor(20.5, 17);
   for (const [t, x, z, w, h] of ROOMS) {
-    const q = L.addRoom(t, 0, x, z, w, h); if (!q.ok) continue; const r = L.s.rooms.find(r => r.id === q.id), up = z < 9; L.addWallThing('door', 0, up ? x + w / 2 : x + .5, up ? z + h - .1 : z + .1); for (const k of [1.5, w - 1.5]) L.addWallThing('window', 0, x + k, up ? z + .1 : z + h - .1);
-    if (t === 'canteen') { L.addItem('table', 0, x + 1, z + 1); L.addItem('table', 0, x + 1, z + 3); continue; }
+    const q = L.addRoom(t, 0, x, z, w, h); if (!q.ok) continue; const r = L.s.rooms.find(r => r.id === q.id), up = z < 9; L.addWallThing('door', 0, t === 'canteen' ? x + w - .5 : up ? x + w / 2 : x + .5, up ? z + h - .1 : z + .1); for (const k of [1.5, w - 1.5]) L.addWallThing('window', 0, x + k, up ? z + .1 : z + h - .1);
+    if (t === 'canteen') { L.addItem('basin', 0, x + 1, z); L.addItem('table', 0, x, z + 2); L.addItem('table', 0, x, z + 4); continue; }
     L.addItem('board', 0, x + 2, z); L.addItem('tdesk', 0, x + 4, z); for (const i of w > 5 ? [0, 2, 4] : [0, 2]) for (const j of [2, 3]) L.addItem('desk', 0, x + i, z + j);
     const c = L.openClass(r, 1 + L.s.classes.length); if (c) { c.plan = c.plan.map(() => ({ k: 'play' })); c.happy = 90; }
   }
