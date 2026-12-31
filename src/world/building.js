@@ -260,7 +260,8 @@ export function createBuilding(scene) {
   // what the held thing changes in the walls: mostly nothing, then nothing is built anew
   const wallSig = f => { if (held?.f !== f) return 0; const a = onWalls(f, null), r = []; for (const [k, v] of onWalls(f)) { const o = a.get(k); if (v.high > Math.max(SIDE, o?.high || 0) || v.high > Math.max(IN, o?.high || 0) || v.t !== (o?.t ?? null)) r.push(k, v.high, v.t); } return r.length ? r : 0; };
   const south = f => [...L.s.wall, ...held?.dz > 0 && !held.bad ? [held] : []].filter(w => w.f === f && w.dz > 0 && w.id !== lifted);
-  const signSig = f => JSON.stringify([L.s.rooms.filter(r => r.f === f).map(r => [r.id, r.cells, r.door, L.classOf(r) && L.className(L.classOf(r))]), f ? 0 : L.s.doors, south(f).map(w => [w.t, w.x, w.z])]);
+  const boards = f => L.s.items.filter(i => i.f === f && i.id !== lifted && ITEMS[i.t].hang && !i.rot); // on a north wall
+  const signSig = f => JSON.stringify([boards(f).map(i => [i.t, i.x, i.z]), L.s.rooms.filter(r => r.f === f).map(r => [r.id, r.cells, r.door, L.classOf(r) && L.className(L.classOf(r))]), f ? 0 : L.s.doors, south(f).map(w => [w.t, w.x, w.z])]);
   function signs(l, kind, f) {
     const k = kind + signSig(f); if (l.signSig === k) return; l.signSig = k; const old = new Map(l.signs.children.map(m => [m.name, m.userData.born])); l.signs.clear(); const y = f * FH;
     // Hangs on the wall whose face is at z, its upper edge at high. x: where it begins, dir: to which side it goes from there (0 = both). wide, tall: the room it has
@@ -268,7 +269,10 @@ export function createBuilding(scene) {
     if (kind === 'cut') for (const r of L.s.rooms) if (r.f === f && r.type !== 'stairs') {
       const c = L.classOf(r), text = c ? L.className(c) : LABEL[r.type]; if (!text) continue; const style = [P.cream, P.dark, c ? P.red : P.wood], h = c ? .56 : .46, name = 'r' + r.id + text;
       // It hangs on a south wall of the room, beside the door, on the side where nobody is hidden by it.
-      const runs = [], hung = new Set(south(f).filter(w => !THINGS[w.t].through).flatMap(w => L.wallPieces(w).map(p => p.x + ',' + p.z))); for (let z = r.z; z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x++) { if (!L.inRoom(r, x, z) || L.inRoom(r, x, z + 1)) continue; const kind = !L.isFloor(f, x, z + 1) ? hung.has(x + ',' + z) ? 'hung' : 'out' : L.roomAt(f, x, z + 1) ? 'room' : hung.has(x + ',' + z) ? 'hung' : 'hall', q = runs.at(-1), door = r.door && r.door.dz > 0 && r.door.x === x && r.door.z === z; if (q && !door && !q.door && q.z === z && q.x1 === x && q.kind === kind) q.x1++; else runs.push({ x0: x, x1: x + 1, z, kind, door }); }
+      const runs = [], hung = new Set(south(f).filter(w => !THINGS[w.t].through).flatMap(w => L.wallPieces(w).map(p => p.x + ',' + p.z)));
+      // what hangs on the north wall of the next room stands up in front of this one: the sign steps aside
+      for (const i of boards(f)) for (let x = i.x; x < i.x + L.dims(i.t, i.rot)[0]; x++) { hung.add(x + ',' + (i.z - 1)); hung.add(x + ',' + (i.z - 2)); }
+      for (let z = r.z; z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x++) { if (!L.inRoom(r, x, z) || L.inRoom(r, x, z + 1)) continue; const kind = !L.isFloor(f, x, z + 1) ? hung.has(x + ',' + z) ? 'hung' : 'out' : L.roomAt(f, x, z + 1) ? 'room' : hung.has(x + ',' + z) ? 'hung' : 'hall', q = runs.at(-1), door = r.door && r.door.dz > 0 && r.door.x === x && r.door.z === z; if (q && !door && !q.door && q.z === z && q.x1 === x && q.kind === kind) q.x1++; else runs.push({ x0: x, x1: x + 1, z, kind, door }); }
       const D = r.door, good = runs.filter(q => (q.kind === 'hall' || q.kind === 'out') && !q.door), near = q => (D ? Math.max(q.x0 - D.x - 1, D.x - q.x1, 0) + Math.abs(q.z - D.z) : 0) - Math.min(4, q.x1 - q.x0) - q.z * .1, q = good.sort((a, c) => near(a) - near(c))[0];
       if (q) { const right = D ? D.x < (q.x0 + q.x1) / 2 : true, out = q.kind === 'out'; add(name, text, h, right ? q.x0 + .2 : q.x1 - .2, right ? 1 : -1, y + (out ? FRONT : IN) - .1, q.z + 1 + (out ? W : T / 2) + .05, q.x1 - q.x0 - .4, out ? .52 : .7, ...style); }
       else { const e = D || { x: runs[0].x0, z: runs[0].z, dx: 0, dz: 1 }; add(name, text, h, e.x + .5 + e.dx * .5, 0, y + 1.72, e.z + .5 + e.dz * .5 + .2, 2, .5, ...style); } // another room begins right there: over the door instead

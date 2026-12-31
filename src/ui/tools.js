@@ -1,11 +1,11 @@
 // The mouse on the world: drawing, putting, erasing, clicking on people and rooms. And the arrow keys.
 import { missing } from './go.js';
 import { ROOMS, ITEMS, OUT } from '../data.js';
-import { G, floorNow, paused, aim, lookAt, moved, halt, zoomBy, homeRoom } from './game.js'; import { drawRing } from './ring.js';
+import { G, floorNow, paused, aim, moved, zoomBy, homeRoom, showSpot } from './game.js'; import { drawRing } from './ring.js';
 import { el, coins, icon, put, btn } from './dom.js';
 import { play } from './sound.js';
 import { thumb } from './parts.js';
-import { act, toast, hush, sure } from './actions.js';
+import { act, toast, hush, sure, again } from './actions.js';
 import * as D from './draft.js';
 // Everything of the yard is put here, a path cell by cell too.
 const putOut = (k, p) => done(L.addOut(k, p.x, p.z, p.rot), 'put');
@@ -20,7 +20,7 @@ export function pickTool(tool, k) {
   if (G.tool?.tool === tool && G.tool.key === k) return drop(); G.draft = press = null;
   if (G.world.view === 'out' || (tool === 'out' || tool === 'door') && G.world.view !== 0) G.world.setView(0);
   G.tool = { tool, key: k }; G.rot = G.sel = null; drag = null; key = ''; idle = 0;
-  if (OUT[k]?.road) lookAt(22, 30, 40);
+  if (OUT[k]?.road) G.aimed = true; if (tool !== 'floor') G.after = null;
 }
 
 // The wall face nearest to the mouse on the screen: a face looking at us by its middle, one looking away by the floor in front of it.
@@ -55,9 +55,13 @@ export function turn() {
   for (let i = 1; i < 4; i++) { const r = ((t.rot || 0) + i) % 4, [a, b] = L.dims(t.t, t.rot), [w, d] = L.dims(t.t, r); for (const [x, z] of [[t.x, t.z], [t.x + Math.round((a - w) / 2), t.z + Math.round((b - d) / 2)]]) if (L.movePlan(t.id, t.f || 0, x, z, r).ok && L.moveThing(t.id, t.f || 0, x, z, r).ok) { play('put'); G.dirty = true; key = ''; if (T) G.rot = r; return; } }
   play('no'); toast('Тут мало места');
 }
-function drawTurner() { // the big round button above the thing that was clicked or moved
+let menuWas = '';
+const menu = () => [G.tray, G.panel, G.tab, G.room, G.group, G.world.view, G.sim.clock.on].join();
+const choose = id => { G.sel = id; menuWas = ''; }; // clicked: its room may open in the same moment
+function drawTurner() { // the big round button above the thing that was clicked or moved: only while that thing is seen, and not after another menu
+  const now = menu(); if (!G.sel || !menuWas) menuWas = now; else if (menuWas !== now) G.sel = null;
   const t = !G.tool && !carry && !drag && !pan?.moved && !G.panel && G.world.view !== 'out' && placed(G.sel); if (!t || !canTurn(t.t) || (t.f || 0) !== floorNow()) return turner.style.display = 'none';
-  const [w] = L.dims(t.t, t.rot), q = G.world.toScreen(t.x + w / 2, floorNow() * 2.2 + 1.2, t.z); turner.style.display = 'block'; turner.style.transform = `translate(${q.px}px,${Math.max((G.top || 0) + 90, q.py - 14)}px) translate(-50%,-100%)`; put(turner, btn('turn', 'round', icon.turn));
+  const [w, d] = L.dims(t.t, t.rot), y = floorNow() * 2.2, q = G.world.toScreen(t.x + w / 2, y + 1.2, t.z), on = G.world.toScreen(t.x + w / 2, y, t.z + d / 2); if (on.px < 0 || on.px > innerWidth || on.py < (G.top || 0) || on.py > document.querySelector('.tray').offsetTop) return turner.style.display = 'none'; turner.style.display = 'block'; turner.style.transform = `translate(${q.px}px,${Math.max((G.top || 0) + 90, q.py - 14)}px) translate(-50%,-100%)`; put(turner, btn('turn', 'round', icon.turn));
 }
 function makePlan(g) {
   const { tool, key: k } = G.tool, f = floorNow();
@@ -82,10 +86,10 @@ function commit(g) {
   if (tool === 'wall') done(L.addWall(f, g.wx, g.wz), 'build') && L.wallsDone(f) && drop();
   if (tool === 'door') done(L.addDoor(g.wx, g.wz), 'build') && drop();
   // One wants many desks but only one board: what one wants many of stays in the hand, the last one that a room needed leaves it.
-  const n = L.s.id, t0 = tool === 'item' || tool === 'hang' ? L.roomAt(f, p.x, p.z) : null, lack = r => r && (k === 'door' ? L.doorsOf(r).length < 1 : L.have(r, k) < (ROOMS[r.type].need[k] || 0)), was = lack(t0), stays = r => (ITEMS[k] || OUT[k])?.many && !(was && !lack(r) && G.tray === 'room' && G.tab === 'need');
+  const n = L.s.id, t0 = tool === 'item' || tool === 'hang' ? L.roomAt(f, p.x, p.z) : null, lack = r => r && (k === 'door' ? L.doorsOf(r).length < 1 : L.have(r, k) < (L.needs(r)[k] || 0)), was = lack(t0), stays = r => (ITEMS[k] || OUT[k])?.many && !(was && !lack(r) && G.tray === 'room' && G.tab === 'need');
   if (tool === 'item' && done(L.addItem(k, f, p.x, p.z, p.rot), 'put')) { G.sel = n; G.near = t0?.id || G.near; if (!stays(t0)) drop(true); return; }
   if (tool === 'hang') { if (done(L.addWallThing(k, f, p.px, p.pz), 'put')) { G.near = t0?.id || G.near; if (!stays(t0)) drop(true); } return; }
-  if (tool === 'out' && putOut(k, p) && ((G.sel = n), true) && !OUT[k].many) drop(true);
+  if (tool === 'out' && putOut(k, p)) { G.sel = n; if (!OUT[k].many) drop(true); const o = L.s.out.find(o => o.id === n); if (o) { const [w, h] = L.dims(o.t, o.rot); showSpot(o.x + w / 2, o.z + h / 2, w, h); } return; }
   if (p.lost) return done(p);
   if (tool === 'erase' && L.asksFirst(p)) { const list = drag?.what && drag.list, what = drag?.what; return sure(p, () => { const r = list ? L.eraseMany(f, list, what) : L.erase(f, p.x, p.z); if (r.ok) { play('erase'); G.dirty = true; oops(); } }); }
   if (p.what === 'litter') return pickLitter(p.id);
@@ -121,7 +125,7 @@ export const cancelPull = () => { if (!press) return false; G.draft = press.was;
 // «Построить»: the only press that pays.
 export function buildDraft() {
   const d = G.draft; if (!d) return; const size = d.sides, q = G.world.toScreen(d.x + d.w / 2, d.f * 2.2, d.z + d.h / 2), r = D.build(d); if (!r.ok) { play('no'); G.world.nope?.(); return; }
-  if (r.cost > 0) G.spend = { x: q.px, y: q.py }; done(r, 'build'); G.near = r.id || G.near; drop(); if (size) act.sized(d.id);
+  if (r.cost > 0) G.spend = { x: q.px, y: q.py }; if (r.cost < 0) G.gift = { n: -r.cost, t: performance.now() }; done(r, 'build'); if (d.type === 'floor' && G.after) G.hint = G.after; G.near = r.id || G.near; drop(); if (size) act.sized(d.id);
 }
 function drawGrips(on) { // four round yellow corners, always the same size on the screen
   if (!grips.length) grips = CORNERS.map(() => el('grip')); const d = G.draft, show = on && d.type !== 'stairs' && !d.join && press?.what !== 'new', h = show && (press || under());
@@ -150,7 +154,6 @@ function letGo(ok) { // over a bad place the thing stays in the hand; the next c
 
 export function initTools(canvas) {
   cv = canvas; tag = el('tag'); hand = el('hand'); hand.innerHTML = icon.hand; turner = el('turner');
-  addEventListener('mousedown', halt, true); addEventListener('wheel', halt, { capture: true, passive: true });
   const at = e => { m.px = e.clientX; m.py = e.clientY; m.over = e.target === cv; };
   addEventListener('mousemove', e => {
     at(e); if (drag?.list) rub(); if (!pan) return; if (!pan.moved && !G.tool && Math.hypot(e.clientX - pan.x0, e.clientY - pan.y0) > 6 && lift(e)) return;
@@ -160,7 +163,7 @@ export function initTools(canvas) {
   // A mark above a room lets a drag through to what is under it; a plain click still presses the mark.
   addEventListener('mousedown', e => { if (!e.button && !G.tool && e.target.closest?.('.mark')) { at(e); pan = { px: m.px, py: m.py, x0: m.px, y0: m.py }; } });
   cv.addEventListener('mousedown', e => {
-    at(e); if (paused()) { if (G.started) act.back(); return; } if (carry && !e.button) return; if (e.button === 2) return carry ? letGo(false) : cancelPull() ? 0 : drag ? (drag = null, key = '') : act.back();
+    at(e); if (e.button === 0 && again(e)) return; if (paused()) { if (G.started) act.back(); return; } if (carry && !e.button) return; if (e.button === 2) return carry ? letGo(false) : cancelPull() ? 0 : drag ? (drag = null, key = '') : act.back();
     if (e.button) return; const g = G.world.ground(m.px, m.py);
     if (!G.tool) return pan = { px: m.px, py: m.py, x0: m.px, y0: m.py }; if (!g) return; if (drawn(G.tool)) return takeUp(g);
     const erase = G.tool.tool === 'erase'; if (erase && rest && performance.now() < rest.t && Math.hypot(m.px - rest.px, m.py - rest.py) < 14) return; // a second click in the same place would take what lies behind
@@ -208,7 +211,7 @@ function look() { // a click without a tool
   const h = G.world.hit(m.px, m.py); if (h?.kind === 'out') answer(h.id); if (!h?.kind) { G.sel = null; return; }
   if (h.kind === 'agent') { play('hop'); G.sim.hop(h.id); act.think(h.id); }
   else if (h.kind === 'litter') pickLitter(h.id);
-  else { G.sel = h.kind === 'item' || h.kind === 'out' ? h.id : null; const id = h.room?.id ?? h.room ?? (h.kind === 'room' ? h.id : null), r = L.s.rooms.find(q => q.id === id); if (r && r.type !== 'stairs') { play('click'); act.room(r.id); } }
+  else { choose(h.kind === 'item' || h.kind === 'out' ? h.id : null); const id = h.room?.id ?? h.room ?? (h.kind === 'room' ? h.id : null), r = L.s.rooms.find(q => q.id === id); if (r && r.type !== 'stairs') { play('click'); act.room(r.id); } }
 }
 
 /* ---------- the finger that shows how ---------- */
@@ -216,15 +219,22 @@ let spot = null, spotKey = '';
 function search() { // a place where the chosen thing fits
   const { tool, key: k } = G.tool, f = floorNow(), mid = l => l.sort((a, b) => a.x - b.x)[l.length >> 1];
   if (tool === 'floor') {
-    if (!f) return L.cells(f) ? null : { x: 15, z: 8, to: { x: 29, z: 18 } }; // on a storey: over the whole storey below
+    if (!f && !L.cells(f)) return { x: 15, z: 8, to: { x: 29, z: 18 } };
+    if (L.cells(f)) { // more floor: beside the school, so large that a good room and a way to it fit
+      const c = Object.keys(L.s.floors[f].cells).map(k => k.split(',').map(Number)), X = c.map(q => q[0]), Z = c.map(q => q[1]), [a, b, n, m] = [Math.min(...X), Math.max(...X) + 1, Math.min(...Z), Math.max(...Z) + 1], R = ROOMS[G.after?.[1] || aim()[1]] || L.task()?.point?.[0] === 'rooms' && ROOMS[L.task().point[1]] || ROOMS.class, [p, q] = R.good.map(e => e + 2);
+      for (const [w, h] of [[p, q], [p - 1, q - 1], [4, 4]]) { let one = null; const put = (x, z) => { const r = one || x < 0 || z < 0 ? null : L.floorPlan(f, x, z, w, h); if (r?.ok || r?.poor) one = { x: x + .5, z: z + .5, to: { x: x + w - .5, z: z + h - .5 } }; }; for (let z = n; z <= m - 3; z++) { put(b, z); put(a - w, z); } for (let x = a; x <= b - 3; x++) { put(x, m); put(x, n - h); } if (one) return one; }
+      return null;
+    } // on a storey: over the whole storey below
     const c = Object.keys(L.s.floors[f - 1].cells).map(k => k.split(',').map(Number)), X = c.map(q => q[0]), Z = c.map(q => q[1]); return { x: Math.min(...X) + .5, z: Math.min(...Z) + .5, to: { x: Math.max(...X) + .5, z: Math.max(...Z) + .5 } };
   }
   if (tool === 'wall') { const l = L.missingWalls(f), e = mid(l.filter(e => e.dz > 0)) || l[0]; return e && { x: e.x + .5 + e.dx / 2, z: e.z + .5 + e.dz / 2 }; }
   if (tool === 'door') { const e = mid(L.perimeter(0).filter(e => e.dz > 0 && L.doorPlan(e.x + .5, e.z + 1).ok)); return e && { x: e.x + .5, z: e.z + 1 }; }
-  if (tool === 'room') { const c = Object.keys(L.s.floors[f]?.cells || {}).map(c => c.split(',').map(Number)); for (const [w, h] of [ROOMS[k].good, ROOMS[k].min]) for (const [x, z] of c) if (L.isFloor(f, x + w - 1, z + h - 1) && !L.roomAt(f, x, z)) { const p = L.roomPlan(k, f, x, z, w, h); if ((p.ok || p.poor) && !p.grow) return k === 'stairs' ? { x: x + 1, z: z + 1.5 } : { x: x + .5, z: z + .5, to: { x: x + w - .5, z: z + h - .5 } }; } }
-  if (tool === 'item') { const D = ITEMS[k]; const own = homeRoom(); for (const r of own ? [own, ...L.s.rooms] : L.s.rooms) if (r.f === f && (!D.rooms || D.rooms.includes(r.type)) && L.have(r, k) < (ROOMS[r.type].need[k] || 0)) for (let z = r.z + (['desk', 'chair', 'bench'].includes(k) ? 2 : k === 'ring' ? 1 : 0); z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x += k === 'desk' ? 2 : 1) { const p = L.itemPlan(k, f, x, z); if (p.ok) return { x: p.x + D.w / 2, z: p.z + D.d / 2 }; } }
+  if (tool === 'room') { const c = Object.keys(L.s.floors[f]?.cells || {}).map(c => c.split(',').map(Number)); const [gw, gh] = ROOMS[k].good, [mw, mh] = ROOMS[k].min; for (const [w, h] of k === 'stairs' ? [[gw, gh]] : [[gw, gh], [gh, gw], [mw, mh], [mh, mw]]) for (const [x, z] of c) if (L.isFloor(f, x + w - 1, z + h - 1) && !L.roomAt(f, x, z)) { const p = L.roomPlan(k, f, x, z, w, h); if ((p.ok || p.poor) && !p.grow) return k === 'stairs' ? { x: x + 1, z: z + 1.5 } : { x: x + .5, z: z + .5, to: { x: x + w - .5, z: z + h - .5 } }; } }
+  if (tool === 'item') { const D = ITEMS[k], own = homeRoom(), lacks = r => !own || missing(r)?.[1] !== k || L.have(r, k) < (L.needs(r)[k] || 0);
+    for (const all of [false, true]) for (const r of own ? [own] : L.s.rooms) if (r.f === f && (!D.rooms || D.rooms.includes(r.type)) && lacks(r)) for (let z = r.z + (all ? 0 : ['desk', 'chair', 'bench'].includes(k) ? 2 : k === 'ring' ? 1 : 0); z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x += k === 'desk' && !all ? 2 : 1) { const p = L.itemPlan(k, f, x, z); if (p.ok && L.inRoom(r, p.x, p.z)) return { x: p.x + D.w / 2, z: p.z + D.d / 2 }; }
+    return null; }
   if (tool === 'hang') { const b = L.spot('hang', k, f), q = b && b.z % 1; return b && { x: b.x, z: b.z, y: q < .2 ? 1 : q > .8 ? .2 : .8 }; }
-  if (tool === 'out') { const D = OUT[k], c = G.world.ground(innerWidth / 2, innerHeight * .45); let b = null, bd = 1e9; const near = (x, z) => { for (let i = x - 1; i <= x + D.w; i++) for (let j = z - 1; j <= z + D.d + 3; j++) if (L.isFloor(0, i, j)) return true; }, seen = (x, z) => { const q = G.world.toScreen(x + D.w / 2, 0, z + D.d / 2); return q.px > 60 && q.px < innerWidth - 110 && q.py > 120 && q.py < innerHeight * .7; }; for (let z = D.road ? 26 : 2; z < 28; z += 2) for (let x = 2; x < L.GX - D.w; x += 2) { const d = Math.hypot(x - c.wx, z - c.wz); if (d < bd && (D.road || !near(x, z) && seen(x, z)) && L.outPlan(k, x, z).ok) { bd = d; const p = L.outPlan(k, x, z); b = { x: p.x + D.w / 2, z: p.z + D.d / 2 }; } } return b; }
+  if (tool === 'out') { const D = OUT[k], c = G.world.ground(innerWidth / 2, innerHeight * .45), b = c && L.nearestOut(k, Math.round(c.wx - D.w / 2), Math.round(c.wz - D.d / 2)); return b && { x: b.x + b.w / 2, z: b.z + b.h / 2, w: b.w, h: b.h }; }
   return null;
 }
 // Once, when some things stand: a hand takes one, carries it a little and lets go.
@@ -237,11 +247,11 @@ function showDrag(dt) {
   put(copy, `<img src="${thumb(i.t)}" alt="">`); copy.style.cssText = `display:${held ? 'block' : 'none'};width:${size}px;transform:translate(${x - size / 2}px,${q.py - size * .7}px)`; return true;
 }
 function showHand(dt) {
-  idle += dt; if (G.point) { G.point = false; idle = 1.2; } if (showDrag(dt)) return; const a = aim(), T = G.tool, dirt = !T && !pan && !carry && !paused() && !G.follow && G.world.view !== 'out' && !L.s.seenLitter && L.s.litter.find(l => (l.f || 0) === floorNow());
+  idle += dt; if (G.aimed === true) G.aimed = 1; /* first the shelf gets its size */ else if (G.aimed && !G.panel) { G.aimed = false; const T = G.tool; if (T && ['out', 'floor', 'room', 'wall', 'door'].includes(T.tool) && (T.tool !== 'floor' || L.cells(floorNow()))) { spotKey = ''; const s = search(), t = s?.to; if (s) showSpot(t ? (s.x + t.x) / 2 : s.x, t ? (s.z + t.z) / 2 : s.z, t ? t.x - s.x : s.w, t ? t.z - s.z : s.h); } } if (G.point) { G.point = false; idle = 1.2; } if (showDrag(dt)) return; const a = aim(), T = G.tool, dirt = !T && !pan && !carry && !paused() && !G.follow && G.world.view !== 'out' && !L.s.seenLitter && L.s.litter.find(l => (l.f || 0) === floorNow());
   if (dirt) { const p = G.world.toScreen(dirt.x, floorNow() * 2.2, dirt.z), on = idle % 1.4 > .9; hand.style.cssText = `display:block;transform:translate(${p.px - 20}px,${p.py - 4}px) scale(${on ? .86 : 1})`; return; }
   const fits = T && !drag && !paused() && !G.draft && (a[1] === (T.key || T.tool) || homeRoom() && missing(homeRoom())?.[1] === T.key);
   if (!fits || idle < 1.2 || G.world.moving) return hand.style.display = 'none';
-  const k = T.tool + T.key + L.version + G.world.view; if (k !== spotKey) { spotKey = k; spot = search(); }
+  const k = [T.tool, T.key, L.version, G.world.view, G.room].join(); if (k !== spotKey) { spotKey = k; spot = search(); }
   if (!spot) return hand.style.display = 'none';
   const t = (idle % 2.6) / 2.6, u = spot.to ? Math.max(0, Math.min(1, (t - .2) / .5)) : 0, e = u * u * (3 - 2 * u), q = spot.to || spot;
   const s = G.world.toScreen(spot.x + (q.x - spot.x) * e, floorNow() * 2.2 + (spot.y || 0), spot.z + (q.z - spot.z) * e), press = spot.to ? t > .14 && t < .8 : t > .4 && t < .6;

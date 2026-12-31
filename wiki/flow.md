@@ -277,3 +277,15 @@ Counted with a real mouse at 1366x768 and 1024x768: bare ground to 1A with four 
 
 1. May «Принять 4» take the first of the queue in one press, or must every child be chosen by hand? You asked for no automatic furnishing and no automatic plan. Built as proposed: both ways.
 2. May a child who waited long go to another school when the queue is full? Built as proposed: yes, without any loss.
+
+## After the first playtest (version 7)
+
+- **No room for a room.** Board, dot and «Показать» all say «Сначала построй ещё пол» and lead to the floor tool. When there is floor, the same button leads back to the room.
+- **A needed thing fits nowhere:** the board says «Мало места. Увеличь комнату», yellow button «Размер».
+- **The board and the dot name the same thing.** Inside a room the task speaks only when that room can do it; else the first missing thing speaks. After the needed things comes food in the canteen.
+- **Things with a fixed place** (bus stop, parking) take the camera there; what was placed out of sight is shown.
+- **The shelf:** «×» puts it away with one press, also with a tool in the hand. «‹» and «›» only turn pages.
+- **The plan** gives «Готово» only when the morning has nothing to say about it; else the reason stands under the six lessons.
+- **«Отменить»** says what it took away and offers «Вернуть».
+- **The round turning arrow** lives with its thing: gone with every other menu, storey or day, or when the thing is out of sight.
+- **A second quick click** never presses a button that has just come to the same place.

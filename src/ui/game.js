@@ -7,7 +7,7 @@ export const saved = () => { try { const s = JSON.parse(localStorage.getItem(KEY
 export function save() { G.dirty = false; if (!G.started) return; const c = G.sim.clock; L.s.min = c.on ? Math.floor(c.min) : null; L.s.still = c.on && !c.speed ? 1 : 0; try { localStorage.setItem(KEY, JSON.stringify(L.s)); localStorage.setItem(KEY + '-undo', JSON.stringify(L.undoData().slice(-10))); } catch { localStorage.removeItem(KEY + '-undo'); } }
 export const savedUndo = () => { try { return JSON.parse(localStorage.getItem(KEY + '-undo')); } catch { return null; } };
 export const floorNow = () => G.world.view === 'out' ? 0 : G.world.view;
-export const lookAt = (x, z, d) => { G.world.focus(x, z); if (d) { G.world.zoom(100); G.world.zoom(13 / d); } }; // 13 is the closest the camera goes
+export const lookAt = (x, z, d) => { G.own = false; G.world.focus(x, z); if (d) { G.world.zoom(100); G.world.zoom(13 / d); } }; // 13 is the closest the camera goes
 /* ---------- the camera of the interface ---------- */
 // The part of the screen between the board (G.top: its lower edge) and the shelf, in shares of the screen.
 const PITCH = 52 * Math.PI / 180; // as in world.js
@@ -30,42 +30,46 @@ const around = r => ({ a: r.x - .8, b: r.x + r.w + .8, n: r.z - .3, m: r.z + r.h
 // Is it seen as a whole now, and how many pixels wide is a cell?
 function seen(q) {
   const y = floorNow() * 2.2, at = G.world.toScreen, f = free(), p = [at(q.a, y + .01, q.m), at(q.b, y + .01, q.m), at(q.a, y + 1.95, q.n), at(q.b, y + 1.95, q.n)];
-  return p.every(e => e.px > 0 && e.px < innerWidth && e.py > f.t * innerHeight - 14 && e.py < f.b * innerHeight + 14) && (p[1].px - p[0].px) / (q.b - q.a) / innerHeight * 768;
+  return p.every(e => e.px > 0 && e.px < innerWidth && e.py > f.t * innerHeight - 4 && e.py < f.b * innerHeight + 14) && (p[1].px - p[0].px) / (q.b - q.a) / innerHeight * 768;
 }
+const inSight = q => { const p = G.world.toScreen((q.a + q.b) / 2, floorNow() * 2.2, (q.n + q.m) / 2), x = p.px / innerWidth, y = p.py / innerHeight; return x > .2 && x < .8 && y > .2 && y < .7; };
 // The whole storey between the board and the big buttons. With lost = true the camera only moves when the school is out of sight.
 export function showSchool(least = 26, lost) {
   if (G.world.view === 'out') { G.lift = null; return G.world.fit(least, free()); } const q = school(); if (!q) return lookAt(22, 15, 40);
-  const p = G.world.toScreen((q.a + q.b) / 2, floorNow() * 2.2, (q.n + q.m) / 2), x = p.px / innerWidth, y = p.py / innerHeight; if (lost && x > .2 && x < .8 && y > .2 && y < .7) return;
+  if (lost && inSight(q)) return;
   G.lift = null; const e = frame(q, least); lookAt(e.x, e.z, e.d);
 }
-// The morning walk ends where the camera is now, at the first touch of the child.
-// Stopped over the empty lawn by a mere click, it goes to the school when the mouse has rested for three seconds.
-export function halt() { const now = performance.now(); if (G.lost) G.lost = now + 3000; if (!G.follow) return; moved(); const c = camera(); lookAt(c.x, c.z, c.d); G.lost = now + 3000; }
-// The child moved the camera: it stays there.
-export const moved = () => { G.follow = G.lift = null; G.lost = 0; };
+// The child moved the camera: it stays there. What the interface moves is only for the moment: afterwards the camera goes back to the child's own place, or to the school.
+export const moved = () => { G.lift = null; G.own = true; };
 // Where the camera looks: the point of the screen's middle on two heights gives the slope, and so the point on the floor.
 function camera() {
   const W = innerWidth / 2, H = innerHeight / 2, at = G.world.toScreen, near = G.world.ground(W, H).wz, on = y => { let a = near - 8, b = near + 8; for (let i = 0; i < 30; i++) { const z = (a + b) / 2; at(0, y, z).py < H ? a = z : b = z; } return a; };
-  const z = on(3), p = at(0, 3, z).px, q = at(1, 3, z).px; return { x: (W - p) / (q - p), z: z - (on(4) - z) * (3 - floorNow() * 2.2), d: G.world.stats().distance };
+  const z = on(3), p = at(0, 3, z).px, q = at(1, 3, z).px; return { own: G.own, x: (W - p) / (q - p), z: z - (on(4) - z) * (3 - floorNow() * 2.2), d: G.world.stats().distance };
 }
 // The room whose shelf is open. Another one only when another is pressed.
 export const homeRoom = () => G.tray === 'room' && L.s.rooms.find(r => r.id === G.room && r.f === floorNow()) || null;
 // For "Мебель" and "На стены": the room used last on this storey, else one that is not finished, else a class, else any.
 export function roomHere() { const l = L.s.rooms.filter(r => r.f === floorNow() && r.type !== 'stairs'); return l.find(r => r.id === G.near) || l.find(missing) || l.find(L.isHome) || l[0] || null; }
 // An open tray must not hide the school, and a room that is being furnished comes near. When the tray closes the camera goes back.
-let trayWas = '', trayTop = 0, home = null, homeUntil = 0;
-let panelWas = null;
+let sizeWas = '', trayWas = '', trayTop = 0, boardLow = 0, home = null, homeUntil = 0, panelWas = null;
+// A place of the ground that is spoken of: the camera goes there when it is hidden or out of sight.
+export function showSpot(x, z, w = 2, h = 2) {
+  trayWas = sign(); trayTop = 0; boardLow = 1e5; const y = floorNow() * 2.2, f = free(), at = (a, b) => G.world.toScreen(a, y, b), p = [at(x - w / 2, z - h / 2), at(x + w / 2, z + h / 2)]; if (p.every(e => e.px > innerWidth * .04 && e.px < innerWidth * .94 && e.py > f.t * innerHeight && e.py < f.b * innerHeight)) return;
+  const d = Math.max(26, Math.min(46, G.world.stats().distance)), e = frame({ a: x - w, b: x + w, n: z - h, m: z + h }, 0, d); G.lift ||= camera(); lookAt(e.x, e.z, e.d);
+}
+const sign = () => G.tray && G.world.view !== 'out' ? [G.tray, G.world.view, G.group, G.room].join() : '';
 export function clearTray(tray) {
-  if (G.panel !== panelWas) { panelWas = G.panel; return; } // the board has its new size only in the next picture
-  if (G.tray || G.panel || G.follow) G.lost = 0; else if (G.lost && performance.now() > G.lost) { G.lost = 0; showSchool(26, true); }
+  const size = [G.top | 0, tray.offsetTop].join(); if (G.panel !== panelWas || size !== sizeWas) { panelWas = G.panel; sizeWas = size; return; } // board and shelf have their new size only in the next picture
   const w = G.world, out = w.view === 'out';
-  const key = G.tray && !out ? [G.tray, w.view, G.group, G.room].join() : '', top = key ? tray.offsetTop : 0, now = performance.now(); if (G.follow || !key && !trayWas || key === trayWas && top >= trayTop - 4) return;
-  trayWas = key; trayTop = top;
-  if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; home = h; homeUntil = now + 900; return lookAt(h.x, h.z, h.d); }
+  const key = sign(), top = key ? tray.offsetTop : 0, now = performance.now(); const low = G.top || 0; if (!key && !trayWas || key === trayWas && top >= trayTop - 4 && low <= boardLow + 4) return;
+  if (key && key === trayWas && G.own) { trayTop = top; boardLow = low; return; } // the child moved the view meanwhile
+  if (G.aimed) return; // the camera goes to the place that is pointed at
+  trayWas = key; trayTop = top; boardLow = low;
+  if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; home = h; homeUntil = now + 900; lookAt(h.x, h.z, h.d); G.own = h.own; if (!h.own) showSchool(26, true); return; }
   // A small school is shown whole, with its entrance; only in a large one the camera goes to the room.
   let r = homeRoom(), q = r ? around(r) : school(); if (!q) return; if (r && frame(school(), 21).d < 38) { r = null; q = school(); } const back = now < homeUntil ? home : null, px = seen(q), yard = G.tray === 'out' && w.stats().distance < 40;
   const e = frame(q, r ? 21 : yard ? 44 : homeRoom() ? 21 : G.lift?.d || w.stats().distance);
-  if (!back && !yard && px) return;
+  if (!back && !yard && px && !w.moving) return;
   if (!r && !yard && !back && w.toScreen(q.b, 0, q.m).px - w.toScreen(q.a, 0, q.m).px > innerWidth) return; // the child came close on purpose
   G.lift ||= back || camera(); lookAt(e.x, e.z, e.d);
 }

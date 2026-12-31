@@ -1,16 +1,19 @@
 // The board: everything the school says hangs on it. Small it shows the task; it grows for the plan, hiring, a room, the evening.
 import { ROOMS, SUBJ, ACT, WORKERS } from '../data.js';
-import { G, saved, floorNow, aim, homeRoom, rem } from './game.js'; import { roomTabs } from './tabs.js'; import { sheet as kidSheet } from './kids.js';
+import { G, saved, floorNow, aim, goal, homeRoom, rem } from './game.js'; import { roomTabs } from './tabs.js'; import { where, missing } from './go.js'; import { sheet as kidSheet, tabName } from './kids.js';
 import { el, put, btn, coins, icon, stars, mark, $ } from './dom.js';
 import { pic, who, adult, helper, art, subj, shade, ACT_PIC } from './pictures.js';
-import { setup, asking } from './actions.js'; import { words, touched } from './draft.js'; import { drawn, typeOf } from './tools.js';
+import { setup, asking, MORE } from './actions.js'; import { words, touched } from './draft.js'; import { drawn, typeOf } from './tools.js';
 import { play, hasMusic, soundLevel, musicLevel } from './sound.js';
 const L = G.L; let board, inner, hang, dusk, shot, was = null, size = '';
 export const initPanels = () => { dusk = el('dusk'); board = el('board'); board.innerHTML = '<div class="hold"><div class="in"></div></div><div class="hang"></div>'; inner = board.querySelector('.in'); hang = board.querySelector('.hang'); };
 const close = btn('close', 'round', icon.close), head = (t, more = '', todo = '') => `<header><h2>${t}</h2>${todo ? `<b class="told">${todo}</b>` : ''}<span class="room"></span>${more}${close}</header>`;
 const louds = (k, t, now) => `<h3>${t}</h3>${['Нет', 'Тихо', 'Средне', 'Громко'].map((q, i) => btn(k + ':' + i, 'tab ' + (now === i ? 'on' : ''), q)).join('')}`;
 const picture = day => `<div class="photo"><i class="magnet"></i><img src="${G.photo || ''}" alt=""><b>День ${day}</b></div>`;
+// Does the task want something in this very room? Then the board says the task, and the yellow dot stands on the same thing.
+export const taskHere = r => { const g = goal(); const lack = missing(r); return !!g && !G.hint && (!lack || L.s.task < 9 || lack[1] === g.point[1] || L.needs(r)[g.point[1]] > L.have(r, g.point[1])) && ['walls', 'items'].includes(g.point[0]) && where(g, floorNow(), G.near)?.room === r.id; };
 const leadTo = t => ['go', t.point[0], t.point[1] ?? '', t.room || '', t.cls || ''].join(':');
+const back = l => l?.length ? `<p>${l.length < 3 ? l.map(k => k.name).join(' и ') : 'Детей: ' + l.length} снова в очереди: нет парты</p>` : '';
 const prize = () => btn('reward', 'main big', 'Забрать' + coins(L.task().pay)), won = () => L.progress()?.done && G.had !== L.s.task ? prize() : G.claimed === L.s.task && L.task() ? btn('show', 'main big', L.task().text) : ''; // the next step is offered where the reward was taken
 // How far the task is: up to eight small squares, else a bar.
 const steps = p => p.b > 1 && p.b <= 8 ? `<span class="pips">${Array.from({ length: p.b }, (_, i) => `<i class="${i < p.a ? 'on' : ''}"></i>`).join('')}</span>` : p.b > 8 ? `<span class="bar"><u style="width:${p.a / p.b * 100}%"></u></span><span class="count">${p.a} из ${p.b}</span>` : '';
@@ -23,12 +26,13 @@ const sheets = {
     const t = L.task(), p = L.progress(); if (!t) return { h: `<div class="task">${icon.cup}<b>Школа готова. Строй дальше</b></div>` };
     if (p.done) return { h: `<div class="task done">${mark(1)}<b>${t.done}</b>${btn('reward', 'main', 'Забрать' + coins(t.pay))}</div>` };
     const wait = G.sim.clock.on && /звёзд|чист|день/i.test(t.text); // counted only in the evening
+    const why = goal()?.why || G.after && G.hint?.[1] === 'floor' && MORE; if (why) return { h: `<div class="task"><span class="what"><b>${why}</b><span class="count">${G.after ? 'Комнате нужно место' : t.text}</span></span><span class="goal">${btn('show', '', 'Показать')}</span></div>` };
     return { h: `<div class="task"><span class="what"><b>${t.text}</b>${wait || t.how ? `<span class="count">${wait ? 'Жди вечера' : t.how}</span>` : ''}</span><span class="goal">${steps(p)}<span class="pay">${coins(t.pay)}</span>${btn('show', '', 'Показать')}</span></div>` };
   },
   // Something is being drawn: its name, its size, what to do; below the only button that pays.
   draft() {
     const T = G.tool, d = G.draft; if (!d) return { h: `<div class="task draft"><span class="what"><h2>${T.tool === 'floor' ? 'Пол' : ROOMS[typeOf(T)].name}</h2><b class="say">${T.key === 'stairs' ? 'Нажми на пол' : T.tool === 'floor' && !floorNow() ? 'Нарисуй на земле' : 'Нарисуй на полу'}</b></span></div>` };
-    const w = words(d), n = w.cost, sum = d.sides ? !touched(d) ? '' : n < 0 ? '+' + coins(-n) : n ? coins(n) : '' : coins(n);
+    const w = words(d), n = w.cost, sum = d.sides ? !touched(d) ? '' : n > 0 ? coins(n) : '' : coins(n);
     return { h: `<div class="task draft"><span class="what"><h2>${w.name} ${w.size}</h2><b class="say ${w.bad ? 'bad' : ''}">${w.say}</b></span>${btn('build', 'main sure ' + (w.can ? '' : 'off'), (d.sides ? 'Готово' : 'Построить') + sum)}${btn('cancel', 'round', icon.close)}</div>` };
   },
   start: () => ({ h: `<h1>Моя школа</h1>${saved() ? btn('options', '', 'Новая школа') : ''}`, go: saved() ? btn('resume', 'main big huge', 'Играть дальше') : btn('options', 'main big huge', 'Новая школа') }),
@@ -38,11 +42,11 @@ const sheets = {
   ask() { const a = asking(); return { h: `<div class="mid ask">${a.art || ''}<div><h2>${a.text}</h2>${a.sub ? `<b>${a.sub}</b>` : ''}${a.pay ? `<span class="pay">${coins(a.pay)} в день</span>` : ''}</div>${a.like ? `<span class="liked">${a.like}</span>` : ''}</div><div class="mid">${btn('yes', '', a.yes)}</div>`, go: btn('no', 'main big', a.no || 'Оставить') }; },
   // The line over an open room; its shelf is below, the room itself stays free. The yellow button: the reward, then the children, then the next task.
   room() {
-    const r = homeRoom(), R = ROOMS[r.type], c = L.classOf(r), need = roomTabs(r).need.filter(t => t[2] < t[3]).length, t = L.task(), done = L.progress()?.done, claimed = G.claimed === L.s.task && t && !done, call = L.isHome(r) && !need && !c && L.unlocked('open'), p = c && L.places(c);
-    const say = done ? t.done : claimed && !call ? t.text : G.tab === 'food' ? L.kitchen() ? 'Что на обед?' : 'Что нужно для обеда?' : need ? 'Нужно ещё: ' + need : c ? '' : 'Всё готово';
-    const go = done ? btn('reward', 'main', 'Забрать' + coins(t.pay)) : call ? btn('kids:' + r.id, 'main', 'Позвать детей') : claimed ? btn('show', 'main', 'Показать') : '';
+    const r = homeRoom(), R = ROOMS[r.type], c = L.classOf(r), need = roomTabs(r).need.filter(t => t[2] < t[3]).length, t = L.task(), done = L.progress()?.done, tight = !done && L.tooTight(r), inHand = !!G.tool && G.tool.key === goal()?.point[1], claimed = !tight && t && !done && (G.claimed === L.s.task || taskHere(r)), hungry = !need && r.type === 'canteen' && !L.kitchen(), call = L.isHome(r) && !need && !c && L.unlocked('open'), p = c && L.places(c);
+    const say = done ? t.done : tight ? 'Мало места. Увеличь комнату' : claimed && !call ? t.text : G.tab === 'food' || hungry ? L.kitchen() ? 'Что на обед?' : 'Что нужно для обеда?' : need ? 'Нужно ещё: ' + need : c ? '' : 'Всё готово';
+    const go = done ? btn('reward', 'main', 'Забрать' + coins(t.pay)) : call ? btn('kids:' + r.id, 'main', 'Позвать детей') : tight ? btn('size:' + r.id, 'main', icon.grow + 'Размер') : claimed ? inHand ? '' : btn('show', 'main', 'Показать') : hungry && G.tab !== 'food' ? btn('room_tab:food', 'main', 'Показать') : '';
     const lunch = ['dish', 'kitchen'].includes(r.type) && L.ready('canteen') ? btn('go:food', '', 'Обед') : '';
-    return { h: `<div class="task homely"><span class="what"><h2>${c ? 'Класс ' + L.className(c) : R.name}</h2>${say ? `<b class="say ${done || claimed && !call ? 'loud' : ''}">${say}</b>` : stars(L.stars(c))}</span>${c && !(done || claimed) ? `<button class="piece kidsdoor" data-do="kids_of:${c.id}">${c.kids.slice(0, 3).map(k => who(k.look, c.happy)).join('')}<b>${c.kids.length} из ${p.have}</b></button>${L.unlocked('c:plan') && !(done || claimed) ? btn('toPlan:' + c.id, '', 'План') : ''}` : ''}${lunch}${done || claimed || call ? '' : btn('size:' + r.id, '', icon.grow + 'Размер')}${go}${btn('shut', 'round', icon.close)}</div>` };
+    return { h: `<div class="task homely"><span class="what"><h2>${c && L.isF(c) ? 'Нулевой класс ' + L.className(c) : c ? 'Класс ' + L.className(c) : R.name}</h2>${say ? `<b class="say ${done || tight || (claimed || hungry) && !call ? 'loud' : ''}">${say}</b>` : stars(L.stars(c))}</span>${c && !(done || G.claimed === L.s.task) ? `<button class="piece kidsdoor" data-do="kids_of:${c.id}">${c.kids.slice(0, 3).map(k => who(k.look, c.happy)).join('')}<b>${c.kids.length} из ${p.have}</b></button>${L.unlocked('c:plan') && !(done || claimed || tight) ? btn('toPlan:' + c.id, '', 'План') : ''}` : ''}${lunch}${done || tight || claimed && !inHand || call ? '' : btn('size:' + r.id, '', icon.grow + 'Размер')}${go}${btn('shut', 'round', icon.close)}</div>` };
   },
   kids: () => kidSheet(won()),
   // Who is hired keeps the card, with a tick, until the board is closed: nothing slides, so a second click meets nothing.
@@ -62,8 +66,8 @@ const sheets = {
   plan() {
     const c = L.s.classes.find(k => k.id === G.cls) || L.s.classes[0]; if (!c) return { h: head('Сначала открой класс') };
     const slot = (p, i) => { const T = p?.k === 'lesson' && L.teacherById(p.t), S = T ? SUBJ[T.subj] : ACT[p?.k]; return `<div class="slot ${G.slot === i ? 'on' : ''}" data-do="slot:${i}"><em>${i + 1}</em>${S ? `<div class="lesson" style="--c:${S.color}"><i class="no">${i + 1}</i><span class="art">${T ? adult(T) + subj(T.subj) : pic(ACT_PIC[p.k])}</span><b>${S.name}</b></div><button class="x" data-do="clear:${i}">${icon.close}</button>` : ''}</div>`; };
-    const n = L.s.classes.length, full = c.plan.every(Boolean), t = L.task(), hot = t && /План/.test(t.text);
-    return { h: `<header>${n < 11 ? '<h2>План</h2>' : ''}${L.s.classes.map(k => btn('tab:' + k.id, `tab ${k === c ? 'on' : ''} ${k !== c && k.plan.some(p => !p) ? 'hot' : ''}`, L.className(k))).join('')}${hot && n < 7 ? steps(L.progress()) : ''}<span class="room"></span>${close}</header><div class="slots">${c.plan.map(slot).join('')}</div>${L.planHint(c) ? `<div class="mid"><span class="kind">${pic('sofa')}<b>${L.planHint(c)}</b></span></div>` : ''}`, go: won() || (L.s.teachers.length ? full ? btn('close', 'main big', 'Готово') : '' : btn('go:people', 'main big', 'Найми учителя')) };
+    const n = L.s.classes.length, ready = L.planReady(c), t = L.task(), hot = t && /План/.test(t.text);
+    return { h: `<header>${n < 11 ? '<h2>План</h2>' : ''}${L.s.classes.map(k => btn('tab:' + k.id, `tab ${k === c ? 'on' : ''} ${k !== c && !L.planReady(k).ok ? 'hot' : ''}`, tabName(k))).join('')}${hot && n < 7 ? steps(L.progress()) : ''}<span class="room"></span>${close}</header><div class="slots">${c.plan.map(slot).join('')}</div>${!ready.ok && c.plan.some(Boolean) ? `<div class="mid"><span class="kind need-more"><b>${ready.msg}</b></span></div>` : L.planHint(c) ? `<div class="mid"><span class="kind">${pic('sofa')}<b>${L.planHint(c)}</b></span></div>` : ''}`, go: won() || (L.s.teachers.length ? ready.ok ? btn('close', 'main big', 'Готово') : '' : btn('go:people', 'main big', 'Найми учителя')) };
   },
   event() {
     const e = G.event, r = G.said, plus = (n, a, t) => n ? `<span class="gain">${a}<b>${t} ${n > 0 ? 'больше' : 'меньше'}</b>${mark(n > 0)}</span>` : '';
@@ -77,11 +81,11 @@ const sheets = {
     const e = G.arg, rows = [...e.rows], name = q => `<b class="name">${L.className(q.c)}</b>`, plus = e.state + e.bonus, minus = e.pay + e.food, sum = (s, n, t) => `<div><b>${s ? `<i>${s}</i>` : ''}${coins(n)}</b><span>${t}</span></div>`;
     const why = (q, n) => [...q.mood].sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, n).map(m => `<div class="why"><span class="art">${art(m.icon)}</span>${m.text}${mark(m.d > 0)}</div>`).join(''), kid = q => who(q.c.kids[0]?.look, q.c.happy), line = q => `${name(q)}${kid(q)}${stars(L.stars(q.c))}`;
     let h; if (rows.length === 1) h = `<div class="cls">${line(rows[0])}</div><div class="whys">${why(rows[0], 3)}</div>`;
-    else { const best = [...rows].sort((a, b) => L.stars(b.c) - L.stars(a.c)), show = [...new Set([rows.find(q => q.more > 0), best.at(-1), best[0], ...best])].filter(Boolean).slice(0, 3), rest = rows.filter(q => !show.includes(q)); h = show.map(q => `<div class="cls small ${q.more > 0 ? 'up' : ''}">${line(q)}${why(q, 1)}</div>`).join('') + (rest.length ? `<div class="signs">${rest.map(q => `<span>${L.className(q.c)}${icon.star}${L.stars(q.c)}</span>`).join('')}</div>` : ''); }
+    else { const best = [...rows].sort((a, b) => L.stars(b.c) - L.stars(a.c)), show = [...new Set([rows.find(q => q.more > 0), best.at(-1), best[0], ...best])].filter(Boolean).slice(0, 3).sort((a, b) => rows.indexOf(a) - rows.indexOf(b)), rest = rows.filter(q => !show.includes(q)); h = show.map(q => `<div class="cls small ${q.more > 0 ? 'up' : ''}">${line(q)}${why(q, 1)}</div>`).join('') + (rest.length ? `<div class="signs">${rest.map(q => `<span>${L.className(q.c)}${icon.star}${L.stars(q.c)}</span>`).join('')}</div>` : ''); }
     const step = L.nextStep(), tip = (L.advice?.() || [])[0], n = tip && /door|lessons/.test(tip.key) ? tip : step && !step.soon ? step : tip?.point?.[0] !== 'day' && tip || step, can = n?.point && !n.soon;
     // Advice that can be followed now is the loud button; else it is only a line and "Дальше" is loud.
     const words = n && (n.key === 'lessons' ? 'Добавь уроки: ' + n.text.split(': ')[1] : n.text), note = n && !can ? `<div class="note flat"><span class="art">${art(n.icon)}</span><b>${words}</b></div>` : '', once = e.hint ? `<div class="note flat"><span class="art">${art(e.hint.icon)}</span><b>${e.hint.text}</b></div>` : ''; // said once in the life of a school, instead of advice that can wait
-    const come = (e.joined?.length ? `<button class="note come" data-do="go:kids:"><span class="faces">${e.joined.slice(0, 4).map(k => who(k.look)).join('')}</span><b>Новые в очереди: ${e.joined.length}</b></button>` : '') + (e.left || []).slice(0, 2).map(k => `<p>${k.name} теперь в другой школе</p>`).join('');
+    const come = (e.joined?.length ? `<button class="note come" data-do="go:kids:"><span class="faces">${e.joined.slice(0, 4).map(k => who(k.look)).join('')}</span><b>Новые в очереди: ${e.joined.length}</b></button>` : '') + (e.left || []).slice(0, 2).map(k => `<p>${k.name} теперь в другой школе</p>`).join('') + back(e.back);
     return { h: `<div class="eve">${picture(L.s.day - 1)}<div class="told">${rows.length ? h : '<h2>Пока нет классов</h2>'}${come}${e.joined?.length ? '' : once || note}</div><div class="sums">${sum('', L.s.money - plus + minus, 'было')}${sum('+', plus, 'от коммуны')}${sum('−', minus, e.food ? 'зарплата и еда' : 'на зарплату')}${sum('=', L.s.money, 'стало')}</div></div>`,
       go: can ? btn(leadTo(n), 'main big tip', `<span class="art">${art(n.icon)}</span>${words}`) + btn('next', 'big calm', 'Дальше') : btn('next', 'main big', 'Дальше') };
   },

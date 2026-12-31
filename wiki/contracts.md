@@ -281,3 +281,16 @@ Ids everywhere (class, room, child), never objects. Every refusal is `{ ok: fals
 - A break (play, free) begins with the thing in `like`, if the school has it and a place is free.
 - Tests: `SEED=2 node --test` changes all names, looks, teachers and the simulation. Without it every run is the same.
 <!-- sim -->
+
+## Added by rules, version 8: after the playtest (working in logic.js now)
+- **`L.planReady(c)` -> `{ ok, msg, a, b }`** (was true/false). One truth for the task, the plan board and the morning: three lessons (two for F), games, no empty place. msg: «Нужно ещё 2 урока», «Добавь игры», «Заполни пустые места».
+- `L.dayCheck()` -> null or `{ key, icon, text, point, cls?, f?, room? }`: what the morning asks about (no class, open outer walls, a class without a door, a plan). Only a warning, the child may begin.
+- **`L.undo()` -> false or `{ ok, msg }`**, msg «Убрано: столовая», «Вернулось: парта». `L.canRedo()`, `L.redo()` the same way, `L.redoMsg()` why not. Any new building, and the evening, end the redo. It is not saved.
+- `outPlan` for busstop, truck, cars: more than five cells from their place at the road it says «Ставь у дороги» and stays under the mouse. In tests and show pages give z near the road, not 0. Elsewhere «Мало места. Ставь дальше» when the thing would reach into the school. `L.nearestOut(key, x, z)` -> `{ x, z, w, h }` or null.
+- `L.needFloor(type)`: true when no storey has room for one more of this kind. `advice()` and `nextStep()` then say «Сначала построй ещё пол», point ['build', 'floor'].
+- `L.needs(room)`: what a room needs now; desks and low tables grow with the pupils. `L.seatHint(c)`: «Нужна ещё 1 парта» or ''. New advice key `seats`. `L.furnished(room)` still asks only for `ROOMS[type].need`.
+- `L.tooTight(room)`: a needed thing that fits nowhere in it any more, or null. itemPlan and advice (key `tight`, point ['room', id]) say «Мало места. Увеличь комнату».
+- `ROOMS[k].min`: class 4 x 4, fklass 5 x 6, canteen 4 x 5. Smaller rooms of old saves stay and may grow.
+- `s.classes`, `kidTabs()` and the evening rows are always in the order FA, 1A, 1B, 2A.
+- Evening of an F class with one game: «Дети играли» (good) and «Хотят ещё поиграть» (a minus). The sum is as before.
+<!-- rules -->

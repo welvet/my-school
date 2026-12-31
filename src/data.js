@@ -1,12 +1,12 @@
 import { THINGS } from './things/index.js';
 // All game content lives here: change prices, names and tasks without touching the rules.
 // seats: [thing, children per thing] makes it the home of a class. fklass is for grade 0 (förskoleklass: FA, FB), class for the others.
-// good: the size a click without a pull gives. min: the smallest.
+// good: the size a click without a pull gives. min: the smallest where everything needed fits, wherever the door is (tried in test/logic.test.js).
 export const ROOMS = {
-  class:   { name: 'Класс', icon: '🏫', min: [3, 3], good: [6, 5], color: '#f5d596', need: { board: 1, tdesk: 1, desk: 4 }, seats: ['desk', 1], to: 'в класс', about: 'Тут учатся дети' },
-  fklass:  { name: 'Нулевой класс', icon: '🧸', min: [5, 5], good: [6, 6], color: '#c5e2cf', need: { ring: 1, lowtable: 2, toybox: 1 }, seats: ['lowtable', 4], to: 'в нулевой класс', about: 'Тут играют и учатся. Детям 6 лет' },
+  class:   { name: 'Класс', icon: '🏫', min: [4, 4], good: [6, 5], color: '#f5d596', need: { board: 1, tdesk: 1, desk: 4 }, seats: ['desk', 1], to: 'в класс', about: 'Тут учатся дети' },
+  fklass:  { name: 'Нулевой класс', icon: '🧸', min: [5, 6], good: [6, 7], color: '#c5e2cf', need: { ring: 1, lowtable: 2, toybox: 1 }, seats: ['lowtable', 4], to: 'в нулевой класс', about: 'Тут играют и учатся. Детям 6 лет' },
   wc:      { name: 'Туалет', icon: '🚽', min: [2, 2], good: [3, 3], color: '#a4d6ee', need: { toilet: 1, sink: 1 }, to: 'в туалет', about: 'Нужен всем' },
-  canteen: { name: 'Столовая', icon: '🍽️', min: [4, 4], good: [5, 5], color: '#f5b6a3', need: { table: 2 }, to: 'в столовую', about: 'Тут едят' },
+  canteen: { name: 'Столовая', icon: '🍽️', min: [4, 5], good: [5, 5], color: '#f5b6a3', need: { table: 2 }, to: 'в столовую', about: 'Тут едят' },
   dish:    { name: 'Маленькая кухня', icon: '🧼', min: [2, 3], good: [3, 4], color: '#cfe3e0', need: { counter: 1, sink: 1 }, to: 'в маленькую кухню', about: 'Еду привозят. Тут моют посуду' },
   kitchen: { name: 'Большая кухня', icon: '🍳', min: [3, 4], good: [4, 5], color: '#bfdfb8', need: { stove: 1, fridge: 1, sink: 1 }, to: 'в большую кухню', about: 'Повар готовит сам. Еда дешевле' },
   staff:   { name: 'Учительская', icon: '☕', min: [3, 3], good: [4, 4], color: '#d4c0e2', need: { sofa: 1 }, to: 'в учительскую', about: 'Тут учителя отдыхают' },
@@ -38,7 +38,7 @@ export const ITEMS = {
   chair:   { name: 'Стул', cost: 15, w: 1, d: 1, rooms: ['music'] },
   bench:   { name: 'Верстак', cost: 45, w: 1, d: 1, rooms: ['work'] },
 };
-// road: snaps to the road. play: how many children can play on it at once.
+// called: its name in a sentence, where the name on the card is not enough. road: snaps to the road. play: how many children can play on it at once.
 export const OUT = {
   sandbox:  { name: 'Песочница', cost: 80, w: 3, d: 3, play: 4 },
   swing:    { name: 'Качели', cost: 120, w: 3, d: 2, play: 2 },
@@ -46,8 +46,8 @@ export const OUT = {
   carousel: { name: 'Карусель', cost: 200, w: 3, d: 3, play: 6 },
   stadium:  { name: 'Стадион', cost: 900, w: 13, d: 8, play: 14 },
   busstop:  { name: 'Остановка', cost: 200, w: 4, d: 2, road: 1 },
-  truck:    { name: 'Для грузовика', cost: 200, w: 4, d: 4, road: 1 },
-  cars:     { name: 'Для машин', cost: 250, w: 8, d: 4, road: 1 },
+  truck:    { name: 'Для грузовика', cost: 200, w: 4, d: 4, road: 1, called: 'Парковка' },
+  cars:     { name: 'Для машин', cost: 250, w: 8, d: 4, road: 1, called: 'Парковка' },
   tree:     { name: 'Дерево', cost: 20, w: 1, d: 1, solid: 1, decor: 1 },
   flowers:  { name: 'Клумба', cost: 10, w: 1, d: 1, decor: 1, solid: 1 },
   seat:     { name: 'Скамейка', cost: 25, w: 2, d: 1, solid: 1, decor: 1 },
@@ -107,8 +107,6 @@ export const WORKERS = {
 const n = (s, pred) => s.classes.filter(pred || (() => true)).length;
 const has = (c, b) => [c ? 1 : 0, 1, b];
 const worker = (s, role) => s.workers.some(w => w.role === role) ? 1 : 0;
-// A full day: three lessons, games and two more of any kind. 6 only when no place is empty, so the morning has nothing to say about it.
-const planned = c => { const n = c.plan.filter(Boolean).length, must = Math.min(3, c.plan.filter(p => p?.k === 'lesson').length) + (c.plan.some(p => p?.k === 'play') ? 1 : 0); return must + Math.min(2, n - must); };
 // The shell may be undone after its reward: point at the first part that is missing.
 const shell = then => (s, L) => !L.cells(0) ? ['build', 'floor'] : !L.wallsDone(0) ? ['build', 'wall'] : !s.doors.length ? ['build', 'door'] : then;
 // start(s) runs when the task appears. point may be a function (s, L).
@@ -126,7 +124,7 @@ export const TASKS = [
   { text: 'Поставь доску, стол и 4 парты', done: 'Класс готов!', check: (s, L) => has(L.ready('class')), pay: 100, unlock: ['c:items', 'desk', 'board', 'tdesk', 'shelf', 'plant'], point: ['items', 'desk'] },
   { text: 'Найми двух учителей', done: 'Учителя пришли!', check: s => [s.teachers.length, 2], pay: 100, unlock: ['c:people'], staff: 2, point: ['people'] },
   { text: 'Открой класс 1A', done: 'Класс 1A открыт!', was: 'Нажми на класс. Открой 1A', check: s => [Math.min(1, n(s, c => c.grade > 0)), 1], pay: 100, staff: 2, kids: 1, unlock: ['open'] },
-  { text: 'Заполни план: 3 урока и игры', was: 'План: 3 урока и игры', done: 'План готов!', check: s => [Math.max(0, ...s.classes.map(planned)), 6], pay: 100, staff: 2, unlock: ['c:plan'], point: ['plan'] },
+  { text: 'Заполни план: 3 урока и игры', was: 'План: 3 урока и игры', done: 'План готов!', check: (s, L) => [Math.max(0, ...s.classes.map(c => L.planReady(c).a)), 6], pay: 100, staff: 2, unlock: ['c:plan'], point: ['plan'] },
   { text: 'Начни первый день', done: 'Первый день начался!', check: s => has(s.day > 1 || s.min != null), pay: 150, unlock: ['day', 'bin', 'cleaner', 'fklass'], point: ['day'] },
   { text: 'Укрась класс: 3 вещи', done: 'Класс украшен!', check: (s, L) => [Math.max(0, ...s.classes.map(c => L.decorIn(c))), 3], pay: 100, unlock: [], point: ['walls', 'poster'] },
   { text: 'Поставь 2 игры во дворе', done: 'Игры стоят!', check: (s, L) => [L.outs(o => ['sandbox', 'swing', 'slide', 'carousel'].includes(o.t)), 2], pay: 150, unlock: ['c:out', 'sandbox', 'swing', 'slide', 'tree', 'flowers', 'path', 'obin'], point: ['out', 'swing'] },

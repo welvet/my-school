@@ -28,5 +28,10 @@ test('each thing of a room is on one tab, the door on two', () => {
 });
 test('one home for every job: what builds, hires or opens is called from one place', () => {
   const dir = new URL('../src/ui/', import.meta.url), src = readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'promise.js').map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
-  for (const f of ['addFloor', 'addWall', 'addDoor', 'addRoom', 'addItem', 'addWallThing', 'addOut', 'openFloor', 'hire', 'hireWorker', 'fire', 'openClass', 'closeClass', 'claim', 'undo', 'resizeRoom', 'accept', 'acceptAll', 'sendBack']) { const n = src.split(new RegExp(`\\bL\\.${f}\\??\\.?\\(`)).length - 1; assert.ok(n < 2, `${f} is called ${n} times`); }
+  for (const f of ['addFloor', 'addWall', 'addDoor', 'addRoom', 'addItem', 'addWallThing', 'addOut', 'openFloor', 'hire', 'hireWorker', 'fire', 'openClass', 'closeClass', 'claim', 'undo', 'redo', 'resizeRoom', 'accept', 'acceptAll', 'sendBack']) { const n = src.split(new RegExp(`\\bL\\.${f}\\??\\.?\\(`)).length - 1; assert.ok(n < 2, `${f} is called ${n} times`); }
+});
+test('a full school: first more floor, then the room again', () => {
+  L.load(L.newState({ all: true })); L.s.money = 1e5; L.addFloor(0, 12, 6, 6, 6); for (const [x, z] of [[15, 6], [15, 12], [12, 9], [18, 9]]) L.addWall(0, x, z); L.addDoor(15.5, 12); const id = L.addRoom('class', 0, 12, 6, 6, 5).id; assert.ok(id);
+  L.s.classes.push({ id: 900, grade: 1, letter: 'A', room: id, happy: 60, smart: 45, plan: [], kids: [] }); L.s.task = TASKS.findIndex(t => t.text.startsWith('Построй учительскую')); assert.ok(L.needFloor('staff')); let w = wanted(0); assert.deepEqual(w.point, ['build', 'floor']); assert.equal(w.why, 'Сначала построй ещё пол');
+  assert.ok(L.addFloor(0, 18, 6, 8, 6).ok); w = wanted(0); assert.deepEqual(w.point, ['rooms', 'staff'], 'the same button comes back to the room');
 });

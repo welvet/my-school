@@ -9,7 +9,7 @@ L.load(L.newState({ all: true, litter: 'lots' })); L.s.money = 1e6;
 must(L.addFloor(0, 6, 3, 24, 14)); walls(0); must(L.addDoor(17.5, 17)); must(L.addRoom('stairs', 0, 28, 3));
 room('canteen', 0, 20, 10, 8, 7); room('dish', 0, 22, 3, 3, 4); room('wc', 0, 25, 3, 3, 3); room('class', 0, 6, 3, 5, 6, 1); room('class', 0, 11, 3, 5, 6, 2); room('fklass', 0, 16, 3, 5, 6, 0); room('class', 0, 11, 11, 5, 6, 3); room('staff', 0, 6, 12, 4, 4);
 L.openFloor(1); must(L.addFloor(1, 6, 3, 24, 14)); walls(1); room('gym', 1, 21, 3, 6, 6); room('music', 1, 11, 11, 5, 6); room('work', 1, 22, 11, 6, 6); room('class', 1, 6, 3, 5, 6, 5); room('class', 1, 11, 3, 5, 6, 6); room('class', 1, 16, 3, 5, 6, 9);
-for (const a of [['swing', 32, 2], ['slide', 36, 2], ['carousel', 32, 6], ['sandbox', 36, 6], ['stadium', 31, 10], ['seat', 14, 20], ['obin', 20, 20], ['busstop', 5, 0], ['truck', 14, 0], ['cars', 24, 0], ['tree', 3, 8], ['tree', 28, 21]]) must(L.addOut(...a)); for (let z = 17; z < 30; z++) L.addOut('path', 17, z);
+for (const a of [['swing', 32, 2], ['slide', 36, 2], ['carousel', 32, 6], ['sandbox', 36, 6], ['stadium', 31, 10], ['seat', 14, 20], ['obin', 20, 20], ['busstop', 5, 28], ['truck', 14, 26], ['cars', 24, 26], ['tree', 3, 8], ['tree', 28, 21]]) must(L.addOut(...a)); for (let z = 17; z < 30; z++) L.addOut('path', 17, z);
 ['washer', 'cleaner', 'rektor'].forEach(helper); staff(12); ['math', 'read', 'art', 'music', 'sport', 'work', 'eng', 'nature'].forEach((subj, i) => { L.s.teachers[i].subj = subj; });
 L.s.classes.forEach(autoPlan);
 // one of each thing, somewhere it fits

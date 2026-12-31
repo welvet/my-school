@@ -15,7 +15,7 @@ const stage = {
   walls() { stage.floor(); walls(0); must(L.addDoor(21.5, 18)); },
   full() {
     stage.walls(); room('class', 0, 9, 5, 5, 5, 1); room('class', 0, 14, 5, 5, 5, 1); room('canteen', 0, 19, 5, 6, 5); room('dish', 0, 25, 5, 2, 3); room('wc', 0, 9, 14, 3, 3); room('gym', 0, 13, 12, 6, 6); room('stairs', 0, 28, 5); room('staff', 0, 25, 14, 4, 4); windows(0);
-    for (const a of [['swing', 33, 3], ['slide', 38, 3], ['carousel', 33, 7], ['sandbox', 38, 7], ['busstop', 2, 0], ['truck', 8, 0], ['cars', 26, 0], ['fountain', 3, 14], ['seat', 34, 12], ['obin', 36, 12], ['tree', 2, 4], ['tree', 4, 7], ['tree', 33, 14], ['flowers', 19, 19], ['flowers', 23, 19]]) must(L.addOut(...a)); for (let z = 18; z < 30; z++) must(L.addOut('path', 21, z));
+    for (const a of [['swing', 33, 3], ['slide', 38, 3], ['carousel', 33, 7], ['sandbox', 38, 7], ['busstop', 2, 28], ['truck', 8, 26], ['cars', 26, 26], ['fountain', 3, 14], ['seat', 34, 12], ['obin', 36, 12], ['tree', 2, 4], ['tree', 4, 7], ['tree', 33, 14], ['flowers', 19, 19], ['flowers', 23, 19]]) must(L.addOut(...a)); for (let z = 18; z < 30; z++) must(L.addOut('path', 21, z));
   },
   three() {
     stage.full(); L.openFloor(1); must(L.addFloor(1, 9, 5, 22, 13)); walls(1); room('class', 1, 9, 5, 5, 5, 5); room('music', 1, 14, 5, 5, 5); room('work', 1, 20, 5, 6, 5); room('class', 1, 9, 12, 6, 6, 6); room('kitchen', 1, 17, 13, 4, 4); windows(1);

@@ -8,7 +8,7 @@ export const kindOf = k => (YARD.find(q => q[2].split(' ').includes(k)) || YARD[
 export const SHELF = { build: [['floor', 'floor'], ['wall', 'wall'], ['door', 'door'], ['room', 'stairs']], rooms: Object.keys(ROOMS).filter(k => k !== 'stairs').map(k => ['room', k]), out: Object.keys(OUT).map(k => ['out', k]) };
 // The shelf of a room by tabs: { key: [things] }. Without a room only what fits everywhere. A thing is on one tab, only the door is on two.
 export function roomTabs(r) {
-  const need = r ? ROOMS[r.type].need : {}, wall = k => ITEMS[k].place === 'wall', tool = k => wall(k) ? 'hang' : 'item', fits = k => !need[k] && (k === 'door' || L.unlocked(k)) && (!ITEMS[k].rooms || r && ITEMS[k].rooms.includes(r.type)), all = Object.keys(ITEMS).filter(fits), own = k => r && ITEMS[k].rooms?.length < 2 ? 1 : 0;
+  const need = r ? L.needs(r) : {}, wall = k => ITEMS[k].place === 'wall', tool = k => wall(k) ? 'hang' : 'item', fits = k => !need[k] && (k === 'door' || L.unlocked(k)) && (!ITEMS[k].rooms || r && ITEMS[k].rooms.includes(r.type)), all = Object.keys(ITEMS).filter(fits), own = k => r && ITEMS[k].rooms?.length < 2 ? 1 : 0;
   return { ...(r ? { need: [['hang', 'door', Math.min(1, L.doorsOf(r).length), 1], ...Object.entries(need).map(([k, n]) => [tool(k), k, L.have(r, k), n])] } : {}),
     items: all.filter(k => !wall(k)).sort((a, b) => own(b) - own(a)).map(k => ['item', k]), walls: all.filter(wall).sort((a, b) => (b === 'window') - (a === 'window')).map(k => ['hang', k]), ...(r?.type === 'canteen' ? { food: [] } : {}) };
 }

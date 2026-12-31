@@ -32,7 +32,7 @@ Added after the third judge (31 December):
 - **Ask before much goes.** The eraser on a room with things or a class asks first; the big yellow answer keeps it. An empty room goes at once.
 - **The arrow is one press**: it puts away what is in the hand and goes back. A quick second press in the same place does nothing.
 - **A card opens the right tab**: the one of that room, with the thing on it. A dot on a tab counts only what its own rooms miss.
-- **The child leads the camera**: the first touch ends the morning walk. Left over an empty lawn, it goes to the school after three quiet seconds.
+- **The child leads the camera**: the interface moves it only to show a thing or to keep a room free of board and shelf. Afterwards it goes back to where the child last looked by their own hand, else to the whole school. The morning does not fly to the road.
 - **A picture is a promise**: the helper on the card is the one who comes. No flags in signs, Windows draws letters instead.
 - **The room for six-year-olds** says so by its picture (flower rug, low table, toys), its mint floor and three words: «Детям 6 лет». Its shelf in the plan holds only what they may have.
 - A board is as wide as what is on it.

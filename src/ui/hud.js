@@ -1,16 +1,16 @@
 // Always on the screen: the purse, the day, the shelf with everything one can take, storeys, marks above rooms.
 import { ROOMS, ITEMS, OUT, PRICE, SUBJ, ACT, FOOD, WORKERS } from '../data.js';
-import { G, aim, floorNow, paused, clearTray, showSchool, rem, homeRoom } from './game.js';
+import { G, aim, floorNow, paused, clearTray, showSchool, rem, homeRoom, goal } from './game.js';
 import { el, put, btn, coins, num, icon, mark } from './dom.js';
 import { queue } from './kids.js';
 import { pic, who, DISH, helper, adult, planPic, undoPic, subj, ACT_PIC } from './pictures.js';
-import { canTurn } from './tools.js'; import { tabOf, kindOf, YARD, SHELF, roomTabs } from './tabs.js'; import { missing } from './go.js';
+import { canTurn, drawn } from './tools.js'; import { tabOf, kindOf, YARD, SHELF, roomTabs } from './tabs.js'; import { missing } from './go.js'; import { taskHere } from './panels.js';
 const L = G.L; let top, right, tray, floors, marks, gift, money = null, shelfKey = '', freshT;
 export function initHud() { [marks, top, right, floors, tray, gift] = ['marks', 'stats', 'right', 'floors', 'tray', 'gift'].map(c => el(c)); }
 const CATS = [['build', 'Стройка', 'tool:wall'], ['rooms', 'Комнаты', 'room:class'], ['walls', 'На стены', 'window'], ['items', 'Мебель', 'desk'], ['out', 'Улица', 'swing'], ['kids', 'Дети'], ['people', 'Взрослые'], ['plan', 'План']];
 // One thing of a shelf: [tool, key, name, picture, price, for each cell, how many are there, how many are needed]
 const PRICES = { floor: PRICE.floor, wall: PRICE.wall, door: PRICE.door, stairs: PRICE.stairs }, NAME = { floor: 'Пол', wall: 'Стены', door: 'Дверь' };
-const good = ([tool, k, have, n]) => { const D = tool === 'room' ? ROOMS[k] : ITEMS[k] || OUT[k]; return tool === 'item' || tool === 'hang' || tool === 'out' ? [tool, k, D.name, k, D.cost, 0, have, n] : [tool, k, D && k !== 'door' ? D.name : NAME[k], (tool === 'room' ? 'room:' : 'tool:') + k, PRICES[k] ?? PRICE.room, tool === 'floor' || tool === 'room' && k !== 'stairs']; };
+const good = ([tool, k, have, n]) => { const D = tool === 'room' ? ROOMS[k] : ITEMS[k] || OUT[k]; return tool === 'item' || tool === 'hang' || tool === 'out' ? [tool, k, D.name, k, D.cost, 0, have, n] : [tool, k, D && k !== 'door' ? D.name : NAME[k], (tool === 'room' ? 'room:' : 'tool:') + k, PRICES[k] ?? PRICE.room, tool === 'floor' || tool === 'wall' || tool === 'room' && k !== 'stairs']; };
 const shelfOf = tray => SHELF[tray].filter(t => L.unlocked(t[1])).map(good);
 
 /* ---------- the shelf: one plank, always at the bottom edge ---------- */
@@ -20,10 +20,10 @@ const wide = (name, sub) => Math.max(7.4, name.length * .8 + 1, sub && !/</.test
 // As many as fit side by side; the rest is on the next page.
 function pages(list, room) { const out = [[]]; let at = 0; for (const t of list) { if (out.at(-1).length && (at + t.w > room || out.at(-1).length > 7)) { out.push([]); at = 0; } out.at(-1).push(t); at += t.w; } return out; }
 function row(list, taken) {
-  const all = innerWidth / rem() - 5 - taken; let p = pages(list, all); if (p.length > 1) p = pages(list, all - 4.6);
-  if (G.page == null) G.page = Math.max(0, p.findIndex(q => q.some(t => t.at || t.mine))); G.page = (G.page + p.length) % p.length;
-  const hot = p.findIndex(q => q.some(t => t.at)), next = `<span class="next">${btn('page:1', 'round ' + (hot >= 0 && hot !== G.page ? 'hot' : ''), icon.right)}<span>${p.length > 4 ? `${G.page + 1} из ${p.length}` : p.map((_, i) => `<u class="${i === G.page ? 'on' : ''}"></u>`).join('')}</span></span>`;
-  return p[G.page].map(t => t.html).join('') + (p.length > 1 ? next : ''); // one button goes round the pages, the dots show where we are
+  const all = innerWidth / rem() - 5 - taken; let p = pages(list, all); if (p.length > 1) p = pages(list, all - 9.2);
+  if (G.page == null) G.page = Math.max(0, p.findIndex(q => q.some(t => t.at || t.mine))); G.page = Math.max(0, Math.min(p.length - 1, G.page)); if (p.length < 2) return p[0].map(t => t.html).join('');
+  const hot = p.findIndex(q => q.some(t => t.at)), prev = `<span class="next">${btn('page:-1', `round ${G.page ? '' : 'off'} ${hot >= 0 && hot < G.page ? 'hot' : ''}`, icon.left)}<span></span></span>`, next = `<span class="next">${btn('page:1', `round ${G.page < p.length - 1 ? '' : 'off'} ${hot > G.page ? 'hot' : ''}`, icon.right)}<span>${p.length > 4 ? `${G.page + 1} из ${p.length}` : p.map((_, i) => `<u class="${i === G.page ? 'on' : ''}"></u>`).join('')}</span></span>`;
+  return prev + p[G.page].map(t => t.html).join('') + next; // the arrows only turn pages, the cross puts the shelf away
 }
 // The eraser and undo are not goods: they stand on a small shelf of their own.
 const tools = T => '</div></div><div class="plank kit">' + thing('cat:erase', T?.tool === 'erase' ? 'on' : '', pic('tool:erase'), 'Ластик') + thing('undo', `${G.oops > performance.now() && L.canUndo() ? 'hot' : ''} ${L.canUndo() || G.draft ? '' : 'off'}`, undoPic, 'Отменить');
@@ -34,15 +34,15 @@ function drawShelf(a, T) {
   else if (p === 'kids') { const q = queue(); if (q.say) ears = `<div class="ears"><b class="ear on say">${q.say}</b></div>`; key += JSON.stringify(G.kids); if (q.list.length) h = row(q.list.map(k => { const w = Math.max(9, wide(k.name, k.sub)); return { w, html: thing('accept:' + k.id, 'duo', who(k.look) + pic(k.like), k.name, k.sub, '', w) }; }), 0); low = 'two'; }
   else if (p === 'people') { const jobs = G.side === 'jobs', l = jobs ? s.workers.map(w => [w, WORKERS[w.role].name]) : s.teachers.map(t => [t, SUBJ[t.subj].name]); if (l.length) ears = `<div class="ears"><b class="ear on say">${jobs ? 'Помогают в школе' : 'Учат в школе'}: ${l.length}</b></div>`; key += G.side; h = row(l.map(([t, sub]) => { const w = Math.max(8, wide(t.name, sub)); return { w, html: thing('ask:fire:' + t.id, '', adult(t), t.name, sub, '', w) }; }), 0), low = 'two'; }
   else if (G.tray) {
-    let l, need = null, names = 0; const r = G.tray === 'room' && homeRoom(), has = t => need ? t[1] === need[1] && G.tab === 'need' : t[1] === a[1] && (a[0] === G.tray || G.tray === 'room');
+    let l, need = null, names = 0; const r = G.tray === 'room' && homeRoom(), has = t => need ? t[1] === need[1] : t[1] === a[1] && (a[0] === G.tray || G.tray === 'room');
     if (G.tray === 'room') { // the shelf of a room: what it needs, furniture, walls, the lunch
-      const T = roomTabs(r), left = r ? T.need.filter(t => t[2] < t[3]).length : 0; if (!T[G.tab]) G.tab = r ? 'need' : 'items'; need = r && missing(r); key = 'room' + G.tab;
-      ears = `<div class="ears">${TABS.filter(([k]) => T[k]).map(([k, n, th]) => `<button class="ear ${k === G.tab ? 'on' : ''} ${k !== G.tab && (k === 'need' && left && !G.tool || k === 'food' && L.ready('canteen') && !L.kitchen()) ? 'hot' : ''}" data-do="room_tab:${k}">${th ? pic(th) : ''}<b>${n}</b>${k === 'need' && left ? `<em>${left}</em>` : ''}</button>`).join('')}</div>`; l = T[G.tab].map(good);
+      const T = roomTabs(r), left = r ? T.need.filter(t => t[2] < t[3]).length : 0; if (!T[G.tab]) G.tab = r ? 'need' : 'items'; const own = r && taskHere(r) && goal().point[1]; need = own ? [0, own] : r && missing(r); key = 'room' + G.tab; const on = need && Object.keys(T).find(k => T[k].some(t => t[1] === need[1]));
+      ears = `<div class="ears">${TABS.filter(([k]) => T[k]).map(([k, n, th]) => `<button class="ear ${k === G.tab ? 'on' : ''} ${k !== G.tab && !G.tool && (k === on || k === 'food' && !need && L.ready('canteen') && !L.kitchen()) ? 'hot' : ''}" data-do="room_tab:${k}">${th ? pic(th) : ''}<b>${n}</b>${k === 'need' && left ? `<em>${left}</em>` : ''}</button>`).join('')}</div>`; l = T[G.tab].map(good);
     } else { l = shelfOf(G.tray);
       if (G.tray === 'out') { const g = YARD.map(([n, th]) => [n, l.filter(t => kindOf(t[1]) === n), null, th]).filter(q => q[1].length); if (g.length > 1 && l.length > 6) { const hot = a[1] ? tabOf(g, a[1]) : -1, want = G.want ? tabOf(g, G.want) : -1; if (want >= 0) G.group = want; if (!g[G.group]) G.group = Math.max(0, hot);
         names = g.reduce((n, q) => n + q[0].length * .8 + 5.6, 0); ears = `<div class="ears">${g.map(([n, , , th], i) => `<button class="ear ${i === G.group ? 'on' : ''} ${i !== G.group && i === hot && !T ? 'hot' : ''}" data-do="group:${i}">${pic(th)}<b>${n}</b></button>`).join('')}</div>`; l = g[G.group][1]; } } }
     const away = a[0] && a[0] !== G.tray && a[0] !== 'view' && G.tray !== 'room' && !T, cards = G.tray === 'room' && G.tab === 'food' ? lunch() : l.map(t => { const [tool, k, name, th, cost, each, have, n] = t, on = T?.key === k && T.tool === tool, w = wide(name, each ? '5 за клетку' : ''), full = have >= n, look = has(t) && !T && !full; return { w, at: look, mine: on, html: thing(`pick:${tool}:${k}`, on ? 'on' : !each && cost > s.money ? 'off' : look ? 'hot' : '', pic(th), name, each ? cost + ' за клетку' : cost ? coins(cost) : 'даром', n ? full ? mark(1) : `<em class="need">${have} из ${n}</em>` : '', w) }; });
-    h = btn('leave', 'round back ' + (away ? 'hot' : ''), icon.left) + row(cards, 20.5) + tools(T);
+    h = btn('leave', 'round back ' + (away ? 'hot' : ''), icon.close) + row(cards, 20.5) + tools(T);
     if (names > innerWidth / rem() - 24 - (T ? 12 : 0)) ears = ears.replace('"ears"', '"ears short"'); // not wider than the shelf: only the open tab keeps its word
     if (T && (T.tool === 'item' || T.tool === 'out') && canTurn(T.key)) ears = (ears || '<div class="ears"></div>').replace(/<\/div>$/, `<button class="ear spin" data-do="turn">${icon.turn}Повернуть</button></div>`);
     low = 'two';
@@ -51,7 +51,7 @@ function drawShelf(a, T) {
     const one = ([k, name, th]) => thing('cat:' + k, a[0] === k && !T || k === 'plan' && blank && a[0] !== 'day' && !a[0] ? 'hot' : '', th ? pic(th) : k === 'plan' ? planPic : k === 'kids' ? who((s.queue[0] || s.classes[0]?.kids[0] || {}).look) : lead ? adult(lead) : '', name, null, '', w), world = have.filter(q => q[2]), rest = have.filter(q => !q[2]);
     h = world.map(one).join('') + (rest.length ? sep + rest.map(one).join('') : '') + (have.length ? tools(T) : ''); low = 'low';
   }
-  const lost = p && !['plan', 'people', 'kids'].includes(p) || !h; tray.className = `tray ${low} ${lost ? 'away' : ''} ${tray.classList.contains('fresh') ? 'fresh' : ''}`;
+  const lost = G.draft || document.body.classList.contains('drawing') && drawn(T) || p && !['plan', 'people', 'kids'].includes(p) || !h; tray.className = `tray ${low} ${lost ? 'away' : ''} ${tray.classList.contains('fresh') ? 'fresh' : ''}`;
   if (key + G.page !== shelfKey) { shelfKey = key + G.page; tray.classList.remove('fresh'); void tray.offsetWidth; tray.classList.add('fresh'); clearTimeout(freshT); freshT = setTimeout(() => tray.classList.remove('fresh'), 700); }
   G.want = null; if (h) put(tray, `<div class="planks"><div class="goods">${ears}<div class="plank">${h}</div>${/plank kit/.test(h) ? '' : '</div>'}</div>`);
 }
@@ -66,7 +66,7 @@ const TABS = [['need', 'Нужно'], ['items', 'Мебель', 'shelf'], ['wall
 const planTeachers = () => { const c = L.s.classes.find(k => k.id === G.cls) || L.s.classes[0]; return L.s.teachers.filter(t => !(c && L.isF(c) && SUBJ[t.subj].min)).map(t => [t, L.canTeach(c, G.slot, t)]).sort((a, b) => !!b[1].ok - !!a[1].ok).map(([t, ok]) => { const S = SUBJ[t.subj], sub = ok.ok ? t.name : ok.msg, w = Math.max(9.4, wide(S.name, sub)); return { w, html: thing('card:lesson:' + t.id, 'duo ' + (ok.ok ? '' : 'off'), adult(t) + subj(t.subj), S.name, sub, '', w) }; }); };
 
 export function updateHud(dt) {
-  const s = L.s, on = G.started; document.body.classList.toggle('playing', on); document.body.classList.toggle('arriving', !!G.follow && !G.panel); document.body.dataset.panel = G.panel || ''; document.body.classList.toggle('home', G.tray === 'room' && !G.panel); if (!on) return title();
+  const s = L.s, on = G.started; document.body.classList.toggle('playing', on); document.body.dataset.panel = G.panel || ''; document.body.classList.toggle('home', G.tray === 'room' && !G.panel); if (!on) return title();
   const clock = G.sim.clock, a = aim(), T = G.tool, done = L.progress()?.done;
   if (money == null || Math.abs(s.money - money) < 1) money = s.money; else money += (s.money - money) * Math.min(1, dt * 7);
   put(top, `<div class="piece still purse">${icon.coin}<b>${num(money)}</b></div>`);

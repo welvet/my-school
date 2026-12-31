@@ -2,21 +2,17 @@
 import { ROOMS, SUBJ, WORKERS } from '../data.js';
 import { G, save, saved, savedUndo, floorNow, showSchool, photo, goal, roomHere, homeRoom } from './game.js';
 import { where } from './go.js'; import { size as newSize } from './draft.js';
-import { el, put, nudge } from './dom.js';
+import { el, put, nudge, btn } from './dom.js';
 import { art, who, adult, known, pic } from './pictures.js';
 import { play, setSounds, setMusic } from './sound.js';
 import { pickTool, drop, turn, buildDraft } from './tools.js';
 import { fly, toShelf } from './panels.js'; import { target, likeOf } from './kids.js'; import { missing } from './go.js';
 const L = G.L; let toastEl, toastT, bubble, talk = null;
 export const hush = () => toastEl?.classList.remove('on');
-// Before the day starts only a plan that teaches nothing is worth a question.
-const morningTip = () => { if (!L.s.classes.length) return { icon: '🏫', text: 'Нет ни одного класса', point: ['rooms', 'class'] }; 
-  const c = L.s.classes.find(c => !L.planReady(c));
-  return c && ((L.advice?.() || []).find(a => /door|lessons|teachers/.test(a.key)) || { icon: '📅', text: 'План не готов: ' + L.className(c), point: ['plan'], cls: c.id }); };
 export const setup = { litter: 'grow', all: '' };
 // A message stays until an eight-year-old has read it: at least four seconds.
 const readTime = t => Math.max(4000, 1500 + t.length * 130);
-export function toast(msg) { toastEl ||= el('toast'); toastEl.textContent = msg; toastEl.classList.remove('on'); void toastEl.offsetWidth; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), readTime(msg)); }
+export function toast(msg, more) { toastEl ||= el('toast'); toastEl.innerHTML = `<b>${msg}</b>${more ? btn(more, '', 'Вернуть') : ''}`; toastEl.classList.toggle('more', !!more); toastEl.classList.remove('on'); void toastEl.offsetWidth; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), readTime(msg)); }
 const cls = () => L.s.classes.find(c => c.id === G.cls) || L.s.classes[0];
 const show = (panel, arg = null) => { G.claimed = -1; G.wait = G.just = null; drop(); G.tray = G.page = null; G.side = ''; G.had = L.progress()?.done ? L.s.task : -1; G.panel = panel; G.arg = arg; };
 // The one door: a tip { point, room?, cls? } leads to the very tab, room or class, and a thing that it names is put in the hand.
@@ -28,17 +24,19 @@ export function go(t) {
   if (w.home === 'people') { show('people'); G.side = w.side; return; }
   if (w.home === 'kids') { show('kids'); G.kids = w.cls ? { cls: w.cls } : w.room ? { room: w.room } : null; G.kidPage = null; return; }
   if (w.home === 'plan') { if (w.cls) G.cls = w.cls; show('plan'); return act.first(); }
-  if (take && !G.panel && G.tool?.tool === take[0] && G.tool.key === take[1] && (w.home !== 'room' || w.room === G.room)) return G.point = true; // it is in the hand already: show where
+  if (take && !G.panel && G.tool?.tool === take[0] && G.tool.key === take[1] && (w.home !== 'room' || w.room === G.room)) return G.point = G.aimed = true; // it is in the hand already: show where
   const key = G.hint; show(null); G.hint = key; if (w.f != null && (w.f !== floorNow() || G.world.view === 'out')) { const far = G.world.view === 'out'; G.world.setView(w.f); showSchool(26, !far); }
   if (w.home === 'room') { G.tray = 'room'; G.near = G.room = w.room || roomHere()?.id || null; G.tab = w.tab; } else G.tray = w.tray; G.group = G.page = null;
-  if (take) { G.want = take[1]; take[0] === 'room' && !roomThere(take[1]) || pickTool(...take); G.point = true; }
+  if (take) { G.want = take[1]; take[0] === 'room' && !roomThere(take[1]) || pickTool(...take); G.point = G.aimed = true; }
 }
 // No place for a new room: nothing goes into the hand, the words say what to do and "Показать" leads there.
-const roomThere = k => { if (L.roomFits(k, floorNow())) return true; drop(); G.hint = ['build', 'floor']; play('no'); toast('Построй ещё пол'); return false; };
+const roomThere = k => { if (L.roomFits(k, floorNow())) return true; play('no'); drop(); G.panel = null; G.tray = 'build'; G.group = G.page = null; G.hint = ['build', 'floor']; pickTool('floor', 'floor'); G.after = ['rooms', k]; G.point = G.aimed = true; return false; };
+export const MORE = 'Сначала построй ещё пол';
 const faceOf = act => document.querySelector(`[data-do="${act}"]`)?.closest('.card').querySelector('.face');
 const toDesk = l => requestAnimationFrame(() => requestAnimationFrame(() => l.forEach(([a, id], i) => { const e = document.querySelector(`[data-do="ask:kid:${id}"] .face`), b = e?.getBoundingClientRect(); if (a && b) e.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 380, delay: i * 70, fill: 'backwards', easing: 'cubic-bezier(.3,.7,.3,1.15)' }); })));
+const shown = () => { G.oops = 0; G.sel = null; G.sim.sync(); G.dirty = true; if (floorNow() >= L.s.floors.length) G.world.setView(L.s.floors.length - 1); }; // after a step back or forth
 const change = () => { G.sim.sync(); G.dirty = true; };
-function begin(state, undo) { L.load(state, undo); G.started = true; G.cls = G.hint = G.follow = null; G.slot = 0; const min = state.min, still = state.still; show(null); G.sim.sync(); G.world.setView(0); showSchool(); G.refit = true; if (min) { G.sim.clock.speed = 1; G.sim.startDay({ min }); if (still) G.sim.clock.speed = 0; } save(); }
+function begin(state, undo) { L.load(state, undo); G.started = true; G.cls = G.hint = null; G.slot = 0; const min = state.min, still = state.still; show(null); G.sim.sync(); G.world.setView(0); showSchool(); G.refit = true; if (min) { G.sim.clock.speed = 1; G.sim.startDay({ min }); if (still) G.sim.clock.speed = 0; } save(); }
 const asks = {
   fire: id => { const t = [...L.s.teachers, ...L.s.workers].find(t => t.id === id); return { art: adult(t), text: t.name, sub: (SUBJ[t.subj] || WORKERS[t.role]).name, pay: t.pay || WORKERS[t.role].pay, yes: 'Уволить', do() { L.fire(id); play('erase'); change(); } }; },
   // o: { art, text, sub, do }
@@ -76,20 +74,21 @@ export const act = {
     const t = target(), at = new Map([...document.querySelectorAll('[data-do^="accept:"]')].map(b => [+b.dataset.do.split(':')[1], b.querySelector('.face').getBoundingClientRect()])), r = L.acceptAll(t); if (!r.ok) { play('no'); return toast(r.msg); }
     G.kids = { cls: r.cls }; G.hint = null; play(r.opened ? 'win' : 'put'); change(); toDesk(r.kids.map(id => [at.get(id), id]));
   },
-  group(i) { play('click'); G.group = +i; G.page = 0; }, page(d) { play('click'); G.page += +d; },
+  group(i) { play('click'); G.group = +i; G.page = 0; }, page(d) { play('click'); G.page = Math.max(0, G.page + +d); },
   turn() { turn(); },
   build() { buildDraft(); }, cancel() { play('click'); const id = G.draft?.id; if (id) { drop(); act.sized(id); } else G.draft = null; },
   size(id) { play('click'); const r = L.s.rooms.find(r => r.id === +id); G.panel = null; pickTool('size', r.id); G.draft = newSize(r); }, sized(id) { G.tray = null; act.room(id); },
   pick(tool, k) {
-    play('click'); G.panel = null; G.hint = null; G.follow = null;
+    play('click'); G.panel = null; G.hint = null;
     if (tool === 'room' && G.tool?.key !== k && !roomThere(k)) return; pickTool(tool, k); },
   back() { if (!G.started) { if (G.panel === 'ask') return act.no(); if (G.panel === 'options') act.start(); return; } if (G.panel === 'ask') return act.no(); if (G.panel === 'evening' || G.panel === 'event' || G.panel === 'trophy') return; if (G.panel) return act.close(); if (G.draft) return act.cancel(); if (G.tool) return drop(); if (G.tray) G.hint = null; G.tray = null; },
   finale() { photo(G.sim); show('trophy'); G.world.setView('out'); G.refit = true; G.sim.party?.(); G.world.fireworks?.(25); play('party'); },
-  // The arrow on the shelf: one step back, as Escape. When the shelf goes, a second click in the same place does nothing.
-  leave() { play('click'); act.back(); if (!G.tray) G.calm = performance.now() + 700; },
+  // The cross on the shelf puts it away, together with what is in the hand. A second click in the same place does nothing.
+  leave() { play('click'); if (G.draft) return act.cancel(); drop(); G.hint = G.tray = null; G.calm = performance.now() + 700; },
   close() { play('click'); G.panel = null; G.hint = null; },
-  undo() { if (G.draft) return act.cancel(); const why = L.undoMsg(); if (why) { play('no'); return toast(why); } if (G.sim && L.undo()) { play('erase'); G.oops = 0; G.sel = null; G.sim.sync(); G.dirty = true; if (floorNow() >= L.s.floors.length) G.world.setView(L.s.floors.length - 1); } else play('no'); },
-  view(v) { play('click'); drop(); G.follow = null; if (v === 'out') return G.world.setView('out'); v = +v; if (G.hint?.[0] === 'view') G.hint = null; const far = G.world.view === 'out'; let fresh; if (!L.s.floors[v]) { if (!L.canFloor(v)) return toast('Сначала подними все стены'); L.openFloor(v); G.dirty = fresh = true; play('build'); } G.world.setView(v); far ? showSchool() : showSchool(26, true); if (G.tray === 'room' && !homeRoom()) G.room = roomHere()?.id || null; if (fresh) { G.tray = 'build'; G.group = G.page = null; pickTool('floor', 'floor'); } },
+  undo() { if (G.draft) return act.cancel(); const why = L.undoMsg(); if (why) { play('no'); return toast(why); } const r = G.sim && L.undo(); if (r) { play('erase'); toast(r.msg || 'Шаг назад', L.canRedo() ? 'redo' : ''); shown(); } else play('no'); },
+  redo() { const why = L.redoMsg(); if (why) { play('no'); return toast(why); } const r = L.redo(); if (!r) return play('no'); play('put'); toast(r.msg || 'Вернули'); shown(); },
+  view(v) { play('click'); drop(); if (v === 'out') return G.world.setView('out'); v = +v; if (G.hint?.[0] === 'view') G.hint = null; const far = G.world.view === 'out'; let fresh; if (!L.s.floors[v]) { if (!L.canFloor(v)) return toast('Сначала подними все стены'); L.openFloor(v); G.dirty = fresh = true; play('build'); } G.world.setView(v); far ? showSchool() : showSchool(26, true); if (G.tray === 'room' && !homeRoom()) G.room = roomHere()?.id || null; if (fresh) { G.tray = 'build'; G.group = G.page = null; pickTool('floor', 'floor'); } },
   sounds(n) { setSounds(+n); play('coin'); }, music(n) { setMusic(+n); play('click'); }, // the coin lets you hear how loud it is
   menu() { play('click'); save(); show('menu'); },
   reward() { const n = L.claim(); if (!n) return; play('win'); setTimeout(() => play('coin'), 700); G.dirty = true; G.gift = { n, t: performance.now() }; G.hint = null; G.claimed = G.panel !== 'evening' && L.s.task; if (L.finale?.()) { G.gift = null; act.finale(); } },
@@ -97,12 +96,12 @@ export const act = {
   go(k, v, room, cls) { if (!k) return act.close(); G.hint = ['walls', 'items', 'out', 'build', 'rooms', 'people'].includes(k) ? v ? [k, v] : [k] : null; go({ point: v ? [k, v] : [k], room: +room || 0, cls: +cls || 0 }); },
   show() { go(goal() || L.nextStep() || L.advice()[0]); },
   day() {
-    const w = morningTip(); if (w) { play('no'); return show('warn', w); } act.start_day();
+    const w = L.dayCheck(); if (w) { play('no'); return show('warn', w); } act.start_day();
   },
   start_day() {
     G.event = L.rollEvent(); G.said = null; if (G.event) { play('coin'); G.dirty = true; return show('event'); } act.morning();
   },
-  morning() { show(null); G.hint = null; G.world.setView(0); showSchool(); G.follow = { t: 0 };
+  morning() { show(null); G.hint = null; G.world.setView(0); showSchool(26, true);
     play('bell'); G.sim.clock.speed = 1; G.sim.startDay(); save(); },
   answer(i) { const r = L.answerEvent(+i); if (!r.ok) { play('no'); return toast(r.msg); } play(r.money < 0 ? 'coin' : 'win'); G.said = r; G.dirty = true; },
   side(k) { G.side = k; G.page = null; play('click'); },
@@ -136,5 +135,9 @@ export function updateBubble(dt) {
   const a = talk.a, p = G.world.toScreen(a.x, a.y + 1.15, a.z); bubble.style.transform = `translate(${p.px}px,${p.py}px) translate(-50%,-100%)`;
 }
 let spot = [0, 0]; // where the last button was pressed
-addEventListener('click', e => { const b = e.target.closest?.('[data-do]'); if (!b || b.disabled || G.calm > performance.now() && Math.hypot(e.clientX - spot[0], e.clientY - spot[1]) < 60) return; spot = [e.clientX, e.clientY]; const [n, ...a] = b.dataset.do.split(':'); b.blur();
+// Is it the second click of an impatient pair, in the place where a button was a moment ago? The canvas and new buttons do not answer it.
+export const again = e => performance.now() - spot[2] < 450 && Math.hypot(e.clientX - spot[0], e.clientY - spot[1]) < 24;
+addEventListener('click', e => { const b = e.target.closest?.('[data-do]'); if (!b || b.disabled || G.calm > performance.now() && Math.hypot(e.clientX - spot[0], e.clientY - spot[1]) < 60) return;
+  // An impatient second click must not press the button that has just come to the same place.
+  const now = performance.now(), same = spot[3] === b.dataset.do; if (!same && again(e)) return; spot = [e.clientX, e.clientY, now, b.dataset.do]; const [n, ...a] = b.dataset.do.split(':'); b.blur();
   if (b.classList.contains('off') && n !== 'card') { play('no'); nudge(b); return (n === 'pick' || n === 'build' && G.draft?.plan.poor) && nudge(document.querySelector('.purse'), 'hop'); } act[n]?.(...a); });

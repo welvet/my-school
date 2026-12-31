@@ -21,7 +21,7 @@ function school({ classes = 2, stop = true, canteen = true, play = true, litter 
     for (const p of spots) if (made.length < classes) made.push(room(made.length < tiny ? 'fklass' : 'class', f, ...p)); f++;
   }
   if (play) for (const a of [['swing', 32, 2], ['slide', 36, 2], ['carousel', 32, 6], ['sandbox', 36, 6], ['stadium', 31, 10], ['seat', 14, 20], ['obin', 20, 20]]) ok(L.addOut(...a));
-  if (stop) ok(L.addOut('busstop', 5, 0)); if (canteen) { ok(L.addOut('truck', 14, 0)); helper('washer'); } ok(L.addOut('cars', 24, 0)); helper('cleaner');
+  if (stop) ok(L.addOut('busstop', 5, 28)); if (canteen) { ok(L.addOut('truck', 14, 26)); helper('washer'); } ok(L.addOut('cars', 24, 26)); helper('cleaner');
   helper('rektor'); staff(classes + 3);
   made.forEach((r, i) => assert.ok(L.openClass(r, i < tiny ? 0 : 1 + (i - tiny) % 9))); L.s.classes.forEach(autoPlan); return made;
 }
