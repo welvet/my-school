@@ -1,0 +1,16 @@
+// Living moments, close and low, for judges: node tools/moments.mjs <folder>
+import puppeteer from 'puppeteer-core'; import { page as build } from '../build.mjs'; import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'; import { join, resolve } from 'node:path'; import { tmpdir } from 'node:os'; import { pathToFileURL } from 'node:url';
+const out = process.argv[2] || 'shots/moments', dir = mkdtempSync(join(tmpdir(), 'moments-')), w = t => new Promise(r => setTimeout(r, t)); mkdirSync(out, { recursive: true });
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, protocolTimeout: 120000, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+try {
+  const f = join(dir, 'w.html'); writeFileSync(f, await build('world-page')); const p = await b.newPage(); await p.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1.5 }); p.on('pageerror', e => { console.log('PAGE ERROR', e.message); process.exitCode = 1; }); await p.goto(pathToFileURL(f).href); await w(2500);
+  await p.evaluate(() => { show('full'); for (const [k, x, z] of [['dog', 34, 17], ['picnic', 3, 20], ['hopscotch', 37, 13], ['trampoline', 32, 20], ['gnome', 7, 18]]) L.addOut(k, x, z); for (const [k, x, z] of [['drawings', 11.5, 5.1], ['clock', 13.2, 5.1]]) L.addWallThing(k, 0, x, z); live(452); });
+  // the busiest place of a kind of moment: step through the day, count children near each spot, remember the best minute
+  const spots = { arrival: [21, 21, 15], lesson: [13, 8, 12], lunch: [24, 8, 11], yard: [36, 7, 17], gym: [17, 15, 13] };
+  // count children who are doing something there (not walking); mid-hour only; photograph on the next day when it is nearly as good
+  await p.evaluate(spots => { window.busy = k => { const [x, z, d] = spots[k], m = sim.clock.min; if (k !== 'arrival' && ((m - 480) % 60 < 15 || (m - 480) % 60 > 48)) return 0; if (k === 'arrival' && m > 485) return 0; return sim.agents.filter(a => a.kind === 'kid' && !a.f && (k === 'arrival' || !/walk|run/.test(a.anim)) && Math.hypot(a.x - x, a.z - z) < d * .42).length; }; }, spots);
+  const best = await p.evaluate(ks => { const r = {}; for (let i = 0; i < 16000 && sim.clock.on; i++) { sim.step(.05); if (i % 10 === 0) for (const k of ks) r[k] = Math.max(r[k] || 0, busy(k)); } return r; }, Object.keys(spots)); console.log('children', JSON.stringify(best));
+  await p.evaluate(() => { sim.sync(); sim.startDay(); sim.clock.speed = 1; });
+  for (const left = new Set(Object.keys(spots)); left.size;) { const k = await p.evaluate((ks, best) => { for (let i = 0; i < 16000 && sim.clock.on; i++) { sim.step(.05); if (i % 10 === 0) for (const k of ks) if (best[k] && busy(k) >= best[k] * .85) return k; } return null; }, [...left], best); if (!k) { console.log('missed', [...left].join(' ')); break; } left.delete(k); const [x, z, d] = spots[k]; await p.evaluate((x, z, d) => { world.setView(0); world.look(x, z, d); for (let i = 0; i < 60; i++) world.render(.05, sim); }, x, z, d); await w(400); await p.screenshot({ path: resolve(out, k + '.png') }); }
+} finally { await b.close(); rmSync(dir, { recursive: true, force: true }); }
+console.log('saved in', out);
