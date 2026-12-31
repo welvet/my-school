@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import * as L from '../src/logic.js'; import { TASKS, ROOMS, ITEMS, WORKERS } from '../src/data.js'; import { where, wanted, missing } from '../src/ui/go.js'; import { SHELF, roomTabs, kindOf } from '../src/ui/tabs.js';
+import * as L from '../src/logic.js'; import { TASKS, ROOMS, ITEMS, WORKERS } from '../src/data.js'; import { where, wanted, missing, wantsHere, lacks } from '../src/ui/go.js'; import { SHELF, roomTabs, kindOf } from '../src/ui/tabs.js';
 const saves = Object.values(JSON.parse(readFileSync(new URL('./old-saves.json', import.meta.url)))), copy = o => JSON.parse(JSON.stringify(o));
 // Is the thing that the door names really there?
 function there(t, f = 0) {
@@ -34,4 +34,17 @@ test('a full school: first more floor, then the room again', () => {
   L.load(L.newState({ all: true })); L.s.money = 1e5; L.addFloor(0, 12, 6, 6, 6); for (const [x, z] of [[15, 6], [15, 12], [12, 9], [18, 9]]) L.addWall(0, x, z); L.addDoor(15.5, 12); const id = L.addRoom('class', 0, 12, 6, 6, 5).id; assert.ok(id);
   L.s.classes.push({ id: 900, grade: 1, letter: 'A', room: id, happy: 60, smart: 45, plan: [], kids: [] }); L.s.task = TASKS.findIndex(t => t.text.startsWith('Построй учительскую')); assert.ok(L.needFloor('staff')); let w = wanted(0); assert.deepEqual(w.point, ['build', 'floor']); assert.equal(w.why, 'Сначала построй ещё пол');
   assert.ok(L.addFloor(0, 18, 6, 8, 6).ok); w = wanted(0); assert.deepEqual(w.point, ['rooms', 'staff'], 'the same button comes back to the room');
+});
+test('every task with every kind of room, empty, with a door, finished: the board of the room never stumbles', () => {
+  const types = Object.keys(ROOMS).filter(k => k !== 'stairs'); let seen = 0;
+  for (const type of types) for (const state of ['empty', 'door', 'finished']) for (const cls of [false, true]) {
+    L.load(L.newState({ all: true })); L.s.money = 1e6; L.addFloor(0, 12, 4, 20, 16); for (const [x, z] of [[22, 4], [22, 20], [12, 12], [32, 12]]) L.addWall(0, x, z); L.addDoor(21.5, 20);
+    const id = L.addRoom(type, 0, 12, 4, 8, 8).id, r = L.s.rooms.find(r => r.id === id); assert.ok(r, type);
+    if (state !== 'empty') assert.ok(L.addWallThing('door', 0, 17.5, 11.9).ok, type);
+    if (state === 'finished') { let id2 = 5000; for (const [k, n] of Object.entries(ROOMS[type].need)) for (let i = 0; i < n; i++) L.s.items.push({ id: id2++, t: k, f: 0, x: 12 + (i + id2) % 7, z: 5 + i % 6, rot: 0 }); assert.equal(missing(r), null, type); }
+    if (cls && L.isHome(r)) L.s.classes.push({ id: 900, grade: type === 'fklass' ? 0 : 1, letter: 'A', room: id, happy: 60, smart: 45, plan: [], kids: [] });
+    for (let i = 0; i < TASKS.length; i++) { L.s.task = i; const t = TASKS[i], own = typeof t.point === 'function' ? t.point(L.s, L) : t.point;
+      for (const g of [null, own && { point: own }, { point: [own?.[0] || 'items'] }, wanted(0), L.nextStep(), ...L.advice()]) if (!g || g.point) { const say = [i, type, state, g?.point].join(); assert.doesNotThrow(() => { wantsHere(r, g, 0, id); g && where(g, 0, id); roomTabs(r); L.tooTight(r); }, say); seen++; } }
+  }
+  assert.ok(seen > 5000); const r = L.s.rooms[0]; for (const k of [undefined, null, 'class', 'cleaner', 'swing', 'nonsense']) assert.equal(lacks(r, k), false);
 });

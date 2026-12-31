@@ -6,6 +6,8 @@ export const noDoor = r => r.type !== 'stairs' && !L.doorsOf(r).length;
 // The first thing a room still needs: [tool, key], the door first. null when nothing is missing.
 export const missing = r => { if (noDoor(r)) return ['hang', 'door']; const m = Object.entries(L.needs(r)).find(([k, n]) => L.have(r, k) < n); return m ? [toolOf(m[0]), m[0]] : null; };
 export const toolOf = k => k === 'door' || ITEMS[k]?.place === 'wall' ? 'hang' : ITEMS[k] ? 'item' : 'out';
+// Does the room need more of this thing? The key may come from a task, so it can be a room, a helper or nothing at all.
+export const lacks = (r, k) => k === 'door' ? noDoor(r) : !!ITEMS[k] && (L.needs(r)[k] || 0) > L.have(r, k);
 const byId = id => L.s.rooms.find(r => r.id === id);
 const open = (list, k) => list.filter(r => r.type === k);
 // t: { point: [kind, key], room?, cls? }, f: the storey that is seen, near: the room touched last.
@@ -27,13 +29,18 @@ export function where(t, f = 0, near = null) {
     if (own) return need(own); const r = best(open(real, v).filter(missing)); if (r) return need(r);
     return { home: 'shelf', tray: 'rooms', ...(t.f != null ? { f: t.f } : {}), take: ROOMS[v] ? ['room', v] : null };
   }
-  if (k === 'items') { const r = own || best(real.filter(r => (!type || r.type === type) && missing(r)?.[1] === v)) || best(real.filter(r => (!type || r.type === type) && (!v || L.needs(r)[v] > L.have(r, v)))) || best(real.filter(r => ITEMS[v]?.rooms?.includes(r.type))) || null;
+  if (k === 'items') { const r = own || best(real.filter(r => (!type || r.type === type) && missing(r)?.[1] === v)) || best(real.filter(r => (!type || r.type === type) && (!v || lacks(r, v)))) || best(real.filter(r => ITEMS[v]?.rooms?.includes(r.type))) || null;
     if (!r && ITEMS[v]?.rooms) return where({ point: ['rooms', ITEMS[v].rooms[0]] }, f, near);
-    return r && missing(r) ? { ...need(r), ...(v && L.needs(r)[v] > L.have(r, v) ? { take: [toolOf(v), v] } : {}) } : { home: 'room', ...(r ? at(r) : { room: null }), tab: r && ROOMS[r.type].need[v] ? 'need' : 'items', take: v ? ['item', v] : null }; }
+    return r && missing(r) ? { ...need(r), ...(lacks(r, v) && v !== 'door' ? { take: [toolOf(v), v] } : {}) } : { home: 'room', ...(r ? at(r) : { room: null }), tab: r && ROOMS[r.type].need[v] ? 'need' : 'items', take: v ? ['item', v] : null }; }
   if (k === 'walls') { if (own && v === 'door' && noDoor(own)) return need(own);
     const r = own || (v === 'door' ? best(real.filter(noDoor)) : best(real.filter(r => L.isHome(r) && (v !== 'window' || !L.have(r, 'window')))) || best(real.filter(r => L.isHome(r)))) || null;
     return { home: 'room', ...(r ? at(r) : { room: null }), tab: r && v === 'door' && noDoor(r) ? 'need' : 'walls', take: v ? ['hang', v] : null }; }
   return null;
+}
+// Does the goal g want something in this very room? A room that still lacks things speaks of those first; only the first tasks, about the first class, go before.
+export function wantsHere(r, g, f = 0, near = null) {
+  if (!g || !['walls', 'items'].includes(g.point[0])) return false; const k = g.point[1], lack = missing(r);
+  return (!lack || L.s.task < 9 || lack[1] === k || lacks(r, k)) && where(g, f, near)?.room === r.id;
 }
 // What the task wants next: { point, room?, f? }. Looks at what is still missing, so a task with several parts never points at a part that is ready.
 export function wanted(now = 0) {

@@ -1,6 +1,6 @@
 // The board: everything the school says hangs on it. Small it shows the task; it grows for the plan, hiring, a room, the evening.
 import { ROOMS, SUBJ, ACT, WORKERS } from '../data.js';
-import { G, saved, floorNow, aim, goal, homeRoom, rem } from './game.js'; import { roomTabs } from './tabs.js'; import { where, missing } from './go.js'; import { sheet as kidSheet, tabName } from './kids.js';
+import { G, saved, floorNow, aim, goal, homeRoom, rem } from './game.js'; import { roomTabs } from './tabs.js'; import { wantsHere } from './go.js'; import { sheet as kidSheet, tabName } from './kids.js';
 import { el, put, btn, coins, icon, stars, mark, $ } from './dom.js';
 import { pic, who, adult, helper, art, subj, shade, ACT_PIC } from './pictures.js';
 import { setup, asking, MORE } from './actions.js'; import { words, touched } from './draft.js'; import { drawn, typeOf } from './tools.js';
@@ -11,7 +11,7 @@ const close = btn('close', 'round', icon.close), head = (t, more = '', todo = ''
 const louds = (k, t, now) => `<h3>${t}</h3>${['Нет', 'Тихо', 'Средне', 'Громко'].map((q, i) => btn(k + ':' + i, 'tab ' + (now === i ? 'on' : ''), q)).join('')}`;
 const picture = day => `<div class="photo"><i class="magnet"></i><img src="${G.photo || ''}" alt=""><b>День ${day}</b></div>`;
 // Does the task want something in this very room? Then the board says the task, and the yellow dot stands on the same thing.
-export const taskHere = r => { const g = goal(); const lack = missing(r); return !!g && !G.hint && (!lack || L.s.task < 9 || lack[1] === g.point[1] || L.needs(r)[g.point[1]] > L.have(r, g.point[1])) && ['walls', 'items'].includes(g.point[0]) && where(g, floorNow(), G.near)?.room === r.id; };
+export const taskHere = r => !G.hint && wantsHere(r, goal(), floorNow(), G.near);
 const leadTo = t => ['go', t.point[0], t.point[1] ?? '', t.room || '', t.cls || ''].join(':');
 const back = l => l?.length ? `<p>${l.length < 3 ? l.map(k => k.name).join(' и ') : 'Детей: ' + l.length} снова в очереди: нет парты</p>` : '';
 const prize = () => btn('reward', 'main big', 'Забрать' + coins(L.task().pay)), won = () => L.progress()?.done && G.had !== L.s.task ? prize() : G.claimed === L.s.task && L.task() ? btn('show', 'main big', L.task().text) : ''; // the next step is offered where the reward was taken
@@ -42,7 +42,7 @@ const sheets = {
   ask() { const a = asking(); return { h: `<div class="mid ask">${a.art || ''}<div><h2>${a.text}</h2>${a.sub ? `<b>${a.sub}</b>` : ''}${a.pay ? `<span class="pay">${coins(a.pay)} в день</span>` : ''}</div>${a.like ? `<span class="liked">${a.like}</span>` : ''}</div><div class="mid">${btn('yes', '', a.yes)}</div>`, go: btn('no', 'main big', a.no || 'Оставить') }; },
   // The line over an open room; its shelf is below, the room itself stays free. The yellow button: the reward, then the children, then the next task.
   room() {
-    const r = homeRoom(), R = ROOMS[r.type], c = L.classOf(r), need = roomTabs(r).need.filter(t => t[2] < t[3]).length, t = L.task(), done = L.progress()?.done, tight = !done && L.tooTight(r), inHand = !!G.tool && G.tool.key === goal()?.point[1], claimed = !tight && t && !done && (G.claimed === L.s.task || taskHere(r)), hungry = !need && r.type === 'canteen' && !L.kitchen(), call = L.isHome(r) && !need && !c && L.unlocked('open'), p = c && L.places(c);
+    const r = homeRoom(), R = ROOMS[r.type], c = L.classOf(r), need = roomTabs(r).need.filter(t => t[2] < t[3]).length, t = L.task(), done = L.progress()?.done, tight = !done && L.tooTight(r), inHand = !!G.tool?.key && G.tool.key === goal()?.point[1], claimed = !tight && t && !done && (G.claimed === L.s.task || taskHere(r)), hungry = !need && r.type === 'canteen' && !L.kitchen(), call = L.isHome(r) && !need && !c && L.unlocked('open'), p = c && L.places(c);
     const say = done ? t.done : tight ? 'Мало места. Увеличь комнату' : claimed && !call ? t.text : G.tab === 'food' || hungry ? L.kitchen() ? 'Что на обед?' : 'Что нужно для обеда?' : need ? 'Нужно ещё: ' + need : c ? '' : 'Всё готово';
     const go = done ? btn('reward', 'main', 'Забрать' + coins(t.pay)) : call ? btn('kids:' + r.id, 'main', 'Позвать детей') : tight ? btn('size:' + r.id, 'main', icon.grow + 'Размер') : claimed ? inHand ? '' : btn('show', 'main', 'Показать') : hungry && G.tab !== 'food' ? btn('room_tab:food', 'main', 'Показать') : '';
     const lunch = ['dish', 'kitchen'].includes(r.type) && L.ready('canteen') ? btn('go:food', '', 'Обед') : '';
