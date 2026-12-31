@@ -22,7 +22,7 @@ const SHOES = [C.white, C.dark, C.red, C.blue];
 export const LOOK = {
   lawn: ['#aed28e', '#8bbe85', '#c9e294'], grass: ['#9bc080', '#6fa372', '#bbd289'], tuft: ['#c7de93', '#78ab72'], // main, hollow, sunny top
   facade: '#f6cf78', facade2: '#edc06b', plinth: '#b08779', glass2: '#94c9e8', waterLight: '#a8dbe6', stones: ['#e0d6c8', '#d7ccbf', '#e7e1d4', '#e0d1c7'],
-  back: '#bee6f3', fog: '#cbecf0', sun: '#fff1c2', sunEarly: '#ffe2a0', sunLate: '#ffc585', night: '#8b92e7', snow: '#eef7ff', shade: '#e9e2f2', bounce: '#f6e0c4', power: 2.34, fill: 1.8,
+  back: '#bee6f3', fog: '#cbecf0', sun: '#fff1c2', sunEarly: '#ffe2a0', sunLate: '#ffc585', night: '#8b92e7', moon: '#b9a8ee', snow: '#eef7ff', shade: '#e9e2f2', bounce: '#f6e0c4', power: 2.34, fill: 1.8,
 };
 // The menus. Every key is a CSS variable in src/ui/ui.css. Chalk-coloured words only on board, yes, no and blue; ink on all the rest. -side: the lower edge.
 export const UI = {

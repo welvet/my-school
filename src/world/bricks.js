@@ -50,11 +50,26 @@ export const arch = (cx, y, cz, axis, w, h) => { const r = w / 2, P = [[-r, 0], 
 export class Shade { constructor() { this.p = []; this.c = []; this.i = []; }
   v(x, y, z, a) { this.p.push(x, y, z); this.c.push(.14, .1, .25, a); return this.p.length / 3 - 1; }
   // under a thing w x d with its middle at x, z; reach: how far the dark goes past it. y may be a function of x, z
-  under(x, y, z, w, d, turn = 0, a = 1, reach = .24) { const Y = typeof y === 'function' ? y : () => y, c = Math.cos(turn), s = Math.sin(turn), at2 = (u, v, q) => { const X = x + u * c + v * s, Z = z - u * s + v * c; return this.v(X, Y(X, Z) + .014, Z, q); }, n = 16, m = at2(0, 0, a), I = [], O = [];
-    for (let k = 0; k < n; k++) { const t = (k + .5) / n * PI * 2, e = v => Math.sign(v) * Math.abs(v) ** .45, u = e(Math.cos(t)), v = e(Math.sin(t)); I.push(at2(u * Math.max(.02, w / 2 - reach * .5), v * Math.max(.02, d / 2 - reach * .5), a)); O.push(at2(u * (w / 2 + reach), v * (d / 2 + reach), 0)); }
+  under(x, y, z, w, d, turn = 0, a = 1, reach = .24, round) { const Y = typeof y === 'function' ? y : () => y, c = Math.cos(turn), s = Math.sin(turn), at2 = (u, v, q) => { const X = x + u * c + v * s, Z = z - u * s + v * c; return this.v(X, Y(X, Z) + .014, Z, q); }, n = round ? 24 : 16, m = at2(0, 0, a), I = [], O = [];
+    for (let k = 0; k < n; k++) { const t = (k + .5) / n * PI * 2, e = v => Math.sign(v) * Math.abs(v) ** (round ? 1 : .45), u = e(Math.cos(t)), v = e(Math.sin(t)); I.push(at2(u * Math.max(.02, w / 2 - reach * .5), v * Math.max(.02, d / 2 - reach * .5), a)); O.push(at2(u * (w / 2 + reach), v * (d / 2 + reach), 0)); }
     for (let k = 0; k < n; k++) { const j = (k + 1) % n; this.i.push(m, I[j], I[k], I[k], I[j], O[k], I[j], O[j], O[k]); } }
   along(a, z, n, y, w = .34, k = .6) { const i = [this.v(a[0], y, a[1], k), this.v(z[0], y, z[1], k), this.v(a[0] + n[0] * w, y, a[1] + n[1] * w, 0), this.v(z[0] + n[0] * w, y, z[1] + n[1] * w, 0)]; this.i.push(i[0], i[1], i[2], i[1], i[3], i[2]); }
   build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 4)); g.setIndex(this.i); return g; }
+}
+
+// Is a model round, seen from above? Then its shadow is round too
+export function isRound(g) {
+  if (g.userData.round != null) return g.userData.round; if (!g.boundingBox) g.computeBoundingBox(); const B = g.boundingBox, w = (B.max.x - B.min.x) / 2, d = (B.max.z - B.min.z) / 2, x = (B.max.x + B.min.x) / 2, z = (B.max.z + B.min.z) / 2, p = g.attributes.position; let far = 0;
+  for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot((p.getX(i) - x) / w, (p.getZ(i) - z) / d)); return g.userData.round = far < 1.1;
+}
+// The part of a model above a sloping plane: y > h + s * z. What a roof hides does not poke through between its tiles
+export function above(g, h, s) {
+  const names = Object.keys(g.attributes).filter(k => k !== 'uv'), out = names.map(() => []), size = names.map(k => g.attributes[k].itemSize), n = g.index ? g.index.count : g.attributes.position.count, P = g.attributes.position;
+  const get = i => names.map((k, j) => Array.from({ length: size[j] }, (_, c) => g.attributes[k].getComponent(i, c))), at = names.indexOf('position'), D = v => v[at][1] - h - s * v[at][2], mid = (a, b, t) => a.map((l, j) => l.map((v, c) => v + (b[j][c] - v) * t));
+  for (let i = 0; i < n; i += 3) { const T = [0, 1, 2].map(k => g.index ? g.index.getX(i + k) : i + k), up = T.map(k => P.getY(k) - h - s * P.getZ(k)); if (up.every(v => v <= 0)) continue; const V = T.map(get); let Q = [];
+    for (let k = 0; k < 3; k++) { const a = V[k], b = V[(k + 1) % 3], p = up[k], q = up[(k + 1) % 3]; if (p > 0) Q.push(a); if (p > 0 !== q > 0) Q.push(mid(a, b, p / (p - q))); }
+    for (let k = 1; k < Q.length - 1; k++) for (const v of [Q[0], Q[k], Q[k + 1]]) v.forEach((l, j) => out[j].push(...l)); }
+  const r = new THREE.BufferGeometry(); names.forEach((k, j) => r.setAttribute(k, new THREE.Float32BufferAttribute(out[j], size[j]))); return r;
 }
 
 /* ---------- a set of cells as one round shape ---------- */

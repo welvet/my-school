@@ -12,9 +12,10 @@ export const LIGHT = {
   dawn: 1.22, noon: 1.07,  // strength of the sun when it is low and when it is high: a low sun reaches the floor less, so it burns more
   low: .72, high: .96,     // height of the sun, radians
   east: .95, west: -1.05,  // where it stands in the morning and in the afternoon
-  shadow: 2048, blur: 3.2, // shadow picture and how soft its edge is
+  shadow: 2048, blur: 4.5, // shadow picture and how soft its edge is
   dark: .78,               // how dark a shadow is
   shine: .1, rim: .1,      // soft highlight and light on turned-away edges, see soften() in kit.js
   patch: .3, reach: .24,   // dark patch under things: how dark, how far past the thing
+  duskSun: .42, duskFill: 0, // how much weaker sun and sky are in the evening
   wallPatch: .2,           // the same along the foot of a wall
 };

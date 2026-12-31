@@ -10,7 +10,7 @@ export const col = c => { if (c.isColor) return c; let v = cache.get(c); if (!v)
 export const shade = (c, k) => new THREE.Color(calm(c)).multiplyScalar(k);
 
 // The same movements as in touch.js, on the graphics card. A thing that has landed (STAND) still answers: it hops, rises under the mouse, blushes.
-const HEAD = `attribute vec3 aPiv; attribute vec2 aPop; uniform float uTime; uniform vec4 uHop[4]; uniform float uRed; uniform vec4 uHover, uBlush, uFall, uMove; varying float vBlush;
+const HEAD = `attribute vec3 aPiv; attribute vec2 aPop; uniform float uTime; uniform vec4 uHop[4]; uniform float uRed; uniform vec4 uHover, uBlush, uFall, uMove, uJump; varying float vBlush;
 float backOut(float t){ t=clamp(t,0.,1.)-1.; return 1.+t*t*(2.7*t+1.7); }
 bool same(vec2 p){ return abs(aPiv.x-p.x)+abs(aPiv.z-p.y)<.03; }
 vec3 popIt(vec3 p){
@@ -29,6 +29,7 @@ vec3 popIt(vec3 p){
   if(k>2.5&&k<7.5&&(k<4.5||k>5.5)){
     for(int i=0;i<4;i++){ vec4 h=uHop[i]; float d=distance(aPiv.xz,h.xy); if(d>.05&&d<2.2){ float t=(uTime-h.z-d*.035)/.18; if(t>0.&&t<1.){ float u=sin(t*3.14); up+=h.w*u; s*=vec3(1.-.02*u,1.+.05*u,1.-.02*u); } } }
     if(same(uHover.xy)){ up+=.07*uHover.z; s*=1.+.03*uHover.z; }
+    if(same(uJump.xy)){ float t=(uTime-uJump.z)/.34; if(t>0.&&t<1.){ float w=sin(t*6.283-.971)*sin(t*3.1416); up+=.26*max(0.,sin(clamp((t-.15)/.7,0.,1.)*3.1416)); s*=vec3(1.-.07*w,1.+.12*w,1.-.07*w); } }
     if(same(uBlush.xy)) vBlush=uBlush.z;
   }
   return aPiv+go+q*s+vec3(0.,up,0.);
@@ -49,8 +50,9 @@ const patch = (m, pop = true, out = false, name = '', more) => { m.onBeforeCompi
     float glass = step(diffuseColor.r * 1.35, diffuseColor.b) * step(.4, diffuseColor.g) * step(abs(vOut.w), .2);
     diffuseColor.rgb *= 1. - .75 * glass * uDusk;
     float lie = uSnow * smoothstep(.3, .65, vOut.w) * (1. - .6 * hard) * (.93 + .07 * sin(vOut.x * 1.3) * sin(vOut.z * 1.7));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${new THREE.Color(LOOK.snow).toArray().map(v => v.toFixed(3))}), lie);`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += glass * uDusk * vec3(1., .6, .2);');
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${new THREE.Color(LOOK.snow).toArray().map(v => v.toFixed(3))}), lie);`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += glass * uDusk * vec3(1.15, .68, .24);');
   }
+  else s.fragmentShader = 'uniform float uDusk;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(.5, .37, .02) * uDusk;'); // indoors the lamps are lit
   more?.(s);
 }; m.customProgramCacheKey = () => 'world' + pop + out + name; return m; };
 const lambert = o => new THREE.MeshLambertMaterial({ vertexColors: true, ...o }), soften_ = m => soften(m, LIGHT);

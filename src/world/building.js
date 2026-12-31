@@ -10,7 +10,7 @@ import { model } from './art.js';
 import { Movers } from './movers.js';
 import { onWall, WALL as W, TURN } from './hang.js';
 import { Batch, Layer, at, shade, col, time, popMat, popOutMat, RISE, TILE, DROP, PUFF } from './mesh.js';
-import { T, CAPH, pad, knob, bar, wall, post, bead, lip, lipTurn, tube, fat, arch, face, keep, Shade } from './bricks.js';
+import { T, CAPH, pad, knob, bar, wall, post, bead, lip, lipTurn, tube, fat, arch, face, keep, Shade, isRound, above } from './bricks.js';
 import { cookie } from './art.js';
 import { TUFT2 } from './place.js';
 import { height } from '../ground.js';
@@ -129,7 +129,7 @@ export function stand(i) {
 // Everything that stands or hangs in the open storey. Returns the ones with moving parts.
 function things(b, f, y, on) {
   const list = [];
-  for (const i of L.s.items) if (i.f === f && i.id !== lifted) { const [x, z] = stand(i), rot = (i.rot || 0) * TURN, B = box(i.t), w = B.max.x - B.min.x, d = B.max.z - B.min.z, r = Math.min(.8, Math.hypot(w, d) / 2), c = Math.cos(rot), s = Math.sin(rot), u = (B.min.x + B.max.x) / 2, v = (B.min.z + B.max.z) / 2; b.piece(`o${i.id}:${i.x},${i.z},${i.rot || 0},${x.toFixed(2)},${z.toFixed(2)}`, x, y + TOP + .01, z, DROP, .1).who(i.id, rot, r).geo(model(i.t, null, i.id), at(x, y + TOP + .01, z, rot)); b.shade.under(x + u * c + v * s, y + TOP + .012, z - u * s + v * c, w, d, rot, ITEMS[i.t].flat ? .4 : 1); list.push({ id: i.id, key: i.t, m: at(x, y + TOP + .01, z, rot).clone(), drop: true }); }
+  for (const i of L.s.items) if (i.f === f && i.id !== lifted) { const [x, z] = stand(i), rot = (i.rot || 0) * TURN, B = box(i.t), w = B.max.x - B.min.x, d = B.max.z - B.min.z, r = Math.min(.8, Math.hypot(w, d) / 2), c = Math.cos(rot), s = Math.sin(rot), u = (B.min.x + B.max.x) / 2, v = (B.min.z + B.max.z) / 2; b.piece(`o${i.id}:${i.x},${i.z},${i.rot || 0},${x.toFixed(2)},${z.toFixed(2)}`, x, y + TOP + .01, z, DROP, .1).who(i.id, rot, r).geo(model(i.t, null, i.id), at(x, y + TOP + .01, z, rot)); b.shade.under(x + u * c + v * s, y + TOP + .012, z - u * s + v * c, w, d, rot, ITEMS[i.t].flat ? .4 : 1, .24, isRound(model(i.t))); list.push({ id: i.id, key: i.t, m: at(x, y + TOP + .01, z, rot).clone(), drop: true }); }
   for (const w of L.s.wall) if (w.f === f && w.id !== lifted && !L.wallPieces(w).some(p => opened.has(f + wallKey(p.x, p.z, p.dx, p.dz)))) {
     const inner = L.isFloor(f, w.x + w.dx, w.z + w.dz), key = `g${w.id}:${w.x},${w.z},${w.dx},${w.dz}`, c = L.wallMiddle(w);
     if (w.t === 'window' && w.dz >= 0) { b.piece(key, c.x, y, c.z, PUFF).who(w.id); slice(b, { x: w.x, z: w.z, dx: w.dx, dz: w.dz, y }, w.dx ? Math.max(SIDE, on.get(wallKey(w.x, w.z, w.dx, w.dz))?.high || 0) : FRONT); continue; }
@@ -203,7 +203,7 @@ function roof(b, f, cap) {
       const [u, v] = ends({ x: cx, z: cz, dx, dz }), side = q => F(cx + (dz ? q : 0), cz + (dx ? q : 0)) ? 0 : EAVE, yy = y - EAVE * SLOPE, E = EAVE - .06, a = dz ? [u[0] - side(-1), u[1] + dz * E] : [u[0] + dx * E, u[1] - side(-1)], c = dz ? [v[0] + side(1), v[1] + dz * E] : [v[0] + dx * E, v[1] + side(1)], n = [dx, dz];
       bar(b, [a[0], yy - .03, a[1]], [c[0], yy - .03, c[1]], .1, C.white, 8); if (dz > 0 && Math.abs(cx - gate) > 1 && Math.abs(cx - gate) < 6) b.geo(model('school:bunting'), at(cx + .5, yy - .1, cz + 1 + E + .1)); const w = o => [[u[0] + dx * o, yy - .04, u[1] + dz * o], [v[0] + dx * o, yy - .04, v[1] + dz * o]], [p0, p1] = w(W / 2), [q0, q1] = w(E); face(b, [p0, p1, q1, q0], [[0, -1, 0], [0, -1, 0], [0, -1, 0], [0, -1, 0]], [col(shade(C.white, .82))]); }
     const X = cx + .5, Z = cz + .5, d = dist(X, Z); if (dist(cx, cz) + dist(cx + 1, cz + 1) + dist(cx + 1, cz) > cap * 3 - .01) for (const q of [0, 1]) { const h = Math.abs(Math.sin(cx * 12.9 + cz * 78.2 + q * 5) * 437.5) % 1; if (h > .45) b.geo(TUFT2, at(cx + .2 + h * .6, y + d * SLOPE + .05, cz + .2 + (h * 7 % 1) * .6, h * 6, .8 + h * .4), col(LOOK.tuft[q])); } const south = dist(X, cz + 1) < dist(X, cz) - .9, side = cx - Math.floor(m.x);
-    if (south && dist(cx, cz + 1) > .9 && d > 1 && d < 4) { if (side > 2 && side < 8 && dist(cx + 1, cz + .5) >= d) { lie('school:solar', cx + .5, cz + .28); lie('school:solar', cx + .5, cz + .86); } else if (side < -2 && d > 1 && d < 2 && !((side - 1) % 4)) b.geo(model('school:dormer'), at(X, y + d * SLOPE + .22, Z)); }
+    if (south && dist(cx, cz + 1) > .9 && d > 1 && d < 4) { if (side > 2 && side < 8 && dist(cx + 1, cz + .5) >= d) { lie('school:solar', cx + .5, cz + .28); lie('school:solar', cx + .5, cz + .86); } else if (side < -2 && d > 1 && d < 2 && !((side - 1) % 4)) sprout(b, 'school:dormer', X, y + d * SLOPE + .22, Z, 0, -.22, 1.2, .83, .8, .3); }
     if (!(side % 5) && side && d > 2.4 && d < 3.5 && (south && side < 0)) b.geo(model('school:vent'), at(X, y + d * SLOPE, Z));
     if (!best || d > best.d + .01 || d > best.d - .01 && Math.abs(cx - m.x) < Math.abs(best.x - m.x)) best = { d, x: cx, z: cz };
   }
@@ -215,6 +215,11 @@ function roof(b, f, cap) {
   if (best) best.y = y + best.d * SLOPE; return best;
 }
 const middle = f => { const k = Object.keys(L.s.floors[f].cells).map(split); return { x: k.reduce((a, c) => a + c[0], 0) / k.length + .5 }; };
+// A small roof that grows out of the big one. The big one is at height h over the model's z = 0; ridge, k: height and fall of the small one, x: half its width. Cut along the big roof, a round valley covers the seam.
+const sprouts = new Map(); function sprout(b, key, x0, y0, z0, turn, h, ridge, k, x, front) {
+  let g = sprouts.get(key); if (!g) sprouts.set(key, g = above(model(key), h + LIFT + .07, -SLOPE)); b.geo(g, at(x0, y0, z0, turn)); const c = Math.cos(turn), s = Math.sin(turn), H = h + LIFT + .03, P = (u, v, w) => [x0 + u * c + w * s, y0 + v, z0 - u * s + w * c];
+  const w1 = Math.min(front, (H - ridge + k * x) / SLOPE), u1 = (ridge - H + SLOPE * w1) / k, top = (H - ridge) / SLOPE; for (const q of [-1, 1]) bar(b, P(0, ridge + .07, top), P(q * u1, H - SLOPE * w1 + .07, w1), .19, CAPS, 10);
+}
 function turret(b, p) { // a bell and a flag: a school is seen from far away
   const x = p.x + .5, z = p.z + .5, y = p.y - .1; b.piece('turret', x, y, z, 0).geo(model('school:belltower'), at(x, y, z)); const Y = y + 2.9, m = TILT.copy(at(x, y + .76, z + .84, 0, 1.3)).multiply(TIPPED).clone(); b.geo(model('school:clock'), m);
   bar(b, [x, Y, z], [x, Y + 1.7, z], .045, P.white); knob(b, .08, .08, .14, x, Y + 1.7, z, C.knob, { r: .06, seg: 10 }); const fx = x + .05, fy = Y + .95; b.box(fx, fy, z - .02, fx + 1.05, fy + .65, z + .02, P.flagBlue); b.box(fx + .3, fy, z - .026, fx + .43, fy + .65, z + .026, P.flagYellow); b.box(fx, fy + .26, z - .026, fx + 1.05, fy + .39, z + .026, P.flagYellow); return m;
@@ -223,8 +228,8 @@ function turret(b, p) { // a bell and a flag: a school is seen from far away
 function gable(b, f) {
   const d = L.s.doors[0], { x, z, dx, dz } = d, along = q => [x + (dz ? q : 0), z + (dx ? q : 0)]; for (const q of [-2, -1, 0, 1, 2]) { const [a, c] = along(q); if (!L.isFloor(f, a, c) || L.isFloor(f, a + dx, c + dz)) return null; }
   const X = x + .5 + dx * W / 2, Z = z + .5 + dz * W / 2, y = (f + 1) * FH, r = faceTo(dx, dz), out = q => [X + dx * q, Z + dz * q]; b.piece('gable', X, y, Z, 0);
-  if (!f) { b.geo(model('school:porchroof'), at(X, .0, Z, r)); return true; } // the roof of the porch runs up into the big one
-  b.geo(model('school:gable'), at(X, y - .12, Z, r)); const [a, c] = out(EAVE + .07), m = at(a, y + .72, c, r, 1.15); b.geo(model('school:clock'), m); return m.clone();
+  if (!f) { sprout(b, 'school:porchroof', X, 0, Z, r, FH + .1 - SLOPE * W / 2, 3.12, .586, 1.6, EAVE + .1); return true; } // the roof of the porch runs up into the big one
+  sprout(b, 'school:gable', X, y - .12, Z, r, .22 - SLOPE * W / 2, 2.06, .765, 2, EAVE + .1); const [a, c] = out(EAVE + .07), m = at(a, y + .72, c, r, 1.15); b.geo(model('school:clock'), m); return m.clone();
 }
 
 var opened = new Set(); // edges of walls that a growing room would lose, not drawn while the child draws it
@@ -253,7 +258,7 @@ export function createBuilding(scene) {
   function signs(l, kind, f) {
     const k = kind + signSig(f); if (l.signSig === k) return; l.signSig = k; const old = new Map(l.signs.children.map(m => [m.name, m.userData.born])); l.signs.clear(); const y = f * FH;
     // Hangs on the wall whose face is at z, its upper edge at high. x: where it begins, dir: to which side it goes from there (0 = both). wide, tall: the room it has
-    const add = (name, text, h, x, dir, high, z, wide, tall, ...c) => { const m = plaque(text, h, ...c); m.name = name; m.position.set(x, high, z); m.rotation.x = -.36; const [sx, sy] = m.userData.size; m.userData = { born: old.get(name) ?? time.value + .45, sx, x, dir, most: Math.max(.6, Math.min(wide / sx, tall / sy)) }; l.signs.add(m); };
+    const add = (name, text, h, x, dir, high, z, wide, tall, ...c) => { const m = plaque(text, h * .92, ...c); m.name = name; m.position.set(x, high, z); m.rotation.x = -.36; const [sx, sy] = m.userData.size; m.userData = { fade: m.userData.fade, born: old.get(name) ?? time.value + .45, sx, x, dir, most: Math.max(.6, Math.min(wide / sx, tall / sy)) }; l.signs.add(m); };
     if (kind === 'cut') for (const r of L.s.rooms) if (r.f === f && r.type !== 'stairs') {
       const c = L.classOf(r), text = c ? L.className(c) : LABEL[r.type]; if (!text) continue; const style = [P.cream, P.dark, c ? P.red : P.wood], h = c ? .56 : .46, name = 'r' + r.id + text;
       // It hangs on a south wall of the room, beside the door, on the side where nobody is hidden by it.
@@ -270,7 +275,7 @@ export function createBuilding(scene) {
     setView(v) { view = v; },
     lift(id) { lifted = id; },
     open(keys) { opened = new Set(keys); },
-    update(dt, changed, fresh, far = 34) {
+    update(dt, changed, fresh, far = 34, crowd = []) {
       const big = Math.max(.72, Math.min(1.5, far / 34)); // signs stay readable from far away
       const list = wanted(), each = (l, kind, f) => {
         const on = list.has(l); if (on && (l.ver !== L.version || fresh || changed)) { const live = l.ver >= 0 && l.shown > 0 || fresh, k = plan(kind, f); l.ver = L.version; if (fresh || l.plan !== k) { l.plan = k; const b = make(l, kind, f), pop = live && kind !== 'top'; l.set(b, pop); l.movers.set(b.list, pop, l.fates); } }
@@ -279,7 +284,9 @@ export function createBuilding(scene) {
         l.shown = Math.max(0, Math.min(1, l.shown + dt * (on ? 2.6 : -6))); l.group.visible = l.shown > 0 && (on || kind === 'cut' && f > (view === 'out' ? 9 : view) || kind === 'top');
         const g = l.group, t = l.shown; g.position.y = 0; g.scale.y = 1;
         if (kind === 'shell') { const q = .35 + .65 * ease(t); g.scale.y = q; g.position.y = f * FH * (1 - q); } else if (kind === 'top') g.position.y = (1 - back(t)) * 5; else g.position.y = (1 - ease(t)) * (kind === 'cut' ? 2.4 : .3);
-        for (const m of l.signs.children) { const u = m.userData, k = Math.min(big, u.most) * back(Math.max(0, Math.min(1, (time.value - u.born) / .35))) + 1e-4; m.scale.setScalar(k); m.position.x = u.x + u.dir * u.sx * k / 2; }
+        for (const m of l.signs.children) { const u = m.userData, k = Math.min(big, u.most) * back(Math.max(0, Math.min(1, (time.value - u.born) / .35))) + 1e-4; m.scale.setScalar(k); m.position.x = u.x + u.dir * u.sx * k / 2;
+          // somebody small stands there: the sign lets him be seen
+          const over = m.name !== 'skola' && crowd.some(a => !a.hidden && Math.abs(a.y - f * FH) < 1 && Math.abs(a.x - m.position.x) < u.sx * k / 2 + .12 && a.z > m.position.z - .5 && a.z < m.position.z + 1.1); u.clear = (u.clear ?? 1) + ((over ? .42 : 1) - (u.clear ?? 1)) * Math.min(1, dt * 7); m.userData.fade(u.clear); }
       };
       for (const o of floors) { each(o.cut, 'cut', o.f); each(o.shell, 'shell', o.f); each(o.deck, 'deck', o.f); } each(top, 'top', 0);
     },

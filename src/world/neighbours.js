@@ -19,9 +19,10 @@ export function createNeighbours(scene) {
   gardener.y = height(gardener.x, gardener.z); broom.y = height(broom.x, broom.z);
   const still = (key, x, y, z, rot) => { const m = new THREE.Mesh(model(key), MAT); m.position.set(x, y, z); m.rotation.y = rot; m.castShadow = true; scene.add(m); return m; }, dog = still('walkdog', 0, 0, 0, 0); still('watering', gardener.x, gardener.y, gardener.z, gardener.rot);
   const list = [walker, rider, gardener, broom];
-  return t => {
+  const folk = t => {
     [walker.x, walker.z, walker.rot] = lap(t + 24, -30, 60, 38.35, .4, .95); walker.y = .02; const [x, z, rot] = lap(t + 25, -30, 60, 38.35, .4, .95); dog.position.set(x, .015 + Math.abs(Math.sin(t * 7)) * .035, z); dog.rotation.set(Math.sin(t * 14) * .03, rot, 0);
     [rider.x, rider.z, rider.rot] = lap(t + 3, -38, 44.5, -1.62, .28, 2.9); const near = rider.x - stream(-1.6); rider.y = Math.abs(near) < 1.9 ? height(stream(-1.6) - 2, -1.6) + .13 + .2 * Math.cos(near * .87) : height(rider.x, rider.z) + .045;
     return list;
   };
+  folk.walkers = [dog]; return folk;
 }
