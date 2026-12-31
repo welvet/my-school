@@ -31,12 +31,19 @@ export function createSurprises(scene, { project, canvas, auto = true, rnd = Mat
   const group = new THREE.Group(), shade = contactShadows(40, .3), running = [], mats = [], mouse = { x: -999, y: -999 }; group.name = 'surprises'; scene.add(group, shade); shade.visible = false;
   canvas?.addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true }); canvas?.addEventListener('pointerleave', () => { mouse.x = -999; });
   const paint = () => mats.find(m => !running.some(r => r.mat === m)) || (mats.push(soften(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }))), mats.at(-1));
-  const director = createDirector({ list: SURPRISES, rnd, calm }); let folk = [], yard = null, play = () => {}, state = null;
+  const director = createDirector({ list: SURPRISES, rnd, calm }); let folk = [], yard = null, play = () => {}, state = null, town = null;
   // a surprise asks for its place first; without one it does not come
   function begin(key, force) {
     const D = SURPRISES[key]; if (!yard || !force && !(D.needs || []).every(n => NEEDS[n](yard))) return false;
     const plan = D.plan ? D.plan(yard) : {}; if (!plan) return false;
+    if (!force && meets(D, plan)) return false;
     running.push({ key, D, plan, t: 0, h: 99, life: 1, stuck: 0, mat: paint(), make: build(key), cues: [...(D.cues?.(plan) || [])].sort((a, b) => a[0] - b[0]), look: [...(D.look?.(plan) || [])], meshes: null, seen: [] }); return true;
+  }
+  // would it walk into the neighbours, their dog or the bicycle? town(seconds from now): where they are then
+  function meets(D, plan) {
+    if (!town || !D.move) return false;
+    for (let t = 0; t < 60; t += .25) { const b = D.move(t, plan, 99); if (!b) return false; const list = [b].flat().filter(b => !b.fly && !b.quiet && b.s !== 0 && (b.y || 0) < 1.5 && (b.z < 0 || b.z > L.GZ || b.x < 0 || b.x > L.GX)); if (!list.length) continue; for (const o of town(t)) if (list.some(b => Math.hypot(o.x - b.x, o.z - b.z) < (b.size ?? D.size ?? .4) + .6)) return true; }
+    return false;
   }
   function stage(r, M) { r.M = M; r.group = new THREE.Group(); r.meshes = {}; r.mat.opacity = 0; for (const m in M) r.meshes[m] = M[m].map(p => { const n = r.D.many?.[m] || 1, q = new THREE.InstancedMesh(p.g, r.mat, n); p.g.boundingSphere || p.g.computeBoundingSphere(); q.castShadow = !!r.D.large && p.g.boundingSphere.radius > .12; q.receiveShadow = true; q.frustumCulled = false; q.count = 0; q.userData = { p, m: new THREE.Matrix4() }; r.group.add(q); return q; }); group.add(r.group); }
   function end(r) { group.remove(r.group); for (const m in r.meshes) for (const q of r.meshes[m]) q.dispose(); running.splice(running.indexOf(r), 1); }
@@ -56,9 +63,10 @@ export function createSurprises(scene, { project, canvas, auto = true, rnd = Mat
   // how far the mouse is from it, in pieces of its own size; under 1 means on it
   function away(r, x, y) { let best = 9; if (!project) return best; for (const b of r.seen) { if (b.s === 0 || b.quiet) continue; const size = b.size ?? r.D.size ?? .4, mid = b.top + (b.mid ?? r.D.mid ?? size), p = project(b.x, mid, b.z), q = project(b.x + size, mid, b.z), px = Math.max(12, Math.hypot(q.px - p.px, q.py - p.py)); best = Math.min(best, Math.hypot(p.px - x, p.py - y) / px); } return best; }
   const out = {
-    running, get folk() { return folk; }, onSound(f) { play = f; }, director,
+    running, meets, get folk() { return folk; }, onSound(f) { play = f; }, director,
     // cam: { x, z, d, aspect } and its place { x, y, z } in eye · view: storey or 'out' · tool: something is in the hand
-    update(dt, sim, { cam, eye, view = 0, top = 3, tool = false }) {
+    update(dt, sim, { cam, eye, view = 0, top = 3, tool = false, ahead = null }) {
+      town = ahead;
       state = sim; folk = []; if (!L.s) return; yard = createYard({ cam, sim, view, top, rnd }); const dark = [], road = [];
       if (auto) director.step(dt, running.map(r => r.key), k => begin(k));
       for (const r of [...running]) {

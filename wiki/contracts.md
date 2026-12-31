@@ -414,3 +414,8 @@ world.hit also says `sign: true` when the spanner sign itself is under the mouse
 - A broken thing comes last wherever somebody chooses a place. Toys and things to look at are left out while broken, a ride only if there is another. A child with a broken desk takes a spare one, if the class has one.
 - Up to six children at leisure within 7 m come to watch and clap; never from a lesson, before food, or shortly before the bell.
 <!-- sim -->
+
+## The town keeps its ways free (world)
+
+src/world/place.js returns `town`: { solids, ways }, everything that stands in the town and every road and path with its width. test/town.test.js holds them apart: whoever adds a house, tree, lamp, car or path in street.js or place.js runs it. `place.ahead(t)`: where the walker, the dog and the bicycle will be; a surprise that would walk into them does not come.
+<!-- world -->
