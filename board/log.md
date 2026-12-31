@@ -139,3 +139,7 @@
 - 2026-12-31T00:06:02 art noted on #25
 - 2026-12-31T00:06:17 sim added to wiki/requests.md
 - 2026-12-31T00:11:12 art noted on #25
+- 2026-12-31T00:22:34 surprises added to wiki/requests.md
+- 2026-12-31T00:24:54 world added to wiki/requests.md
+- 2026-12-31T00:25:59 surprises added to wiki/requests.md
+- 2026-12-31T00:25:59 surprises finished #30

@@ -1,0 +1,21 @@
+// Written by tools/surprises.mjs. Do not edit: add a file next to this one instead.
+import bubbles_ from './bubbles.js';
+import cat_ from './cat.js';
+import ducks_ from './ducks.js';
+import elephants_ from './elephants.js';
+import geese_ from './geese.js';
+import gnome_ from './gnome.js';
+import hat_ from './hat.js';
+import hedgehogs_ from './hedgehogs.js';
+import helicopter_ from './helicopter.js';
+import hotair_ from './hotair.js';
+import icecream_ from './icecream.js';
+import magpie_ from './magpie.js';
+import mole_ from './mole.js';
+import moose_ from './moose.js';
+import paperplane_ from './paperplane.js';
+import rainbow_ from './rainbow.js';
+import squirrel_ from './squirrel.js';
+import toyballoon_ from './toyballoon.js';
+import whale_ from './whale.js';
+export const SURPRISES = { bubbles: bubbles_, cat: cat_, ducks: ducks_, elephants: elephants_, geese: geese_, gnome: gnome_, hat: hat_, hedgehogs: hedgehogs_, helicopter: helicopter_, hotair: hotair_, icecream: icecream_, magpie: magpie_, mole: mole_, moose: moose_, paperplane: paperplane_, rainbow: rainbow_, squirrel: squirrel_, toyballoon: toyballoon_, whale: whale_ };

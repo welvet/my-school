@@ -1,0 +1,27 @@
+// A moose has walked through somebody's laundry and does not know it. The calf comes behind with a sock. Click: it shakes its head.
+import { ease, part, near } from './lib/walk.js';
+const V = 1.25;
+export default {
+  name: 'Лось с бельём', large: true, size: 1.1, mid: 1.3, needs: ['summer'],
+  models: k => { const { C, SHIRT } = k, F = k.mix(C.woodDark, C.dark, .28), L = k.mix(C.wood, C.cream, .3), A = k.mix(C.cream, C.sand, .45), D = k.mix(F, C.dark, .4), CF = k.mix(C.wood, C.brick, .45);
+    const leg = (x, z, h, t, c) => ({ at: [x, h, z], model: [k.bar([0, .04, 0], [0, -h * .5, .01], t * 1.35, c, { own: 1, t2: t, seg: 8 }), k.bar([0, -h * .45, .01], [0, -h + .1, 0], t, L, { own: 1, t2: t * .9, seg: 8 }), k.pillow(t * 2.9, .13, t * 3.3, 0, -h + .065, .02, D, { p: 2.6, sx: 8, sy: 5 })] });
+    const muzzle = (s, c) => [k.pillow(.36 * s, .42 * s, .42 * s, 0, .02, .05 * s, c, { p: 2.4, sx: 12, sy: 8 }), k.pillow(.34 * s, .33 * s, .5 * s, 0, -.12 * s, .36 * s, k.mix(c, L, .35), { p: 2.3, sx: 13, sy: 8, rx: .25 }), [-1, 1].map(q => [k.pillow(.055 * s, .05 * s, .04 * s, q * .085 * s, -.06 * s, .59 * s, D, { p: 2, sx: 6, sy: 4 }), k.pillow(.085 * s, .13 * s, .06 * s, q * .165 * s, .1 * s, .17 * s, C.rubber, { p: 2, sx: 8, sy: 6, ry: q * .9, rx: -.4 }), k.disc(.02 * s, q * .185 * s, .145 * s, .205 * s, C.white, { seg: 6, ry: q * .8, rx: -.6 }), k.pillow(.11 * s, .24 * s, .09 * s, q * .25 * s, .17 * s, -.06 * s, c, { p: 2.2, sx: 8, sy: 5, rz: -q * 1.15 })])];
+    const rag = (x, y, z, w, h, c, o = {}) => k.box(w, h, .06, x, y - h / 2, z, c, { r: .025, R: .05, rx: -.12, ...o });
+    return { moose: {
+      body: { model: [k.pillow(.78, .82, 1.5, 0, 1.28, 0, F, { p: 2.5, sx: 18, sy: 11 }), k.pillow(.62, .5, .62, 0, 1.62, .4, F, { p: 2.2, sx: 12, sy: 8 }), k.pillow(.16, .24, .12, 0, 1.4, -.77, L, { p: 2.2, sx: 7, sy: 5 }), k.bar([0, 1.45, .5], [0, 1.68, .95], .24, F, { own: 1, t2: .2, seg: 10, open: 1 })] },
+      head: { on: 'body', at: [0, 1.78, 1.02], model: [muzzle(1.35, F), k.pillow(.13, .3, .13, 0, -.45, .28, D, { p: 2.2, sx: 7, sy: 6 }), [-1, 1].map(s => [k.bar([s * .12, .24, -.05], [s * .42, .48, -.2], .07, A, { own: 1, seg: 7 }), k.pillow(.5, .14, .5, s * .66, .66, -.2, A, { p: 2.5, sx: 12, sy: 6, rz: s * .8 }), [-.2, 0, .2].map((z, i) => k.bar([s * .8, .8, z - .2], [s * (1.02 - Math.abs(i - 1) * .06), 1.1, z * 1.5 - .2], .06, A, { own: 1, t2: .035, seg: 7 }))])] },
+      wash: { on: 'head', at: [0, .92, .0], model: [k.add(k.sweep([[-.02, -.02], [-.02, .02], [.02, .02], [.02, -.02]], Array.from({ length: 11 }, (_, i) => { const u = i / 5 - 1; return [u * .92, u * u * .16, .3 - u * u * .42]; })), C.white), rag(-.52, .06, .2, .32, .34, SHIRT[5]), rag(.03, .0, .31, .42, .4, SHIRT[1]), rag(.03, .0, .31, .64, .15, SHIRT[1]), k.pillow(.13, .1, .04, .03, -.2, .38, C.yellow, { p: 2, sx: 7, sy: 4 }), [.46, .68].map((x, i) => [rag(x, .07, .2 - i * .08, .13, .32, i ? C.yellow : C.red), k.pillow(.14, .12, .22, x, -.24, .27 - i * .08, i ? C.yellow : C.red, { p: 2.4, sx: 8, sy: 5 })])] },
+      a: leg(-.24, .48, .98, .095, F), b: leg(.24, .48, .98, .095, F), c: leg(-.24, -.5, .98, .095, F), d: leg(.24, -.5, .98, .095, F) },
+    calf: {
+      body: { model: [k.pillow(.42, .46, .78, 0, .78, 0, CF, { p: 2.4, sx: 14, sy: 9 }), k.bar([0, .85, .26], [0, 1.05, .46], .13, CF, { own: 1, t2: .11, seg: 8, open: 1 })] },
+      head: { on: 'body', at: [0, 1.12, .5], model: [muzzle(.92, CF), k.pillow(.13, .3, .13, -.24, .32, -.05, C.green, { p: 2.5, sx: 8, sy: 6, rz: .5 }), k.pillow(.13, .13, .22, -.32, .47, .03, C.green, { p: 2.4, sx: 8, sy: 5 })] },
+      a: leg(-.13, .24, .62, .06, CF), b: leg(.13, .24, .62, .06, CF), c: leg(-.13, -.26, .62, .06, CF), d: leg(.13, -.26, .62, .06, CF) } }; },
+  plan(y) { if (y.L.s.today === 'moose') return null; const z = y.lane(.9); if (z == null) return null; const s = y.rnd() < .5 ? -1 : 1, e = y.see; return { s, z, x0: s > 0 ? e.x0 - 3 : e.x1 + 3, n: e.x1 - e.x0 + 9, stop: (e.x1 - e.x0) * y.between(.4, .6) + 3 }; },
+  move(t, p, h) {
+    const t1 = p.stop / V, rest = 6.5, d = t < t1 ? t * V : t < t1 + rest ? p.stop : p.stop + (t - t1 - rest) * V; if (d > p.n) return null; const still = part(t, t1 - .2, t1 + .4) * (1 - part(t, t1 + rest - .3, t1 + rest + .2)), shake = h < 1.6 ? Math.sin(h * 19) * .38 * Math.exp(-h * 1.6) : 0;
+    const legs = (q, a) => ({ a: { rx: Math.sin(q) * a }, b: { rx: -Math.sin(q) * a }, c: { rx: -Math.sin(q) * a }, d: { rx: Math.sin(q) * a } }), q = d * 3.1, a = .42 * (1 - still), chew = Math.sin(t * 7) * .04 * still;
+    const hopd = d - 2.25 + still * Math.sin((t - t1) * 1.2) * .25, hq = t * 9; return [{ x: p.x0 + p.s * d, z: p.z, ry: p.s * Math.PI / 2, y: Math.abs(Math.sin(q)) * .03, dark: [.8, 1.7], parts: { ...legs(q, a), head: { ry: still * -p.s * .95 + shake + (1 - still) * -p.s * .5, rx: -.05 + chew + still * -.15, rz: shake * .7 }, wash: { rx: Math.sin(t * 3.1) * .12 * (1 - still) + shake, rz: Math.sin(q) * .05 } } },
+      { m: 'calf', x: p.x0 + p.s * hopd, z: p.z + .15, ry: p.s * Math.PI / 2 + still * -p.s * .5, y: Math.abs(Math.sin(hq / 2)) * (still ? .02 : .16), dark: [.45, .9], parts: { ...legs(hq / 2, .5 * (1 - still)), head: { ry: still * -p.s * .5 - p.s * .3, rz: Math.sin(t * 2.3) * .15, rx: h < 1.5 ? -.35 : 0 } } }];
+  },
+  cues: p => [[p.stop / V + 1, [[150, 0, .7, .1, 'sawtooth', 105]]]], sound: [[160, 0, .5, .12, 'sawtooth', 110], [230, .55, .3, .07, 'sawtooth', 190]],
+};

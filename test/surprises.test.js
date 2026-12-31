@@ -1,0 +1,35 @@
+// Surprises: how often they come, that every one can come, move and leave, and that they stay light.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import * as L from '../src/logic.js';
+import { SURPRISES } from '../src/surprises/index.js'; import { createDirector } from '../src/surprises/lib/director.js'; import { createYard, NEEDS } from '../src/surprises/lib/yard.js';
+import { text } from '../tools/surprises.mjs'; import { triangles } from '../src/world/surprises.js';
+const dice = n => () => { n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const keys = Object.keys(SURPRISES), FIRST = Object.fromEntries(keys.map(k => [k, Object.keys(triangles(k))[0]])), large = k => !!SURPRISES[k].large, length = k => large(k) ? 32 : 18;
+// plays the director for some seconds; can: which ones find a place
+function play(seed, seconds, { calm = false, can = () => true } = {}) {
+  const d = createDirector({ list: SURPRISES, rnd: dice(seed), calm }), log = []; let on = [];
+  for (let t = 0; t < seconds; t += .25) { on = on.filter(r => r.end > t); d.step(.25, on.map(r => r.key), key => { if (!can(key)) return false; assert.ok(!on.some(r => r.key === key)); assert.ok(!(large(key) && on.some(r => large(r.key))), 'two large ones at once'); on.push({ key, end: t + length(key) }); log.push([t, key]); return true; }); assert.ok(on.length <= 2, 'never three at once'); }
+  return log;
+}
+test('the list is up to date (node tools/surprises.mjs)', () => assert.equal(readFileSync(new URL('../src/surprises/index.js', import.meta.url), 'utf8'), text()));
+test('about one small a minute, a large one about once a game day', () => { let s = 0, l = 0; for (let i = 0; i < 40; i++) for (const [, k] of play(i, 3000)) large(k) ? l++ : s++; s = 40 * 3000 / s; l = 40 * 3000 / l; assert.ok(s > 50 && s < 75, `small every ${s} s`); assert.ok(l > 220 && l < 340, `large every ${l} s`); });
+test('something comes in the first minute, something large in the first five', () => { for (let i = 0; i < 200; i++) { const l = play(i, 300); assert.ok(l[0][0] < 60); assert.ok(l.some(([, k]) => large(k))); } });
+test('never the same twice in a row, nor soon after', () => { for (let i = 0; i < 60; i++) { const l = play(i, 2000); for (let j = 1; j < l.length; j++) for (let q = 1; q < 4 && q <= j; q++) assert.notEqual(l[j][1], l[j - q][1]); } });
+test('everybody gets a turn', () => { for (let i = 0; i < 20; i++) { const l = new Set(play(i, 6000).map(q => q[1])); assert.ok(l.size >= keys.length - 1, `only ${l.size}`); } });
+test('with reduced motion fewer of them, yet some', () => { let a = 0, b = 0; for (let i = 0; i < 20; i++) { a += play(i, 2000).length; b += play(i, 2000, { calm: true }).length; } assert.ok(b < a * .55 && b > 20 * 5, `${a} and ${b}`); });
+test('when nothing has a place it tries again soon', () => { let open = false; const d = createDirector({ list: SURPRISES, rnd: dice(3) }); for (let t = 0; t < 400; t++) assert.equal(d.step(1, [], () => open), null); open = true; let n = 0; while (!d.step(1, [], () => open)) n++; assert.ok(n < 8); });
+
+// a school with a house, trees and free lawn, seen from the usual height and from above
+function stage(z = 20, d = 40, running = true) { L.load(L.newState({ all: true })); L.s.money = 1e6; L.addFloor(0, 9, 5, 22, 9); for (const [x, c] of [[33, 14], [6, 20], [26, 20]]) L.addOut('tree', x, c); const kid = { id: 'k', kind: 'kid', x: 20, y: 0, z: 18, f: 0, inside: false, look: {} }; return { cam: { x: 22, z, d, aspect: 16 / 9 }, sim: { agents: [kid], vehicles: [], clock: { on: running, slot: 1, min: 600 }, fun: { halt: null } }, view: 'out', top: 3 }; }
+for (const k of keys) test(`${k}: finds a place, moves without jumps, leaves`, () => {
+  const D = SURPRISES[k]; assert.ok(D.name && /[а-я]/i.test(D.name)); for (const n of D.needs || []) assert.ok(NEEDS[n], `unknown need ${n}`); let found = 0;
+  for (let i = 0; i < 12; i++) { const y = createYard({ ...stage(...(i % 3 ? [30, 44, i % 2 > 0] : [14, 44, true])), rnd: dice(i) }); if (!(D.needs || []).every(n => NEEDS[n](y))) continue; const p = D.plan ? D.plan(y) : {}; if (!p) continue; found++; let t = 0, was = null;
+    for (; t < 90; t += .05) { let b = D.move(t, p, t > 5 && t < 9 ? t - 5 : 99); if (!b) break; b = Array.isArray(b) ? b : [b]; const n = {}, one = FIRST[k]; for (const q of b) { const m = q.m || one; for (const v of [q.x, q.z, q.y ?? 0, q.ry ?? 0, q.rx ?? 0, q.rz ?? 0, ...[q.s ?? 1].flat()]) assert.ok(Number.isFinite(v), `${k} at ${t}`); n[m] = (n[m] || 0) + 1; assert.ok(n[m] <= (D.many?.[m] || 1), `${k}: more ${m} than many says`); }
+      const a = b.find(q => !q.quiet && q.s !== 0); if (a && was && was.m === a.m && !D.many) assert.ok(Math.hypot(a.x - was.x, a.z - was.z) < 2.2, `${k} jumps at ${t.toFixed(1)}`); was = a; for (const f of D.folk?.(t, p, 99) || []) assert.ok(Number.isFinite(f.x + (f.y || 0) + f.z), `${k}: folk`); D.road?.(t, p); D.treat?.(t, p); }
+    assert.ok(t > 4 && t < 89, `${k} lasts ${t}`); }
+  assert.ok(found >= 3, `${k} found a place ${found} times of 12`); });
+test('light: 3000 triangles for a small one, 8000 for a large one', () => { for (const k of keys) { const D = SURPRISES[k], T = triangles(k); let most = 0; const y = createYard({ ...stage(24, 44), rnd: dice(4) }), back = createYard({ ...stage(8, 44), rnd: dice(4) }), low = createYard({ ...stage(30, 44), rnd: dice(4) }); let p = null; for (let i = 0; i < 20 && !p; i++) p = D.plan ? D.plan(y) || D.plan(low) || D.plan(back) : {}; assert.ok(p, k + ' found no place'); const first = FIRST[k]; for (let t = 0; t < 60; t += .5) { const b = D.move(t, p, 99); if (!b) break; most = Math.max(most, [b].flat().reduce((n, q) => n + (q.m === 'car' ? 0 : T[q.m || first]), 0)); } // the car the ducks stop is one of the town's own
+  assert.ok(most <= (D.large ? 8000 : 3000), `${k}: ${most}`); } });
+
+test('the engine runs with and without the calls of the simulation', async () => { globalThis.document ||= { createElement: () => ({ getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }) }) }; const { Scene } = await import('three'), { createSurprises } = await import('../src/world/surprises.js');
+  for (const full of [false, true]) for (const k of ['icecream', 'hotair', 'elephants']) { const st = stage(30, 44), calls = []; if (full) Object.assign(st.sim, { lure: (...a) => calls.push(['lure', ...a]), lookAt: (...a) => calls.push(['look', ...a]) }); const f = createSurprises(new Scene(), { auto: false, rnd: dice(5), calm: false }), o = { cam: st.cam, view: 'out', top: 3 }; f.update(.05, st.sim, o); assert.ok(f.show(k)); let n = 0; while (f.running.length && n++ < 4000) f.update(.05, st.sim, o); assert.equal(f.running.length, 0, k + ' never ended'); assert.equal(calls.length, full ? 1 : 0, k); if (full) assert.ok(calls[0].slice(1).every(Number.isFinite)); } });

@@ -92,3 +92,18 @@ world: all desks, shelves and plants look the same in the real school. model(key
 people (src/art/people.js), two small things for faces in class. 1) `agent.gaze` (radians, + to the figure's left, 0 or undefined = as now): please add it to the head yaw, eased, on top of any pose; pupils who turn to a neighbour or the window use up to .9. 2) a pose `bow`: about 1 second, hands at the sides, bend from the hips and up again; a pupil does it to the class at the board. Until then `bow` looks like `idle`.
 <!-- sim -->
 <!-- sim -->
+
+surprises (#30) -> world, src/world.js, four small places (tried in a copy of the project with the real game, all work):
+1) import: `import { createSurprises } from './world/surprises.js';`
+2) just before `const up = (x, z, f = 0) =>`: `const fun = createSurprises(scene, { project, canvas });`
+3) in render(), just before `const all = `: `fun.update(dt, sim, { cam: { x: now.x, z: now.z, d: now.d, aspect: cam.aspect }, eye: cam.position, view, top: view === 'out' ? building.height + CAP * SLOPE : (view + 1) * FH, tool: !!handSig });` and in that line `...fun.folk,` before `...place.folk(T)`
+4) in out: `surprises: fun, poke: fun.poke, onSound: fun.onSound,`
+surprises -> interface: src/ui/tools.js, first line of look(): `if (G.world.poke(m.px, m.py)) return;` · src/main.js, before window.school: `world.onSound(play);` · src/ui/sound.js: `export function play(name, notes) {` and in it `notes ? notes.forEach(n => tone(...n)) : S[name]?.();`. Without the change in sound.js a click gives the sound 'hop' and the rest is silent.
+surprises -> lead: after a new file in src/surprises run `node tools/surprises.mjs` (a test reminds), or call writeSurprises() from it in build.mjs beside writeIndex().
+<!-- surprises -->
+
+interface: surprises are in the world. Please in src/main.js or src/ui: 1) world.onSound((name, notes) => ...): name 'hop' for a click, else 'surprise' with notes [[freq, at, length, loudness, type, to freq], ...]; 2) on a click with an empty hand first ask world.poke(px, py): true means it was on a surprise and the click is used up; 3) world.surprises.over(px, py) is true while the mouse is on one (cursor: pointer).
+<!-- world -->
+
+surprises: world.js is wired by world itself, nothing more to do there. Still open: the three interface lines above (tools.js look(), main.js onSound, sound.js notes).
+<!-- surprises -->

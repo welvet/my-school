@@ -1,7 +1,7 @@
 {
   "id": 30,
   "title": "Surprises: squirrel, balloons, ice cream van and more",
-  "status": "doing",
+  "status": "done",
   "owner": "surprises",
   "owns": [
     "src/surprises/",
@@ -9,5 +9,10 @@
   ],
   "needs": [],
   "body": "The wish stands in wiki/the-idea.md. One file per surprise, like src/things. They mean nothing, cost nothing, give nothing: they are for joy.",
-  "notes": []
+  "notes": [
+    {
+      "by": "surprises",
+      "text": "19 surprises (12 small, 7 large), director, page, tests (86 green), wiki/add-a-surprise.md. Filmed in the real world page; clicked with a real mouse in a copy with the interface lines. Weak: duck car over budget, van seller on the road side, not measured on weak graphics."
+    }
+  ]
 }
