@@ -1,12 +1,15 @@
 // Who a person is (hair, beard, clothes), and their flat portrait for cards. The 3D figure in people.js reads the same person(), so both always agree.
 import { C, calm, PANTS, SHIRT, SKIN, traits } from './palette.js';
 const light = c => [1, 3, 5].reduce((a, i) => a + parseInt(c.slice(i, i + 2), 16), 0) / 765;
+const shade = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('');
 const HAIRS = { kid: [['quiff', 'crew', 'bowl'], ['long', 'bob'], ['tail', 'pigs', 'buns'], ['curls']], big: [['quiff', 'crew', 'side'], ['long', 'bob'], ['tail', 'bun'], ['curls']] };
+// Children's hair: dealt dark, dealt lighter, and on dark skin
+const HUES = [['', C.woodDark, C.wood, shade(C.roofRed, .66), C.soil], ['', '', C.roofRed, C.sand, C.wood], [C.rubber, '#3b2a20', shade(C.woodDark, .55), shade(C.roofRed, .44), shade(C.woodDark, .8)]];
 export function person(look = {}, role = look.hat ? 'cook' : 'kid') {
   const t = traits(look), L = look, kid = role === 'kid'; let h = 11; for (const c of `${L.pants}${L.hair}${L.shirt}${L.skin}${L.style}`) h = (h * 37 + c.charCodeAt(0)) >>> 0; h = (h ^ h >>> 15) >>> 0;
   const list = HAIRS[kid ? 'kid' : 'big'][L.style || 0], hair = list[h % list.length], man = !kid && (!L.style || L.style === 3), v = (h >>> 6) % 6, boss = role === 'rektor', uniform = ['cook', 'washer', 'cleaner', 'rektor'].includes(role);
-  const hc = L.hair || C.woodDark;
-  return { ...t, role, kid, hair, hairColor: light(L.skin || SKIN) < .52 && light(hc) > .3 ? shade(C.woodDark, h & 1 ? .5 : .68) : hc, man, // light hair on dark skin becomes dark brown
+  let hc = L.hair || C.woodDark; const fair = light(L.skin || SKIN) > .52; if (kid && L.hair) { const l = HUES[fair ? light(hc) < .2 ? 0 : 1 : 2]; hc = l[(h >>> 12) % l.length] || hc; } // more colours than logic.js deals out; '' keeps the dealt one
+  return { ...t, role, kid, hair, hairColor: !kid && !fair && light(hc) > .3 ? shade(C.woodDark, h & 1 ? .5 : .68) : hc, man, // light hair on dark skin becomes dark brown
     boss, star: light(L.shirt || C.blue) > .55 ? C.white : C.yellow, beard: man && v < 2, moustache: man && (v === 2 || v === 3), glasses: t.glasses || boss,
     band: !uniform && L.style === 1 && !!t.alt, top: uniform ? '' : t.stripe ? 'stripe' : kid && (h >>> 9) % 4 === 0 ? 'bib' : kid && (h >>> 9) % 4 === 1 ? 'star' : '',
     hat: role === 'cook' || !!L.hat, apron: role === 'cook' || role === 'washer' || !!L.hat, bib: role === 'cleaner', kerchief: role === 'washer' || role === 'cleaner', scarf: role === 'parent' && t.scarf, beanie: role === 'parent' && t.beanie && L.style !== 3, cuff: t.alt ? C.white : shade(t.warm, .82) };
@@ -14,7 +17,6 @@ export function person(look = {}, role = look.hat ? 'cook' : 'kid') {
 const LOOKS = { cook: { skin: SKIN, hair: C.woodDark, style: 0, shirt: C.white, pants: PANTS[1], hat: 1 }, washer: { skin: C.wood, hair: C.rubber, style: 2, shirt: SHIRT[6], pants: PANTS[0] }, cleaner: { skin: C.woodDark, hair: C.rubber, style: 1, shirt: SHIRT[2], pants: PANTS[0] }, rektor: { skin: SKIN, hair: C.roofRed, style: 0, shirt: SHIRT[1], pants: PANTS[1] } };
 export const workerFace = (role, mood = 80) => face(LOOKS[role], mood, role);
 
-const shade = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('');
 const path = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`, line = (d, color, w = 3) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const ball = (x, y, r, fill, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${more}/>`, two = f => f(-1) + f(1);
 export function face(look, mood = 70, role) {

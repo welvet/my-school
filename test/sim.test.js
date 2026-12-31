@@ -232,6 +232,17 @@ test('people keep apart, nobody stands in a snowman, and all are still in time',
     for (const a of sim.agents) { const on = !a.hidden && !a.f && !a.wait?.goal && !a.behind && men.some(m => Math.hypot(a.x - m.x, a.z - m.z) < .5); a.stood = on ? (a.stood || 0) + 1 : 0; if (a.stood > 2) inside++; } } });
   console.log('walkers inside each other, of 1000:', (near / all * 1000).toFixed(0)); assert.ok(near / all < .12, 'crowded ' + near / all); assert.deepEqual([inside, jams], [0, 0]); assert.ok(came.size >= L.kids() - 1, 'came ' + came.size); assert.deepEqual(w.bad.slice(0, 5), []); assert.equal(w.jumps, 0);
 });
+test('litter falls on free floor, away from walls and furniture', () => {
+  school({ classes: 4, litter: 'lots' }); L.hireWorker('cook'); const sim = createSim({ rnd: seeded(11) }), seen = new Map(); for (let d = 0; d < 3; d++) day(sim, { each: () => { for (const l of L.s.litter) if (!seen.has(l.id)) seen.set(l.id, l); if (L.s.litter.length > 20) L.s.litter.length = 0; } });
+  assert.ok(seen.size > 20, 'litter ' + seen.size); for (const l of seen.values()) {
+    const x = Math.floor(l.x), z = Math.floor(l.z), id = L.roomAt(l.f, x, z)?.id, inn = L.isFloor(l.f, x, z), solid = (a, b) => { const o = L.thingAt(l.f, a, b), D = o && size(o.t); return !!o && !D.flat && !D.thin; }; assert.ok(!inn || !solid(x, z), 'in furniture');
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (L.roomAt(l.f, x + dx, z + dz)?.id !== id || L.isFloor(l.f, x + dx, z + dz) !== inn) assert.ok(Math.abs(dx ? l.x - x - (dx > 0) : l.z - z - (dz > 0)) > .38, `near a wall ${l.x} ${l.z}`);
+  }
+});
+test('the front door: never more than two in the opening for more than a moment', () => {
+  for (const classes of [4, 9]) { school({ classes }); const sim = createSim({ rnd: seeded(12) }), D = L.s.doors[0], x = D.x + .5 + D.dx / 2, z = D.z + .5 + D.dz / 2; let lump = 0, most = 0; sim.startDay();
+    while (sim.clock.min < 500) { sim.step(1 / 60); const n = sim.agents.filter(a => !a.hidden && !a.f && !a.behind && Math.hypot(a.x - x, a.z - z) < .38).length; most = Math.max(most, n); if (n > 2) lump++; } assert.ok(most < 4 && lump < 30, `${classes} classes: ${most} at once, ${lump} steps of more than two`); }
+});
 test('gym: the ball goes from hand to hand, one ball to a team, children do different things', () => {
   school({ classes: 9 }); const sim = createSim({ rnd: seeded(4) }), acts = new Set(); let flights = 0, mixed = 0, seen = 0;
   day(sim, { each: () => {

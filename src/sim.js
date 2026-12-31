@@ -161,12 +161,14 @@ export function createSim({ rnd = Math.random } = {}) {
     }
     return [];
   }
-  // The front door is passed in ones and twos: whoever comes near gets the next free moment and walks a little slower to be there just then. Nobody stops.
-  const turns = new Map(); // door -> the last moment given away
-  function bookDoor(a, g) {
-    const inn = L.isFloor(0, Math.floor(a.x), Math.floor(a.z)), to = g.y > .1 || L.isFloor(0, Math.floor(g.x), Math.floor(g.z)); if (inn === to || a.wheels) { a.booked = 0; return; } if (a.booked) return;
-    let D = null, d = 4; for (const o of L.s.doors) { const e = Math.hypot(o.x + .5 - a.x, o.z + .5 - a.z); if (e < d) { d = e; D = o; } } if (!D) return;
-    const v = a.v || a.pace, T = Math.max(time + d / v, Math.min(turns.get(D.id) || 0, time + 12) + .27); turns.set(D.id, T); a.booked = clamp(d / v / (T - time), .5, 1);
+  // The front door is passed in ones and twos: whoever comes near gets the next free moment, and strolls or hurries to be there just then. Nobody stops.
+  const turns = new Map(), GAP = .13, BRISK = 4; // door -> the last moment given away
+  const off = (D, o) => Math.hypot(o.x - D.x - .5 - D.dx / 2, o.z - D.z - .5 - D.dz / 2), full = D => { let n = 0; for (const o of agents) if (!o.hidden && !o.f && !o.behind && off(D, o) < .4) n++; return n > 1; }; // two in the opening
+  function bookDoor(a, g) { // how fast to go now, 1: as always
+    const inn = L.isFloor(0, Math.floor(a.x), Math.floor(a.z)), to = g.y > .1 || L.isFloor(0, Math.floor(g.x), Math.floor(g.z)); if (inn === to || a.wheels) { if (a.turn && off(a.turn.D, a) < .7) { a.slow = 1; return Math.max(1, BRISK / a.v); } a.turn = null; return 1; }
+    let D = a.turn?.D, d = 14; if (D) d = off(D, a); else for (const o of L.s.doors) { const e = off(o, a); if (e < d) { d = e; D = o; } } if (!D) return 1;
+    if (!a.turn) { const T = Math.max(time + d / a.v, (turns.get(D.id) || 0) + GAP); turns.set(D.id, T); a.turn = { D, T }; }
+    const v = Math.max(a.v, BRISK); if (d < 1) { a.slow = 1; return d > .4 && d < .8 && full(D) ? .1 : v / a.v; } return clamp((d - 1) / a.v / Math.max(.01, a.turn.T - 1 / v - time), .3, 1.4); // the last step briskly
   }
   function segment(a, g) { // 0 go on, 1 there, -1 no way, 2 wait a moment
     if (a.off && !(g.off && a.at === g.key)) { const p = cxyz(a.cell = exitCell(a)); a.off = false; a.seg = { x: p.x + .5, z: p.z + .5, y: p.f * FH, cell: a.cell }; return 0; }
@@ -192,7 +194,7 @@ export function createSim({ rnd = Math.random } = {}) {
   }
   function walk(a, g, dt) {
     if (instant) { put(a, g.x, g.z, cxyz(g.cell).f); a.cell = g.cell; a.y = g.y; a.off = !!g.off; a.at = g.key; return 1; } // a day that is resumed
-    if (!a.f && !a.seg) bookDoor(a, g); let left = a.v * dt * (a.slow || 1) * (a.booked || 1);
+    const pass = a.f ? 1 : bookDoor(a, g); let left = a.v * dt * (a.slow || 1) * pass;
     for (let i = 0; i < 5; i++) {
       if (!a.seg) { const r = segment(a, g); if (r === 2) { a.anim = a.tray ? 'idle' : a.anim; return 0; } if (r) return r; }
       const s = a.seg, dx = s.x - a.x, dz = s.z - a.z, d = Math.hypot(dx, dz), step = s.stair === undefined ? left : left * .75;
@@ -639,7 +641,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     if (!can) { const g = seat(a, home(c), 'desk'); a.say = 'sandwich'; if (!g || !(yield go(a, g))) { yield 1; return; } a.anim = 'eat'; fx('🥪', a); yield rand(6, 9); litter(a, pick(['peel', 'paper']), .5); return yield* rest(a, c); }
     if (hot) { if (!(yield go(a, doorOf(can, a), a.hurry - .4))) { yield 1; return; } a.tray = L.s.food; if (chance(.4)) fx(F.icon, a); }
     if (hot && chance(.05)) { // the tray flies, the canteen applauds
-      const m = standIn(can); if (m) yield go(a, m, 1.8); a.tray = false; fx('💥', a); a.anim = 'jump'; litter(a, 'peel', 1, true); agents.filter(o => o !== a && o.say === 'lunch' && o.sit && o.wait?.t !== undefined && G.room[o.cell] === can.id).forEach(o => { o.pour = 1; }); yield 1; fx('😳', a); a.anim = 'idle'; yield .8; yield go(a, doorOf(can, a), 3); a.tray = L.s.food; yield .4;
+      const m = standIn(can); if (m) yield go(a, m, 1.8); a.tray = false; fx('💥', a); a.anim = 'jump'; litter(a, 'peel', 1, true); agents.filter(o => o !== a && o.say === 'lunch' && o.sit && o.wait?.t !== undefined && G.room[o.cell] === can.id).forEach(o => { o.pour = 1; }); yield 1; fx('🙈', a); a.anim = 'idle'; yield .8; yield go(a, doorOf(can, a), 3); a.tray = L.s.food; yield .4;
     }
     const seats = shuffle(inRoom(can, 'table')).sort((p, q) => p.thing.id - q.thing.id || Math.cos(q.rot) - Math.cos(p.rot)), line = lineOf(can), first = i => { for (let k = 0; k < i; k++) if (held.has(line[k].key)) return false; return true; };
     for (;;) {
@@ -909,8 +911,10 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
   /* ---------- litter ---------- */
   function litter(a, kind, k, always, where) {
     if (instant || L.s.opts.litter === 'none' || L.s.litter.length >= 40 || a.hidden || a.z > NZ - .2 || !always && !chance(L.litterChance() * k)) return;
-    const cell = where?.cell ?? a.cell, p = cxyz(cell); if (G.info.get(G.room[cell])?.r.type === 'stairs') return;
-    L.s.litter.push({ id: L.s.id++, kind, x: +(p.x + rand(.15, .85)).toFixed(2), z: +(p.z + rand(.15, .85)).toFixed(2), f: p.f }); emit('litter');
+    const from = where?.cell ?? a.cell, o = cxyz(from), id = G.room[from], inn = L.isFloor(o.f, o.x, o.z); if (G.info.get(id)?.r.type === 'stairs') return;
+    const free = (x, z) => x >= 0 && z >= 0 && x < GX && z < NZ && G.room[ci(o.f, x, z)] === id && !G.solid[ci(o.f, x, z)] && L.isFloor(o.f, x, z) === inn, at = [[0, 0], ...AROUND].map(([x, z]) => [o.x + x, o.z + z]).find(q => free(...q)); if (!at) return;
+    const [x, z] = at, side = (p, dx, dz) => +(p + rand(free(x - dx, z - dz) ? .1 : .4, free(x + dx, z + dz) ? .9 : .6)).toFixed(2); // on free floor, a good step from walls and furniture
+    L.s.litter.push({ id: L.s.id++, kind, x: side(x, 1, 0), z: side(z, 0, 1), f: o.f }); emit('litter');
   }
   function pickLitter(id) { const l = L.s.litter, i = l.findIndex(e => e.id === id); if (i < 0) return false; const [e] = l.splice(i, 1); emit('fx', { icon: '✨', x: e.x, y: e.f * FH + .3, z: e.z, f: e.f }); emit('litter'); return true; }
 

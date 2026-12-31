@@ -30,7 +30,7 @@ const bow = (k, r, th, x, y, color, from, len, o = {}) => stick(k, new THREE.Rin
 // Hair, hats: one fat shell around the head. edge(x, z): how far down it comes, -1..1. At its edge it dives under the skin
 const line = (front, side = -.12, back = -.62) => (x, z) => { const f = typeof front === 'function' ? front(x) : front; return z > .25 ? f : z > -.35 ? side + (f - side) * clamp((z + .05) / .3) : back + (side - back) * clamp((z + .75) / .4); };
 // hem: a hat, its edge stands off the hair. Its rows follow the hairline, so the edge is smooth with few triangles. from -1: grows up from the chin, that is a beard
-function shell(k, edge, { fat = 1.1, sx = 16, sy = 4, bump, color = W, dome = 0, from = 1, hem } = {}) {
+function shell(k, edge, { fat = 1.1, sx = 20, sy = 5, bump, color = W, dome = 0, from = 1, hem } = {}) {
   sx = few(sx, 9); sy = few(sy, 3);
   const pos = [0, from * HH / 2 * fat * (1 + dome), 0], idx = [], on = (a, f) => { const x = sin(a) * sin(f), y = cos(f) * from, z = cos(a) * sin(f), q = 1 / (abs(x) ** HP + abs(y) ** HP + abs(z) ** HP) ** (1 / HP); return [x * q, y * q, z * q]; };
   for (let j = 1; j <= sy + 1; j++) for (let i = 0; i < sx; i++) { const a = i / sx * TAU; let lo = 0, hi = PI; for (let n = 0; n < 14; n++) { const m = (lo + hi) / 2, [x, y, z] = on(a, m); (y - edge(x, z)) * from > 0 ? lo = m : hi = m; }
@@ -38,6 +38,12 @@ function shell(k, edge, { fat = 1.1, sx = 16, sy = 4, bump, color = W, dome = 0,
     const n = (i + 1) % sx, up = 1 + (j - 2) * sx, me = 1 + (j - 1) * sx; if (j === 1) idx.push(0, me + i, me + n); else idx.push(up + i, me + i, me + n, up + i, me + n, up + n); }
   if (from < 0) for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); k.add(g, color, 0, HY, 0);
+}
+// A quiet line in the hair: a parting, a lock. Points are [x, z] seen from above, -1..1. It lies on the shell and ends in points at both sides
+function lock(k, fat, pts, w = .012) {
+  if (FAR) return; const n = 8, pos = [], idx = [], N = new THREE.Vector3(), path = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x * HW / 2, max(0, 1 - abs(x) ** HP - abs(z) ** HP) ** (1 / HP) * HH / 2, z * HD / 2)));
+  for (let i = 0; i <= n; i++) { const v = path.getPoint(i / n), d = path.getTangent(i / n), h = fat * (abs(v.x / HW * 2) ** HP + abs(v.y / HH * 2) ** HP + abs(v.z / HD * 2) ** HP) ** (-1 / HP); N.set(v.x / HW ** 2, v.y / HH ** 2, v.z / HD ** 2).normalize(); d.cross(N).normalize().multiplyScalar(w * sin(i / n * PI) ** .5); v.multiplyScalar(h).addScaledVector(N, .003); pos.push(v.x + d.x, v.y + d.y, v.z + d.z, v.x - d.x, v.y - d.y, v.z - d.z); if (i) { const b = i * 2; idx.push(b - 2, b, b - 1, b - 1, b, b + 1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); k.add(g, tint(.76), 0, HY, 0);
 }
 // Turned piece: points are [radius, y] from top to bottom
 let FAR = false, TS = 12; // FAR: building the simple figures for the distant view. TS: sides of the body; what lies on it has the same, or the body would stick through
@@ -58,31 +64,31 @@ const PARTS = {
   armL: sleeve, armR: sleeve, foreL: fore, foreR: fore, handL: hand, handR: hand,
   thighL: thigh, thighR: thigh, shinL: shin, shinR: shin, shoeL: shoe, shoeR: shoe,
   head(k) {
-    k.add(without(pillow(HW, HH, HD, HP, few(16, 12), few(10, 7)), (x, y, z) => y > HH * .4 || z < -HD * .2 && y > -HH * .1), W, 0, HY, 0);
+    k.add(without(pillow(HW, HH, HD, HP, few(18, 12), few(11, 7)), (x, y, z) => y > HH * .4 || z < -HD * .08 && y > HH * .02 || y < -HH * .42 && z < HD * .2), W, 0, HY, 0);
     for (const s of SS) { pill(k, .05, .085, .07, s * HW * .5, HY - .03, -.01, tint(1, .93, .9), { sx: 5, sy: 4, cut: x => x * s < -.004 }); k.at(0, HY, 0, 0, () => oval(k, .036, .024, s * .12, -.058, tint(1, .7, .64), .003, { n: 8 })); } pill(k, .046, .036, .03, 0, HY - .036, .186, tint(.96, .82, .78), { sx: 6, sy: 4, cut: (x, y, z) => z < -.002 }); },
   eyes(k) { k.at(0, 0, 0, 0, () => { for (const s of SS) { oval(k, .026, .041, s * .077, 0, C.rubber, .004, { n: 11 }); oval(k, .0095, .0115, s * .077 + .009, .017, W, .007, { n: 6 }); } }); },
   shut(k) { for (const s of SS) bow(k, .03, .0075, s * .077, .01, C.rubber, PI * 1.08, PI * .84); },
   glad(k) { for (const s of SS) bow(k, .031, .0085, s * .077, -.018, C.rubber, PI * .06, PI * .88); },
   browL: brow, browR: brow,
   smile(k) { bow(k, .05, .0105, 0, -.05, C.faluDark, PI * 1.14, PI * .72, { n: 8 }); },
-  grin(k) { stick(k, new THREE.CircleGeometry(.05, 10, PI, PI), C.faluDark, 0, -.072, .005, { s: [1, .85] }); stick(k, new THREE.PlaneGeometry(.074, .013), C.white, 0, -.08, .008); },
+  grin(k) { stick(k, new THREE.CircleGeometry(.056, 10, PI, PI), C.faluDark, 0, -.062, .005, { s: [1, 1.15] }); stick(k, new THREE.CircleGeometry(.028, 7), tint(.75, .16, .14), 0, -.106, .007, { s: [1, .5] }); stick(k, new THREE.PlaneGeometry(.09, .013, 3), C.white, 0, -.069, .008); },
   sad(k) { bow(k, .036, .0105, 0, -.114, C.faluDark, PI * .14, PI * .72); },
   laugh(k) { stick(k, new THREE.CircleGeometry(.056, 9, PI, PI), C.faluDark, 0, .022, .005, { s: [1, 1.25] }); stick(k, new THREE.CircleGeometry(.03, 7), tint(.75, .16, .14), 0, -.03, .008, { s: [1, .55] }); stick(k, new THREE.PlaneGeometry(.085, .017, 3), C.white, 0, .012, .008); },
   oh(k) { oval(k, .027, .034, 0, 0, C.faluDark, .005, { n: 9 }); },
   /* hair */
-  quiff(k) { shell(k, line(x => .5 + x * .16)); pill(k, .27, .12, .17, .035, HY + .185, .085, W, { rz: -.22, rx: .2, sx: 8, sy: 5 }); },
-  crew(k) { shell(k, line(.52, .02, -.5), { fat: 1.075 }); pill(k, .09, .05, .1, .02, HY + .195, -.02, W, { rz: .5, sx: 6, sy: 4 }); },
-  bowl(k) { shell(k, line(x => .34 + x * x * .05, -.22, -.66), { fat: 1.13 }); },
-  side(k) { shell(k, line(x => .66 - .3 * clamp((.4 - x) * .8), -.05, -.6)); pill(k, .3, .09, .2, -.035, HY + .18, .05, W, { rz: .16, sx: 8, sy: 5 }); },
-  long(k) { shell(k, line(x => .5 - .22 * clamp(-x), -.7, -.95), { fat: 1.11 }); pill(k, .43, .4, .15, 0, .1, -.13, W, { p: 3, sx: 10, sy: 6 }); },
-  bob(k) { shell(k, line(.36, -.9, -.96), { fat: 1.16, sx: 20, sy: 6 }); },
-  parted(k) { shell(k, line(x => .74 - abs(x - .1) * .62, -.18, -.66)); },
-  curls(k) { shell(k, line(.5, -.1, -.62), { fat: 1.24, sx: 18, sy: 6, bump: (x, y, z) => .055 * sin(x * 6.5 + 1) * cos(z * 6.5) + .05 * sin(y * 7 + x * 3) }); },
+  quiff(k) { shell(k, line(x => .5 + x * .16)); pill(k, .27, .12, .17, .035, HY + .185, .085, W, { rz: -.22, rx: .2, sx: 11, sy: 6, cut: (x, y) => y < -.02 }); lock(k, 1.1, [[-.5, .3], [-.42, -.3], [.05, -.66]]); },
+  crew(k) { shell(k, line(.52, .02, -.5), { fat: 1.075 }); pill(k, .1, .055, .11, .02, HY + .197, -.02, W, { rz: .5, sx: 9, sy: 5 }); lock(k, 1.075, [[.5, .55], [.5, -.1], [.15, -.55]]); }, crop(k) { shell(k, line(.52, .02, -.5), { fat: 1.075, sx: 16, sy: 3 }); },
+  bowl(k) { shell(k, line(x => .34 + x * x * .05, -.22, -.66), { fat: 1.13 }); limb(k, [[0, .075], [.017, .045], [.036, 0]], 7, W, { x: .015, y: HY + .2, z: -.045, rx: -.5, rz: -.45 }); lock(k, 1.13, [[-.4, .62], [-.42, .05], [-.05, -.2]]); },
+  side(k) { shell(k, line(x => .66 - .3 * clamp((.4 - x) * .8), -.05, -.6)); pill(k, .3, .09, .2, -.035, HY + .18, .05, W, { rz: .16, sx: 11, sy: 6, cut: (x, y) => y < -.015 }); lock(k, 1.1, [[.56, .6], [.55, 0], [.3, -.6]], .014); },
+  long(k) { shell(k, line(x => .5 - .22 * clamp(-x), -.7, -.95), { fat: 1.11 }); pill(k, .43, .4, .15, 0, .1, -.13, W, { p: 3, sx: 12, sy: 7, cut: (x, y, z) => z > .01 && y > -.12 }); lock(k, 1.11, [[.3, .78], [.26, .1], [.05, -.62]], .014); },
+  bob(k) { shell(k, line(.36, -.9, -.96), { fat: 1.16, sx: 20, sy: 6 }); lock(k, 1.16, [[-.3, .78], [-.26, .1], [-.05, -.62]], .014); },
+  parted(k) { shell(k, line(x => .74 - abs(x - .1) * .62, -.18, -.66)); lock(k, 1.1, [[.1, .85], [.09, .2], [.03, -.72]], .014); },
+  curls(k) { shell(k, line(.5, -.1, -.62), { fat: 1.1, sx: 16, sy: 4 }); for (const [x, y, z, r] of [[0, .9, .62, .1], [-.62, .74, .5, .095], [.62, .74, .5, .095], [-.36, 1.1, -.05, .105], [.4, 1.08, -.1, .105], [-.95, .3, -.05, .09], [.95, .3, -.05, .09], [-.72, .55, -.6, .1], [.72, .55, -.6, .1], [0, .78, -.75, .11], [0, .1, -1.02, .095]]) pill(k, r * 2, r * 1.8, r * 2, x * HW / 2, HY + y * HH / 2, z * HD / 2, W, { p: 2, sx: 8, sy: 5, cut: (a, b, c) => a * x * HW + b * y * HH + c * z * HD < -.012 }); },
   tail(k) { limb(k, [[0, .03], [.052, -.005], [.07, -.07], [.056, -.17], [0, -.26]], 8); },
   pigs(k) { for (const s of SS) k.at(s * .235, HY + .03, -.05, 0, () => limb(k, [[0, .05], [.055, .01], [.066, -.05], [.045, -.12], [0, -.165]], 8, W, { rz: s * .32 })); },
   buns(k) { for (const s of SS) k.ball(.08, s * .135, HY + .2, -.04, W, { seg: 7 }); }, bun(k) { k.ball(.088, 0, HY + .17, -.16, W, { seg: 8 }); },
   tie(k) { k.ball(.045, 0, .02, 0, W, { seg: 7 }); }, ties(k) { for (const s of SS) k.ball(.04, s * .213, HY + .085, -.05, W, { seg: 7 }); },
-  band(k) { const g = new THREE.TorusGeometry(1, .16, 4, 12, PI * 1.02), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), l = Math.hypot(x, y), a = x / l, b = y / l, q = 1 / (abs(a) ** HP + abs(b) ** HP) ** (1 / HP), r = 1.115 + (l - 1) * .3; P.setXYZ(i, a * q * r * HW / 2, b * q * r * HH / 2, P.getZ(i) * .2); } g.computeVertexNormals(); k.add(g, W, 0, HY, .035, { rx: -.12 }); },
+  band(k) { const g = new THREE.TorusGeometry(1, .16, 4, few(16, 12), PI * 1.02), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), l = Math.hypot(x, y), a = x / l, b = y / l, q = 1 / (abs(a) ** HP + abs(b) ** HP) ** (1 / HP), r = 1.185 + (l - 1) * .3; P.setXYZ(i, a * q * r * HW / 2, b * q * r * HH / 2, P.getZ(i) * .2); } g.computeVertexNormals(); k.add(g, W, 0, HY, .035, { rx: -.12 }); },
   beard(k) { shell(k, (x, z) => z > -.1 ? min(.02, -.74 + .95 * abs(x) ** 1.8) : -.9, { from: -1, sy: 4, fat: 1.11 }); },
   moustache(k) { for (const s of SS) pill(k, .085, .036, .04, s * .037, HY - .058, .186, tint(.86), { rz: -s * .24, sx: 7, sy: 4 }); },
   /* clothes. What lies on the body is a little fatter than the body */
@@ -94,7 +100,7 @@ const PARTS = {
   apron(k) { around(k, .22, -.155, .01, W, 6, .07); around(k, .085, .045, .013, tint(.86)); flat(k, .1, .06, .012, 0, -.05, .17, tint(.86), { rx: -.2 }); for (const s of SS) flat(k, .026, .13, .012, s * .07, .275, front(.27, .05) - .005, W, { rx: -.3, rz: s * .12 }); },
   hat(k) { shell(k, line(.68, .56, .42), { fat: 1.21, sx: 12, sy: 3, hem: 1 }); const g = pillow(.47, .27, .44, 2.2, few(15, 10), few(6, 4)), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), q = 1 + .1 * cos(Math.atan2(z, x) * 5) * clamp(Math.hypot(x, z) * 8); P.setXYZ(i, x * q, y, z * q); } g.computeVertexNormals(); k.add(g, W, 0, HY + .27, -.03); },
   kerchief(k) { shell(k, line(.52, .06, -.4), { fat: 1.22, sx: 14, sy: 4, hem: 1 }); for (const s of SS) pill(k, .1, .05, .05, s * .045, HY - .04, -.225, tint(.88), { rz: s * .7, sx: 6, sy: 4 }); for (const [x, y] of [[-.11, .118], [0, .134], [.11, .118], [-.055, .155], [.055, .155]]) k.add(new THREE.CircleGeometry(.017, 6), C.white, x, HY + y + .042, HD * .5 * (y > .15 ? .81 : 1.04) + .014, { rx: y > .15 ? -1 : -.55, ry: x * 1.5 }); },
-  glasses(k) { for (const s of SS) { k.at(0, HY, 0, 0, () => bow(k, .054, .008, s * .077, 0, W, 0, TAU, { n: 12, lift: .013 })); flat(k, .012, .014, .15, s * .196, HY, .07); } k.at(0, HY, 0, 0, () => stick(k, new THREE.PlaneGeometry(.05, .014, 2), W, 0, .004, .014)); },
+  glasses(k) { for (const s of SS) { k.at(0, HY, 0, 0, () => bow(k, .054, .008, s * .077, 0, W, 0, TAU, { n: 12, lift: .013 })); flat(k, .012, .014, .07, s * .19, HY, .105); } k.at(0, HY, 0, 0, () => stick(k, new THREE.PlaneGeometry(.05, .014, 2), W, 0, .004, .014)); },
   bag(k) { pill(k, .27, .3, .17, 0, .16, -.185, W, { p: 3.4, sx: 10, sy: 6 }); pill(k, .2, .13, .07, 0, .105, -.265, tint(.8), { p: 3.4, sx: 8, sy: 5 }); for (const s of SS) flat(k, .038, .25, .012, s * .092, .205, front(.2, .092) + .002, tint(.72), { rx: -.16, rz: s * .2 }); },
   /* grown-ups in their coats, the head teacher's suit, bicycle and stroller */
   coat(k) { limb(k, [[.12, .1], [.162, .05], [.215, -.16], [.2, -.185]], 12, W, { s: [1, 1, .86] }); },
@@ -102,7 +108,7 @@ const PARTS = {
   scarf(k) { k.add(outer(new THREE.TorusGeometry(.105, .043, 5, few(12, 8))), W, 0, .325, .005, { rx: PI / 2 + .1 }); pill(k, .08, .2, .05, .055, .235, front(.24, .05) + .02, tint(.86), { rz: .12, rx: -.2, sx: 7, sy: 5 }); },
   beanie(k) { shell(k, line(.6, .36, .1), { fat: 1.17, dome: .3, sx: 14, hem: 1 }); },
   cuff(k) { k.add(outer(new THREE.TorusGeometry(1, .15, 6, few(14, 9))), W, 0, HY + .1, -.006, { rx: PI / 2 - .09, s: [.219, .2, .29] }); }, pom(k) { k.ball(.078, 0, HY + .325, -.02, W, { seg: 7 }); },
-  helmet(k) { shell(k, line(.38, .1, -.2), { fat: 1.24, dome: .04, sx: 14, sy: 4, hem: 1 }); for (const s of [-1, 0, 1]) pill(k, .035, .02, .24, s * .08, HY + .243 - abs(s) * .008, -.01, tint(.6), { sx: 5, sy: 4 }); },
+  helmet(k) { shell(k, line(.38, .1, -.2), { fat: 1.24, dome: .04, sx: 14, sy: 4, hem: 1 }); for (const s of [-1, 0, 1]) pill(k, .038, .04, .27, s * .085, HY + .236 - abs(s) * .009, -.01, tint(.78), { sx: 6, sy: 4 }); },
   suit(k) { const z = front(.25); k.add(new THREE.CircleGeometry(.1, 3), C.white, 0, .255, z + .003, { rz: -PI / 2, s: [1.05, .62, 1], rx: -.22 }); pill(k, .046, .15, .024, 0, .215, front(.215) + .008, C.red, { rx: -.16, sx: 6, sy: 5 }); for (const s of SS) flat(k, .034, .16, .014, s * .058, .24, front(.24, .05) + .004, tint(1.5), { rz: -s * .34, rx: -.2 }); },
   racket(k) { k.bar([0, 0, -.05], [0, 0, .16], .02, C.dark, { own: 1, seg: 6 }); k.ring(.105, .016, 0, 0, .26, C.red, { rx: PI / 2, seg: 5, n: 14, s: [.85, 1, 1] }); for (const q of [-.04, 0, .04]) { flat(k, .005, .005, .19, q, 0, .26, C.white); flat(k, .16, .005, .005, 0, 0, .26 + q, C.white); } },
   bike(k) { bikeFrame(k, W); }, bikeRest(k) { bikeRest(k); }, wheelF(k) { wheel(k, 0, 0, 0, WHEEL); }, wheelB(k) { wheel(k, 0, 0, 0, WHEEL); }, pram(k) { strollerTop(k, W); }, pramRest(k) { strollerRest(k); },
@@ -141,7 +147,7 @@ const NAMES = Object.keys(PARTS), NB = NAMES.length, ID = Object.fromEntries(NAM
 // What is drawn together. The first group is everybody's body. flat: too small or too close to the body to need a shadow
 const GROUPS = [
   { parts: 'torso pelvis armL armR foreL foreR handL handR thighL thighR shinL shinR shoeL shoeR head' }, { parts: 'eyes browL browR', flat: 1 }, { parts: 'shut glad', flat: 1 }, { parts: 'smile grin sad', flat: 1 }, { parts: 'laugh oh', flat: 1 },
-  ...'quiff crew bowl side long bob curls'.split(' ').map(parts => ({ parts })), { parts: 'parted' }, { parts: 'tail tie' }, { parts: 'pigs ties' }, { parts: 'buns' }, { parts: 'bun' }, { parts: 'beard' }, { parts: 'moustache', flat: 1 }, { parts: 'band', flat: 1 },
+  ...'quiff crew crop bowl side long bob curls'.split(' ').map(parts => ({ parts })), { parts: 'parted' }, { parts: 'tail tie' }, { parts: 'pigs ties' }, { parts: 'buns' }, { parts: 'bun' }, { parts: 'beard' }, { parts: 'moustache', flat: 1 }, { parts: 'band', flat: 1 },
   { parts: 'skirt' }, { parts: 'stripe star', flat: 1 }, { parts: 'bib', flat: 1 }, { parts: 'badge glasses', flat: 1 }, { parts: 'bag' }, { parts: 'apron' }, { parts: 'hat' }, { parts: 'kerchief' }, { parts: 'coat front' }, { parts: 'scarf' }, { parts: 'beanie cuff pom' }, { parts: 'helmet' }, { parts: 'suit', flat: 1 }, { parts: 'racket' },
   { parts: 'bike bikeRest wheelF wheelB' }, { parts: 'pram pramRest' }, { parts: 'pencil chalk spoon brush' }, { parts: 'bread plane' }, { parts: 'tray' }, { parts: 'soup' }, { parts: 'pasta' }, { parts: 'fish' }, { parts: 'pancake' }, { parts: 'pizza' }, { parts: 'ball' }, { parts: 'ladle hammer pointer spade' }, { parts: 'sponge plate mop' },
 ].map(g => ({ ...g, parts: g.parts.split(' ') })), GROUP = NAMES.map(n => GROUPS.findIndex(g => g.parts.includes(n)));
@@ -156,7 +162,7 @@ function bare(g, n) {
   const test = ONTOP.has(n) ? inHead(HAIRY.has(n)) : LAID.has(n) ? inBody : null; if (!test) return g; const p = g.attributes.position, I = g.index ? g.index.array : [...Array(p.count).keys()], keep = [], hid = i => test(p.getX(i), p.getY(i), p.getZ(i));
   for (let i = 0; i < I.length; i += 3) if (!(hid(I[i]) && hid(I[i + 1]) && hid(I[i + 2]))) keep.push(I[i], I[i + 1], I[i + 2]); g.setIndex(keep); return g;
 }
-const set_ = t => new Set(t.split(' ')), HAIRY = set_('quiff crew side'), ONTOP = set_('quiff crew bowl side long bob parted curls pigs buns bun ties moustache hat kerchief beanie cuff helmet'), LAID = set_('bag front badge suit bib scarf');
+const set_ = t => new Set(t.split(' ')), HAIRY = set_('quiff crew side'), ONTOP = set_('quiff crew crop bowl side long bob parted curls pigs buns bun ties moustache hat kerchief beanie cuff helmet'), LAID = set_('bag front badge suit bib scarf');
 // Two sets of figures, near and far
 const shared = []; const geometries = far => shared[+far] ??= (FAR = far, TS = far ? 8 : 12, GROUPS).map(G => solid(mergeVertices(mergeGeometries(G.parts.map(n => { const k = new Kit(); PARTS[n](k); const g = bare(k.build(0), n); g.setAttribute('bone', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(ID[n]), 1)); return g; })))));
 
@@ -250,25 +256,26 @@ const lin = c => { col.set(calm(c)); return [col.r, col.g, col.b]; };
 
 // What a face does while its owner does something, when nothing better is known: eyes, brows, mouth
 const MOODS = { cheer: 'glad', jump: 'glad', slide: 'glad', sway: 'glad', wave: 'glad', swing: 'glad', hug: 'glad', carousel: 'glad', hammer: 'busy', kick: 'busy', tennis: 'busy', climb: 'busy', plane: 'busy', skate: 'glad', star: 'glad', bounce: 'busy', shoot: 'busy', pass: 'busy' };
+const MERRY = new Set(['lunch', 'play', 'thing', 'tag', 'ball', 'snow', 'party']); // lunch and play are fun for everybody. Queueing for a chair or eating a sandwich in class is not: the player can mend that
 const roleOf = a => a.kind === 'kid' ? 'kid' : a.look?.hat ? 'cook' : a.kind === 'rektor' ? 'rektor' : a.ref?.role || (a.kind === 'teacher' || a.kind === 'parent' ? a.kind : 'adult');
 
 function colours(a) {
   const L = a.look || {}, t = person(L, roleOf(a)), kid = t.kid, winter = !!a.winter, coat = t.role === 'parent' || winter, c = {}, set = (v, ...n) => n.forEach(k => c[ID[k]] = lin(v)), on = [];
   const wear = (cond, ...n) => { if (cond) on.push(...n); }, skirt = L.skirt && !t.boss && !t.bib && !t.apron, legs = ['thighL', 'thighR', 'shinL', 'shinR'];
-  set(L.skin || SKIN, 'head', 'foreL', 'foreR', 'handL', 'handR'); set(t.hairColor, 'quiff', 'crew', 'bowl', 'side', 'long', 'bob', 'parted', 'curls', 'tail', 'pigs', 'buns', 'bun', 'beard', 'moustache', 'browL', 'browR');
+  set(L.skin || SKIN, 'head', 'foreL', 'foreR', 'handL', 'handR'); set(t.hairColor, 'quiff', 'crew', 'crop', 'bowl', 'side', 'long', 'bob', 'parted', 'curls', 'tail', 'pigs', 'buns', 'bun', 'beard', 'moustache', 'browL', 'browR');
   set(t.hat ? C.white : L.shirt || C.blue, 'torso', 'armL', 'armR'); set(L.pants || C.dark, 'pelvis', 'skirt', 'bib', ...legs); set(C.dark, 'glasses', 'suit'); set(C.white, 'stripe', 'apron', 'hat'); set(t.star, 'star'); set(t.bag, 'bag', 'band', 'tie', 'ties', 'bike', 'pram'); set(kid ? t.shoe : t.boss ? C.rubber : C.woodDark, 'shoeL', 'shoeR'); set(C.flagYellow, 'helmet'); set(t.warm, 'scarf', 'beanie'); set(t.cuff, 'cuff'); set(C.white, 'pom'); set(t.coat, 'coat', 'front');
   if (L.shirt === '#ffffff' || L.shirt === C.white) set(C.red, 'stripe'); if (skirt) set(t.alt ? L.skin : C.white, ...legs); else if (kid && t.alt && !winter && t.top !== 'bib') set(L.skin, 'shinL', 'shinR'); // shorts
   if (!kid && (t.alt || t.hat)) set(t.hat ? C.white : L.shirt, 'foreL', 'foreR'); if (t.role === 'washer') set(C.yellow, 'foreL', 'foreR', 'handL', 'handR'); if (t.kerchief) set(t.role === 'cleaner' ? C.orange : C.yellow, 'kerchief'); if (t.hat) set(C.red, 'scarf');
   if (t.boss) set(C.dark, 'torso', 'armL', 'armR', 'foreL', 'foreR', 'pelvis', ...legs); if (coat) set(t.coat, 'torso', 'armL', 'armR', 'foreL', 'foreR', 'pelvis'); if (winter) set(t.warm, 'handL', 'handR'); if (coat && (winter || !t.alt)) set(kid ? t.shoe : C.woodDark, 'shinL', 'shinR'); // boots
   for (const k of ['suit', 'badge']) c[ID[k]] = [1, 1, 1];
   const warm = t.beanie || winter && !t.hat, bare = !warm && !t.kerchief && !a.helmet && !t.hat; on.push(...GROUPS[0].parts, 'browL', 'browR');
-  if (t.hair === 'tail') on.push('parted', 'tail', 'tie'); else if (t.hair === 'bun') { on.push('parted'); wear(bare, 'bun'); } else if (t.hair === 'pigs') on.push('parted', 'pigs', 'ties'); else if (t.hair === 'buns') { on.push('parted'); wear(bare, 'buns', ); } else on.push(bare || t.hair === 'long' || t.hair === 'bob' ? t.hair : 'crew');
+  if (t.hair === 'tail') on.push('parted', 'tail', 'tie'); else if (t.hair === 'bun') { on.push('parted'); wear(bare, 'bun'); } else if (t.hair === 'pigs') on.push('parted', 'pigs', 'ties'); else if (t.hair === 'buns') { on.push('parted'); wear(bare, 'buns', ); } else on.push(bare || t.hair === 'long' || t.hair === 'bob' ? t.hair : 'crop');
   wear(t.beard, 'beard', 'moustache'); wear(t.moustache, 'moustache'); wear(t.glasses, 'glasses'); wear(t.band && bare, 'band'); wear(coat, 'coat', 'front'); wear(t.scarf || winter || t.hat, 'scarf'); wear(warm && !a.helmet, 'beanie', 'cuff', 'pom'); wear(t.boss && !winter, 'suit'); wear(a.helmet, 'helmet');
   wear((a.apron || t.apron) && !winter, 'apron'); wear(t.hat, 'hat'); wear(t.kerchief && !warm, 'kerchief'); wear(skirt && !coat, 'skirt'); wear(t.role === 'teacher' && !coat, 'badge'); wear(t.bib && !coat, 'bib'); wear(t.top && !coat && !a.apron, t.top);
-  return { c, on: new Set(on.map(n => ID[n])), kid, warm: winter };
+  return { c, on: new Set(on.map(n => ID[n])), kid, warm: winter, flat: bare ? 1 : .94, band: t.hair === 'bob' ? .985 : .945 }; // flat: a cap presses the hair down
 }
 
-const TILT = .22, DOWN = new THREE.Vector3(0, -1, 0), trunkM = new THREE.Matrix4(), shinM = new THREE.Matrix4(), ONBODY = ['torso', 'stripe', 'star', 'bib', 'apron', 'badge', 'suit', 'front', 'scarf'].map(n => ID[n]), ONHEAD = ['head', 'quiff', 'crew', 'bowl', 'side', 'long', 'bob', 'parted', 'curls', 'pigs', 'buns', 'bun', 'ties', 'band', 'beard', 'moustache', 'glasses', 'hat', 'kerchief', 'beanie', 'cuff', 'pom', 'helmet'].map(n => ID[n]);
+const TILT = .22, DOWN = new THREE.Vector3(0, -1, 0), trunkM = new THREE.Matrix4(), shinM = new THREE.Matrix4(), ONBODY = ['torso', 'stripe', 'star', 'bib', 'apron', 'badge', 'suit', 'front', 'scarf'].map(n => ID[n]), HAIR = ['quiff', 'crew', 'crop', 'bowl', 'side', 'long', 'bob', 'parted', 'curls'].map(n => ID[n]), ONHEAD = ['head', 'pigs', 'buns', 'bun', 'ties', 'beard', 'moustache', 'glasses', 'hat', 'kerchief', 'beanie', 'cuff', 'pom', 'helmet'].map(n => ID[n]);
 const put2 = (P, part, x, y, d, bend, c) => { joint(out, head, x, HY + y, surf(x, y) + .006, 0, d * .28, -d * bend); P.put(part, out, c[part]); };
 const DISTANT = 24; // camera this high above the ground: the simple figures
 export class People {
@@ -317,10 +324,10 @@ export class People {
   bike(m, c, roll) { this.put(ID.bike, m, c[ID.bike]); this.put(ID.bikeRest, m); for (const [i, z] of [[ID.wheelF, .42], [ID.wheelB, -.42]]) this.put(i, joint(out, m, 0, WHEEL, z, roll, 0, 0)); }
   // The face. It follows what the figure does: asleep, laughing, surprised, sad, busy
   look(a, p, s, time, c) {
-    const mood = a.mood ?? 70, act = a.wow ? 'wow' : MOODS[a.anim], beginner = a.anim === 'skate' && floor(s.q * 7) % 3 === 0, wow = act === 'wow' || beginner || a.anim === 'plane' && p.open > .3 || a.anim === 'kick' && p.open > .3, sad = mood < 35 && !wow && act !== 'glad', nap = a.anim === 'nap' && p.eye < .3, o = p.open;
+    const merry = MERRY.has(a.say) || a.place?.thing?.t === 'carousel' && s.on, mood = merry ? max(a.mood ?? 70, 80) : a.mood ?? 70, act = a.wow ? 'wow' : MOODS[a.anim] || (merry && s.on && a.anim !== 'eat' ? 'glad' : undefined), beginner = a.anim === 'skate' && floor(s.q * 7) % 3 === 0, wow = act === 'wow' || beginner || a.anim === 'plane' && p.open > .3 || a.anim === 'kick' && p.open > .3, sad = mood < 35 && !wow && act !== 'glad', nap = a.anim === 'nap' && p.eye < .3, o = p.open;
     const at = (part, y, sx, sy) => { m2.makeScale(sx, sy, 1).setPosition(0, HY + y, 0); this.put(part, out.multiplyMatrices(head, m2)); }, laughing = act === 'glad' && !wow && (a.anim === 'hug' || now_(time, 3.1, 1.5, s.q) > 0);
     if (nap || a.anim === 'hug' && a.kind !== 'kid') at(ID.shut, 0, 1, 1); else if (laughing) at(ID.glad, 0, 1, 1); else { const k = p.eye * (wow ? 1.22 : 1); m2.makeScale(wow ? 1.06 : 1, max(.1, k), 1).setPosition(0, HY, 0); this.put(ID.eyes, out.multiplyMatrices(head, m2)); }
-    const up = wow ? .022 : sad ? .004 : nap ? -.004 : act === 'busy' ? -.012 : now_(time, 6, .9, s.q + 1) * .014, bend = sad ? .42 : act === 'busy' ? -.18 : .1; // brows: sad ones rise in the middle
+    const up = wow ? .022 : sad ? .004 : nap ? -.004 : act === 'busy' ? -.012 : (merry ? .01 : 0) + now_(time, 6, .9, s.q + 1) * .014, bend = sad ? .42 : act === 'busy' ? -.18 : merry ? .2 : .1; // brows: sad ones rise in the middle
     for (const d of SS) put2(this, d > 0 ? ID.browL : ID.browR, d * .08, .074 + up, d, bend, c);
     if (nap) at(ID.oh, -.094, .6 + o, .5 + o); else if (wow) at(ID.oh, -.094, 1, 1 + o * .3); else if (o > .14) at(ID.laugh, -.078, .55 + o * .45, .3 + o * .7); else at(sad ? ID.sad : mood >= 78 || act === 'glad' ? ID.grin : ID.smile, 0, 1, 1);
   }
@@ -343,6 +350,7 @@ export class People {
     joint(hip, root, p.dx, HIP + p.lift, p.dz, p.pitch, 0, p.roll); m2.makeScale(B.tx, 1, B.tx); put(ID.pelvis, out.multiplyMatrices(hip, m2)); if (has(ID.skirt)) hem(ID.skirt, .75); if (has(ID.coat)) hem(ID.coat, .7);
     joint(chest, hip, 0, .015, 0, p.tp, p.ty, p.tr); m2.makeScale(...body); trunkM.multiplyMatrices(chest, m2); for (const n of ONBODY) put(n, trunkM); if (a.bag) this.put(ID.bag, trunkM, c[ID.bag]);
     joint(head, chest, 0, .325 * B.ty, .012, p.hp - (s.on && a.rot && cos(a.rot) < -.5 ? 0 : TILT), clamp(p.hy * (1 - min(1, abs(s.gaze))) + s.gaze, -1.3, 1.3), p.hr, 'YXZ', hs); for (const n of ONHEAD) put(n, head);
+    const grown = (part, f) => { if (!has(part)) return; m2.makeScale(f, f, f).setPosition(0, HY * (1 - f), 0); put(part, out.multiplyMatrices(head, m2)); }; for (const n of HAIR) grown(n, s.paint.flat); grown(ID.band, s.paint.band);
     if (has(ID.tail)) { s.tail += ((p.lift * 5 + sin(s.stride) * .25 - p.hp * .8) - s.tail) * .2; joint(out, head, 0, HY + .09, -.215, s.tail + .1, 0, sin(s.stride) * .2); put(ID.tail, out); put(ID.tie, out); }
     this.look(a, p, s, time, c);
     for (const [i, d, f, u, t, e] of [[0, 1, p.lf, p.lo, p.lt, p.le], [1, -1, p.rf, p.ro, p.rt, p.re]]) {

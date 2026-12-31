@@ -224,3 +224,9 @@ World, round three: neighbours (dog walker, cyclist, gardener, sweeper) live in 
 - `agent.ball`: `1` = in the hands, `{ x, y, z }` = in the air (x, z in the world, y above the floor `agent.y`), else falsy. Drawn by people.js; the ball lying in the hoop model is only a spare.
 - `agent.tray` is a key of `FOOD`: each meal has its own shape in people.js (`soup pasta fish pancake pizza`); an unknown one shows the soup.
 - `agent.hand` (1 left, -1 right) with `agent.kid` / `agent.parent`: both arms reach for one point between the two.
+
+### People, round 4
+- `person()` in face.js gives children more hair colours than logic.js deals out (list `HUES`); card and figure stay the same.
+- Under any cap, scarf or helmet the hair is pressed down (`flat` in people.js); a new hairstyle must stay below 1.17 of the head, or the caps must grow.
+- Face: `agent.say` in `MERRY` (lunch, play, thing, tag, ball, snow, party) and the roundabout always look happy. Elsewhere, also in the queue for a chair, the face follows `agent.mood`.
+- `litter()` lands on free floor, .4 from walls and furniture. Front door: `bookDoor` returns the speed for this step, `agent.turn` is the booked moment; at most two in the opening.
