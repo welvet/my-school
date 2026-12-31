@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import * as L from '../src/logic.js'; import { TASKS, ROOMS, ITEMS, WORKERS } from '../src/data.js'; import { where, wanted, missing, wantsHere, lacks, noDoor, blocked, stairsDoor, handsTip, firstBroken } from '../src/ui/go.js'; import { SHELF, roomTabs, kindOf } from '../src/ui/tabs.js';
+import * as L from '../src/logic.js'; import { TASKS, ROOMS, ITEMS, WORKERS } from '../src/data.js'; import { where, wanted, missing, wantsHere, lacks, noDoor, blocked, stairsDoor, handsTip, firstBroken, houses, workAt, shellFor, wayTo } from '../src/ui/go.js'; import { SHELF, roomTabs, kindOf } from '../src/ui/tabs.js';
 const saves = Object.values(JSON.parse(readFileSync(new URL('./old-saves.json', import.meta.url)))), copy = o => JSON.parse(JSON.stringify(o));
 // Is the thing that the door names really there?
 function there(t, f = 0) {
@@ -80,4 +80,24 @@ test('the broken thing of the task: first the hiring, then the thing; not when i
   assert.deepEqual(wanted(0).point, ['people', 'cleaner']); assert.equal(firstBroken(), null); assert.equal(L.callFix(id).point[1], 'cleaner');
   L.s.mend.now[0].called = false; assert.ok(L.hireWorker('cleaner').ok); assert.deepEqual(wanted(0).point, ['thing', id]); const w = where(wanted(0)); assert.deepEqual([w.home, w.id], ['thing', id]); assert.ok(L.callFix(id).first); assert.equal(firstBroken().called, true);
   L.fixed(id); assert.equal(firstBroken(), null); assert.equal(wanted(0), null); assert.equal(where({ point: ['thing', id] }), null);
+});
+/* ---------- several houses ---------- */
+const walls = b => { for (const f of L.s.floors.keys()) for (const e of [...L.missingWalls(f, b)]) L.addWall(f, e.x + .5 + e.dx * .5, e.z + .5 + e.dz * .5); };
+const house = (x, z, w, h, shell = true) => { assert.ok(L.addFloor(0, x, z, w, h).ok); const b = () => L.buildingAt(x, z); if (shell) { walls(b()); assert.ok(L.addDoor(x + w / 2, z + h).ok); } return b; };
+const ground = task => { L.load(L.newState({ all: true })); L.s.money = 1e5; workAt(); if (task) L.s.task = TASKS.findIndex(t => t.text.startsWith(task)); };
+const firstClass = () => { const id = L.addRoom('class', 0, 3, 3, 5, 4).id; assert.ok(id); L.s.classes.push({ id: 900, grade: 1, letter: 'A', room: id, happy: 60, smart: 45, plan: [], kids: [] }); return id; };
+test('the house of the last work is meant first, then its neighbours', () => {
+  ground(); const a = house(3, 3, 8, 8), b = house(20, 3, 8, 8), c = house(32, 3, 8, 8); firstClass(); const order = () => houses(0).map(b => b.x).join(); assert.equal(order(), '3,20,32'); workAt(33, 4); assert.equal(order(), '32,20,3'); workAt(21, 4); assert.equal(order()[0], '2'); assert.ok(a() && b() && c());
+});
+test('walls that are missing in one house do not keep a room out of another', () => {
+  ground(); house(3, 3, 14, 8); house(24, 3, 8, 8, false); firstClass(); workAt(25, 4); assert.equal(shellFor('wc', 0), null, 'the first house has place'); assert.equal(shellFor('gym', 0), null);
+  ground(); house(3, 3, 8, 6); house(24, 3, 9, 9, false); firstClass(); const q = shellFor('gym', 0); assert.ok(q && !q.door && q.x >= 24, 'only the second has place for a gym: its walls first'); walls(); const d = shellFor('gym', 0); assert.ok(d.door && L.buildingAt(d.x, d.z).x === 24, 'then its entrance'); assert.deepEqual(where(wayTo(d)).take, ['door', 'door']); L.addDoor(28, 12); assert.equal(shellFor('gym', 0), null);
+});
+test('a room in a house without an entrance: the button leads to the entrance of that house', () => {
+  ground('Построй комнату учителей'); house(3, 3, 8, 8); firstClass(); house(20, 3, 8, 8); const id = L.addRoom('staff', 0, 20, 3, 3, 3).id; assert.ok(id); L.addWallThing('door', 0, 21.5, 5.9); L.s.doors.pop(); L.load(L.s); const r = L.s.rooms.find(r => r.id === id), b = blocked(r); assert.equal(b.msg, 'Сначала поставь входную дверь'); assert.deepEqual(b.to.point, ['build', 'door']); assert.equal(b.to.room, id);
+});
+test('storeys: who builds low houses is shown a place for one more, who builds high the stairs; what is begun comes first', () => {
+  ground('Построй все 5'); house(3, 3, 8, 8); house(20, 3, 8, 8); assert.deepEqual([wanted(0).point.join(), wanted(0).house], ['build,floor', true]); L.addFloor(0, 32, 3, 8, 8); assert.deepEqual(wanted(0).point, ['build', 'wall']); walls(); assert.deepEqual(wanted(0).point, ['build', 'door']); assert.ok(L.addDoor(36, 11).ok); assert.ok(wanted(0).house);
+  assert.ok(L.addRoom('stairs', 0, 33, 4, 2, 3).ok); const w = wanted(0); assert.deepEqual([w.point.join(), w.f, w.house], ['build,floor', 1, undefined], 'its walls stand: up'); assert.ok(L.addFloor(1, 32, 3, 8, 8).ok); assert.deepEqual([wanted(0).point.join(), wanted(0).f], ['build,wall', 1]); walls(); assert.deepEqual([wanted(0).point.join(), wanted(0).f], ['build,floor', 2]);
+  ground('Построй все 5'); house(3, 3, 10, 9); assert.deepEqual(wanted(0).point, ['build', 'stairs']);
 });

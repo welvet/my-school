@@ -30,3 +30,13 @@ test('new floor before the entrance: the draft knows which one is in the way', (
   school(); const e = L.s.doors[0], d = D.pull('floor', 0, { x: 22, z: 17 }, { x: 26, z: 19 }); assert.equal(d.plan.ok, false); assert.equal(D.entranceIn(d)?.id, e.id); assert.equal(D.entranceIn(D.pull('floor', 0, { x: 13, z: 17 }, { x: 16, z: 19 })), null); assert.equal(D.entranceIn(D.pull('class', 0, { x: 13, z: 7 }, { x: 18, z: 11 })), null);
   assert.ok(L.moveThing(e.id, 0, 14.5, 17).ok); assert.ok(D.fresh(d).plan.ok); assert.equal(D.entranceIn(D.fresh(d)), null);
 });
+test('a second house: 3 x 3 at least, one cell only at a house; what is too near is painted', () => {
+  school(16, 11, 9000); let d = D.pull('floor', 0, { x: 2, z: 20 }, { x: 2, z: 20 }); assert.deepEqual([d.w, d.h], [3, 3]); assert.ok(d.plan.ok); d = D.corner(d, 1, 1, 3, 21); assert.deepEqual([d.w, d.h], [3, 3], 'a corner stops there too');
+  d = D.pull('floor', 0, { x: 28, z: 8 }, { x: 28, z: 9 }); assert.deepEqual([d.w, d.h], [1, 2], 'beside the wall one row is enough'); assert.ok(d.plan.ok);
+  d = D.pull('floor', 0, { x: 29, z: 8 }, { x: 33, z: 12 }); assert.equal(D.words(d).say, 'Соедини или отступи 2 клетки'); assert.ok(D.paint(d).gone.length); assert.ok(!D.build(d).ok); d = D.pull('floor', 0, { x: 30, z: 8 }, { x: 34, z: 12 }); assert.ok(d.plan.ok); assert.equal(D.paint(d).gone.length, 0); D.build(d); assert.equal(L.buildings().length, 2);
+  const c = D.click('class', 0, 32, 10); assert.equal(c.plan.msg, 'Сначала подними все стены'); const q = D.firstFor(c); assert.equal(L.buildingAt(q.x, q.z).x, 30, 'the button leads to the walls of that house');
+  for (const e of [...L.missingWalls(0)]) L.addWall(0, e.x + .5 + e.dx * .5, e.z + .5 + e.dz * .5); const e = D.firstFor(D.click('class', 0, 32, 10)); assert.ok(e.door && L.buildingAt(e.x, e.z).x === 30);
+});
+test('a storey above one house while another is higher: the stairwell is painted with it', () => {
+  school(16, 11, 9000); assert.ok(L.addRoom('stairs', 0, 14, 8, 2, 3).ok); const d = D.pull('floor', 1, { x: 12, z: 12 }, { x: 20, z: 15 }); assert.ok(d.plan.ok, d.plan.msg); const { cells } = D.paint(d); assert.ok(cells.some(([x, z]) => x === 14 && z === 8)); assert.equal(new Set(cells.map(String)).size, cells.length); assert.ok(D.build(d).ok); assert.equal(L.buildings()[0].height, 2);
+});

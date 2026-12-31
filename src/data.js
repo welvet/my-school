@@ -142,7 +142,8 @@ const n = (s, pred) => s.classes.filter(pred || (() => true)).length;
 const has = (c, b) => [c ? 1 : 0, 1, b];
 const worker = (s, role) => s.workers.some(w => w.role === role) ? 1 : 0;
 // The shell may be undone after its reward: point at the first part that is missing.
-const shell = then => (s, L) => !L.cells(0) ? ['build', 'floor'] : !L.wallsDone(0) ? ['build', 'wall'] : !s.doors.length ? ['build', 'door'] : then;
+// One finished house is enough to go on, however many more are begun.
+const walled = L => L.buildings().filter(b => L.wallsDone(0, b)), shell = then => (s, L) => !L.cells(0) ? ['build', 'floor'] : !walled(L).length ? ['build', 'wall'] : !walled(L).some(b => b.doors.length) ? ['build', 'door'] : then;
 // start(s) runs when the task appears. point may be a function (s, L).
 // check(s, L) returns [done, wanted]. unlock happens when the task appears.
 // point: which buttons blink, so a child sees where to click. Text: at most 6 words.
@@ -150,7 +151,7 @@ const shell = then => (s, L) => !L.cells(0) ? ['build', 'floor'] : !L.wallsDone(
 // was: the text in older saves (they remember the task by its text)
 export const TASKS = [
   { text: 'Нарисуй пол школы', done: 'Пол школы готов!', check: (s, L) => [L.cells(0), 60], pay: 50, unlock: ['c:build', 'floor'], point: ['build', 'floor'] },
-  { text: 'Подними все стены', done: 'Стены стоят!', check: (s, L) => has(L.wallsDone(0)), pay: 50, unlock: ['wall'], point: shell(['build', 'wall']) },
+  { text: 'Подними все стены', done: 'Стены стоят!', check: (s, L) => has(walled(L).length), pay: 50, unlock: ['wall'], point: shell(['build', 'wall']) },
   { text: 'Поставь входную дверь', done: 'Школа открыта!', check: s => has(s.doors.length), pay: 50, unlock: ['door'], point: shell(['build', 'door']) },
   { text: 'Построй первый класс', done: 'Первый класс построен!', check: (s, L) => has(L.count('class')), pay: 50, unlock: ['c:rooms', 'class'], point: shell(['rooms', 'class']) },
   { text: 'Поставь дверь в класс', done: 'Дверь на месте!', check: (s, L) => has(s.rooms.some(r => r.type === 'class' && L.linked(r))), pay: 50, unlock: ['c:walls'], point: shell(['walls', 'door']) },
@@ -173,8 +174,9 @@ export const TASKS = [
   { text: 'Вещь сломалась! Нужен мастер', say: (s, L) => L.firstBroken(), done: 'Снова как новое!', start: (s, L) => L.breakFirst(), check: (s, L) => has(!L.isBroken(s.mend.first?.id)), pay: 100, unlock: ['cleaner'],
     point: (s, L) => { const o = L.broken().find(b => b.id === s.mend.first?.id); return !worker(s, 'cleaner') ? ['people', 'cleaner'] : o?.room ? ['room', o.room] : ['day']; } },
   { text: 'Город просит: 5 звёзд за учёбу', was: 'Коммуна просит: 5 звёзд за учёбу', done: '5 звёзд за учёбу!', how: 'Помогут разные уроки', check: (s, L) => [Math.max(0, ...s.classes.map(L.stars)), 5], pay: 250, unlock: ['g3', 'carousel'], point: (s, L) => { const h = L.smartHint(); return h?.soon ? ['day'] : h?.point || ['plan']; } },
-  { text: 'Построй лестницу', done: 'Лестница готова!', check: s => has(s.stairs), pay: 150, unlock: ['stairs'], point: ['build', 'stairs'] },
-  { text: 'Построй второй этаж', done: 'Второй этаж готов!', check: (s, L) => has(L.cells(1) > 20 && L.wallsDone(1)), pay: 300, unlock: [], point: ['build', 'floor'] },
+  // A tall house or many low ones: both ways are open. `show` is what the player reads, `text` stays the name of the task in the saves.
+  { text: 'Построй лестницу', show: 'Построй лестницу или второй дом', done: 'Школа растёт!', check: (s, L) => has(s.stairs || L.buildings().length > 1), pay: 150, unlock: ['stairs'], point: ['build', 'stairs'] },
+  { text: 'Построй второй этаж', show: 'Второй этаж или второй дом', done: 'Школа стала больше!', check: (s, L) => [L.storeys(), 2], pay: 300, unlock: [], point: ['build', 'floor'] },
   { text: 'Пусть будет 3 класса', done: 'Уже 3 класса!', check: s => [n(s), 3], pay: 300, kids: 'any', unlock: ['g4', 'fountain'], point: ['rooms', 'class'] },
   { text: 'Построй парковку для машин', done: 'Парковка готова!', check: (s, L) => [L.outs(o => o.t === 'cars'), 1], pay: 200, unlock: ['cars'], point: ['out', 'cars'] },
   { text: 'Подними радость до 5 звёзд', done: '5 звёзд за радость!', how: 'Помогут игры и обед', was: 'Коммуна просит: настроение 5 звёзд', check: (s, L) => [L.avgHappyStars(), 5], pay: 300, unlock: [], point: ['out'] },
@@ -189,7 +191,7 @@ export const TASKS = [
   { text: 'Пусть учатся 50 детей', done: 'Уже 50 детей!', check: (s, L) => [L.kids(), 50], pay: 600, kids: 'any', unlock: ['g8', 'rink', 'climb', 'pond', 'moose'], point: ['rooms', 'class'] },
   { text: 'Город просит: всем 4 звезды', was: 'Коммуна просит: всем 4 звезды', done: 'У всех 4 звезды!', how: 'Помогут разные уроки', check: (s, L) => [s.classes.filter(c => L.stars(c) >= 4).length, Math.max(1, s.classes.length)], pay: 500, unlock: [], point: (s, L) => L.advice().find(a => a.key === 'teachers' || a.key === 'lessons')?.point || ['plan'] },
   { text: 'Открой класс 9A', done: 'Класс 9A открыт!', check: s => [n(s, c => c.grade === 9), 1], pay: 700, kids: 9, unlock: ['g9'], point: ['rooms', 'class'] },
-  { text: 'Построй все 5 этажей', done: 'Все 5 этажей готовы!', check: (s, L) => [[0, 1, 2, 3, 4].filter(f => L.cells(f) > 20 && L.wallsDone(f)).length, 5], pay: 2000, unlock: [], point: ['build', 'floor'] },
+  { text: 'Построй все 5 этажей', show: 'Построй 5 этажей во всех домах', done: 'Все 5 этажей готовы!', check: (s, L) => [L.storeys(), 5], pay: 2000, unlock: [], point: ['build', 'floor'] },
 ];
 // Where the tasks of a first-version save (33 of them) are now.
 export const V1_TASKS = [0, 1, 2, 3, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39];

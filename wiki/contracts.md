@@ -419,3 +419,61 @@ world.hit also says `sign: true` when the spanner sign itself is under the mouse
 
 src/world/place.js returns `town`: { solids, ways }, everything that stands in the town and every road and path with its width. test/town.test.js holds them apart: whoever adds a house, tree, lamp, car or path in street.js or place.js runs it. `place.ahead(t)`: where the walker, the dog and the bicycle will be; a surprise that would walk into them does not come.
 <!-- world -->
+
+### Version 14, rules: several school buildings (design: wiki/buildings.md)
+
+Nothing new to call for building: `addFloor` anywhere on the ground begins a building. A building is a piece of floor that hangs together on the ground, with everything above it (one column of cells belongs to one building on every storey).
+
+- `L.buildings()` -> list, the main one first; the same list until the building changes, do not modify it: `{ n, main, cells: [[x, z]], x, z, w, h, doors, stairs: [{ x, z, top }], height }`. n: place in this list, only good for this very moment (L.version). doors: the entrances from `s.doors`. stairs: usually none or one, two after joining houses; top: the highest storey they lead to. height: 1 to 5.
+- `L.buildingAt(x, z)` -> one of them or null, for any storey. Main: the building of `s.doors[0]`: sign, clock, bell tower.
+- With a last argument b (one of `buildings()`, or its n) these speak of that building only, without it of all: `L.cells(f, b)`, `L.missingWalls(f, b)`, `L.wallsDone(f, b)`, `L.wallGap(f, b)`, `L.perimeter(f, b)`, `L.canFloor(f, b)`, `L.openFloor(f, b)`.
+- `s.stairs` is only kept for reading: the stairs of the main building, else the first there are, else null. Ask `L.buildings()[i].stairs`, or the rooms of type `stairs`: one on each storey they reach. People change storey at a stairs room when there is one with the same x, z on the next storey.
+- `s.floors[f]` holds the floor and walls of all buildings on storey f; `s.floors.length` is the height of the tallest.
+- `floorPlan(0, …)`: «Соедини или отступи 2 клетки» with `close: [[x, z]]`, the floor that is too near; a new house is at least 3 x 3. `floorPlan(f, …)` upstairs asks only the building under the drawing. When that building has no storey f yet and its stairs and walls allow it, the plan has `opens: [{ x, z }]`: the stairwell comes with it, free. So `openFloor(f)` is needed only for a storey no building has yet.
+- `L.storeys()`: finished storeys of all buildings together, for the tasks.
+<!-- rules -->
+<!-- rules -->
+
+### Version 14, rules: done, and what the others ask instead
+
+- `L.cameLate('wc' | 'canteen')`: sim calls it once for each child who really came too late because the way was far. Four in one day: next day `advice()` has key `far` («Далеко идти. Построй ещё туалет»), until one more is built.
+- Tasks have `show`, the words to read, when they differ from `text`; `L.task().text` gives the right one already. `text` stays the key of the save. The stairs task is also done by a second house; the storey tasks ask `L.storeys()`.
+- `wayDoor(r)` for a room whose building has no entrance: `{ msg: 'Сначала поставь входную дверь', f: 0, entrance: true }`; advice then points to `['build', 'door']` with `room`.
+- Erasing: a stroke may part a building; nothing is lost, both walls close. Refusals: «Сотри хотя бы 2 клетки» (the parts would stand too near), «Сначала сделай второй вход» (a part with rooms and no entrance).
+- Things in the yard: «Не загораживай вход» also when they would close the way over the yard to any entrance.
+- World: roof, walls, stairs and «finished» per building, `L.wallsDone(f, b)` and `b.height`, not `s.floors.length`; several rooms of type `stairs` on one storey (`filter`, not `find`); slab holes at each of them, not only `s.stairs`; sign, clock, tower: `L.buildings()[0]`.
+- Sim: stairs from the rooms, not `s.stairs`; doors, party and visitors: `s.doors[0]` is only the main entrance; the nearest is among all `s.doors`; a random storey: of `L.buildingAt(x, z).height`.
+- Interface: `wallGap(f, b)` and `wallsDone(f, b)` for the building under the mouse or of the room; `canFloor(f, b)`; no `openFloor` needed when `floorPlan(f, …)` has `opens`; the draft paints `opens` (2 x 3) and `close`.
+<!-- rules -->
+<!-- rules -->
+
+### Version 14, world: several buildings on screen
+
+- Nothing new to call for the pictures: `setView(n)` opens every building that has storey n; lower ones stand closed with their roof on, or open where walls are missing. `setView('out')`: finished buildings closed, the others open. Main building = `L.buildings()[0]`: tower, clock, SKOLA; every other entrance has a porch without the name.
+- `world.fit(least, free, one)`: all buildings of the view; with `one` (a building or its n) only that one.
+- Interface: the camera of storeys 1 to 5 is still its own (`school()` in src/ui/game.js: all floor of the storey). In a storey view `world.hit` and `world.ground` ask that storey only: a click on the roof of a lower building hits nothing of that building.
+- Sim: people inside are drawn when their storey is the one in view, in every building alike; on the way over the yard they need `inside: false` and f 0, as today, or they vanish in 'out' and stand at height 0 on a rise.
+- The world makes only the building anew that changed. A thing that changes how a building looks must be in `sign()` in src/world/building.js.
+<!-- world -->
+
+### Version 14, sim: over the yard between the houses
+
+- `a.tour` while somebody goes from one house to another: `{ leg }` 0 to the way out, 1 over the yard (`inside: false`, f 0, outdoor clothes as in a break), 2 in the other house. Undefined otherwise, and always with one house. `a.trip` is something else: how a parent came.
+- `a.line`: walks in the loose line of a class. The teacher has `say: 'lead'` and goes in front when free; one who comes from another house first waits at the door of the class. A teacher with another class just before or after goes alone, and so does the class.
+- Ways: drawn paths first, then grass; things in the yard are gone round; the pavement and the car park only when there is no other way.
+- `L.cameLate('canteen')`: more than 7 s after the bell from 20 cells away or more. `L.cameLate('wc')`: a far toilet made the child miss time. Each at most once per child, day and reason.
+- Parents bring and fetch at the entrance of the house of the child's class.
+<!-- sim -->
+
+### Version 14, interface: which house is meant
+
+- `src/ui/go.js` knows it, without a page: `workAt(x, z)` remembers the cell where the child built or pressed last; `houses(f)` gives the houses with storey f, the meant one first, then its neighbours. Before the first class the first one is the house that is cheapest to finish (the coins are kept for it).
+- `shellFor(k, f)`: what a new room of kind k waits for. null when any house is ready for it; else `{ f, x, z, door? }`, the missing wall or the house without an entrance. So a house that is begun never blocks a room in another.
+- `higher()`: the next step of the storey tasks. First what is begun, then up where stairs are ready; else the stairs, or a place for one more house (`house: true`) when all houses are low and nobody has stairs.
+- Drafts (`draft.js`): new floor beside a house from 1 x 1, away from it from 3 x 3. `paint(D)`: the cells with the stairwell of `opens`; `close` goes as `gone` (orange). `firstFor(D)`: a draft that waits for walls or an entrance gets the button «Показать» (`act.lead`) instead of «Построить», and afterwards the way back to what was drawn.
+- The hand looks in `houses(f)` one after another: walls where they are missing, the entrance in a house that has none, floor above the storey below, beside a house, or a free place of its own (`ownSpot`).
+- Walls stay in the hand while another house still has gaps. When a house is closed and has no entrance, the door is marked on the shelf.
+- A press on the roof of a lower house in a storey view goes down to that house. The storey buttons and the roof button are there as soon as there are two houses.
+- A stroke of the eraser that takes nothing says why. A path drawn quickly has no gaps.
+- `advice()` key `far` is a small card in the evening («Туалет далеко. Можно построить ещё»), at most every third day (`s.seenFar`); it is never the big button.
+<!-- interface -->

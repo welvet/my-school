@@ -107,7 +107,7 @@ export function createBroken(scene) {
         if (s.shown) extras(s, t, s.k, h);
         // the sign: over the thing, a little larger the farther we are, never hidden by anything of the world
         const q = signs[i], size = clamp(far * .026, .62, 1.7) * (h != null ? 1 - clamp(h / .2) : back((e - .25) / .35)), ask = (s.shown || view === 'out') && size > .01; q.visible = ask; const hop = s.hop = clamp((s.hop || 0) + (pointed === id ? .12 : -.08)), lift = hop * abs(sin(t * 7)) * .26 * size;
-        q.position.set(s.mid.x, (view === 'out' && !s.out ? max(s.top, high) : s.top) + .12 + .05 * sin(t * 2.1 + id) + lift + (s.how === 'spray' ? .25 : 0) + (s.how === 'note' ? .55 : s.t === 'trophies' ? .45 : 0), s.far); q.scale.setScalar(max(.001, size * (1 + .14 * hop))); if (h == null && ask) hits.set(id, { s, y: q.position.y - lift + size * .52, r: size * .5 });
+        q.position.set(s.mid.x, (view === 'out' && !s.out ? max(s.top, high(s.x, s.z)) : s.top) + .12 + .05 * sin(t * 2.1 + id) + lift + (s.how === 'spray' ? .25 : 0) + (s.how === 'note' ? .55 : s.t === 'trophies' ? .45 : 0), s.far); q.scale.setScalar(max(.001, size * (1 + .14 * hop))); if (h == null && ask) hits.set(id, { s, y: q.position.y - lift + size * .52, r: size * .5 });
       }
       for (let i = n; i < MAX; i++) { U.uSick.value[i].w = 0; signs[i].visible = false; }
       for (const m of [drops, pools, ...Object.values(made)]) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }

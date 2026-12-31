@@ -1,7 +1,40 @@
 // One door for everything: where a thing that is wanted has its home. Only thinks, touches no page: tested in test/go.test.js.
 // The homes: shelf (tray, take), room (room, tab, take), size (room), people (side, role), plan (cls), kids (cls), view (f), day.
-import { ROOMS, ITEMS, OUT, WORKERS } from '../data.js';
+import { ROOMS, ITEMS, OUT, WORKERS, PRICE } from '../data.js';
 import * as L from '../logic.js';
+/* ---------- several houses: which one is meant ---------- */
+let last = null; // the cell where the child built or pressed last
+export const workAt = (x, z) => { last = x == null ? null : { x, z }; };
+const cellOf = r => Object.keys(r.cells)[0].split(',').map(Number);
+// The houses that have storey f, the one that is meant first: that of the last work, then its neighbours. Before the first class the coins are enough for one house only: the one that is nearest to being ready.
+export function houses(f = 0) {
+  const all = L.buildings().filter(b => b.height > f); if (all.length < 2) return all; let rank = () => 0;
+  if (!L.s.classes.length) { const r = L.s.rooms.find(r => r.type === 'class'), own = r && L.buildingAt(...cellOf(r)); rank = b => b === own ? -1 : (L.cells(0, b) < 20 ? 1e6 : 0) + L.missingWalls(0, b).length * PRICE.wall + (b.doors.length ? 0 : PRICE.door); }
+  else if (last) { const own = L.buildingAt(last.x, last.z), off = (v, a, n) => Math.max(a - v, 0, v - a - n + 1); rank = b => b === own ? -1 : Math.hypot(off(last.x, b.x, b.w), off(last.z, b.z, b.h)); }
+  return all.map(b => [rank(b), b]).sort((a, b) => a[0] - b[0]).map(e => e[1]);
+}
+// May a room of this kind stand in the house b on storey f? 'ok', or 'walls' / 'door': there is place, but that is missing first. null: no place.
+let stateAt = -1, states = new Map();
+function placeIn(k, f, b) {
+  if (stateAt !== L.version) { stateAt = L.version; states = new Map(); } const key = [k, f, b.n].join(); if (states.has(key)) return states.get(key); let is = null;
+  if (k !== 'stairs' || !b.stairs.length) { const bare = L.wallGap(f, b) ? 'walls' : b.doors.length ? '' : 'door', [p, q] = ROOMS[k].min, sizes = p === q || k === 'stairs' ? [[p, q]] : [[p, q], [q, p]];
+    const free = (x, z, w, h) => { for (let i = 0; i < w * h; i++) { const a = x + i % w, c = z + Math.floor(i / w); if (!L.isFloor(f, a, c) || L.roomAt(f, a, c) || L.thingAt(f, a, c)) return false; } return true; };
+    search: for (const [x, z] of b.cells) for (const [w, h] of sizes) if (free(x, z, w, h)) { if (bare) { is = bare; break search; } const r = L.roomPlan(k, f, x, z, w, h); if (r.ok || r.poor || /дверь/.test(r.msg)) { is = 'ok'; break search; } } }
+  states.set(key, is); return is;
+}
+// What a new room of this kind waits for: null when some house is ready for it (or none has place), else { f, x, z, door? }: the missing wall, or the house without an entrance.
+export function shellFor(k, f) {
+  let one = null; for (const b of houses(f)) { const is = placeIn(k, f, b); if (is === 'ok') return null; if (is && !one) one = is === 'door' ? { f: 0, x: b.cells[0][0], z: b.cells[0][1], door: true } : L.wallGap(f, b); } return one;
+}
+export const wayTo = q => q.door ? { point: ['build', 'door'], f: 0, why: FIRST.door } : { point: ['build', 'wall'], f: q.f, why: FIRST.walls };
+export const FIRST = { walls: 'Сначала подними все стены', door: 'Сначала поставь входную дверь' };
+// One storey more, wherever: first what is begun, then up where the stairs are ready. Who builds low houses is shown a place for one more, who builds high the stairs.
+export function higher() {
+  const all = houses(0), big = (f, b) => !f || L.cells(f, b) > 20;
+  for (const b of all) for (let f = 0; f < b.height; f++) { if (!big(f, b)) return { point: ['build', 'floor'], f }; if (L.wallGap(f, b)) return { point: ['build', 'wall'], f }; if (!f && !b.doors.length) return { point: ['build', 'door'], f }; }
+  const up = all.find(b => b.height < L.MAXF && L.canFloor(b.height, b)); if (up) return { point: ['build', 'floor'], f: up.height };
+  return (all.length < 2 || all.some(b => b.stairs.length)) && all.some(b => placeIn('stairs', 0, b)) ? { point: ['build', 'stairs'], f: 0 } : { point: ['build', 'floor'], f: 0, house: true };
+}
 // A room without a door, or one that nobody can walk to: one more door in the right wall helps.
 export const noDoor = r => r.type !== 'stairs' && (!L.doorsOf(r).length || way(r)?.x != null && !below(r));
 // Where the missing door goes, or { msg, at } when something else must happen first. Asked in every picture, so it is remembered.
@@ -9,7 +42,7 @@ let wayAt = -1, ways = new Map();
 export const way = r => { if (L.linked(r)) return null; if (wayAt !== L.version) { wayAt = L.version; ways = new Map(); } if (!ways.has(r.id)) ways.set(r.id, L.wayDoor(r)); return ways.get(r.id); };
 const below = r => { const w = way(r); return w?.x != null && w.f != null && w.f !== r.f ? w : null; };
 // What keeps a room from the way when no door of its own helps: { msg, at?, to? }. to: where the button leads.
-export const blocked = r => { if (!r || r.type === 'stairs' || !L.doorsOf(r).length) return null; const w = below(r); if (w) return { msg: 'Нужна дверь у лестницы', to: { point: ['walls', 'door'], room: w.room, f: w.f } }; const q = way(r); return q?.msg ? { ...q, to: /коридор/i.test(q.msg) ? { point: ['build', 'floor'], f: q.f ?? r.f } : null } : null; };
+export const blocked = r => { if (!r || r.type === 'stairs' || !L.doorsOf(r).length) return null; const w = below(r); if (w) return { msg: 'Нужна дверь у лестницы', to: { point: ['walls', 'door'], room: w.room, f: w.f } }; const q = way(r); return q?.msg ? { ...q, to: q.entrance ? { point: ['build', 'door'], room: r.id, f: 0 } : /коридор/i.test(q.msg) ? { point: ['build', 'floor'], f: q.f ?? r.f } : null } : null; };
 // The stairs find place only where nobody can walk yet: the door that opens the way there, as wayDoor() gives it; else null.
 let stairsAt = '', stairsIs = null;
 export function stairsDoor(f) {
@@ -76,14 +109,14 @@ export const firstBroken = () => L.task()?.say && L.s.workers.some(w => w.role =
 export function wanted(now = 0) {
   const t = L.task(), s = L.s; if (!t || L.progress()?.done) return null;
   const sick = firstBroken(); if (sick) return { point: ['thing', sick.id], f: sick.f };
-  const p = (typeof t.point === 'function' ? t.point(s, L) : t.point) || [], shell = L.cells(now) && !L.wallsDone(now) ? { point: ['build', 'wall'] } : L.cells(0) && !s.doors.length ? { point: ['build', 'door'], f: 0 } : null;
+  const p = (typeof t.point === 'function' ? t.point(s, L) : t.point) || [];
   const fill = r => { const [tool, k] = missing(r) || []; return { point: k ? [tool === 'hang' ? 'walls' : 'items', k, r.type] : ['room', r.id], room: r.id, f: r.f }; };
   const invite = r => { const b = blocked(r); return b ? { ...(b.to || { point: ['room', r.id], room: r.id, f: r.f }), why: b.msg } : { point: ['kids'], room: r.id }; };
-  const make = k => { const r = s.rooms.find(r => r.type === k && missing(r)); return r ? fill(r) : shell && L.wallGap(now) ? { ...shell, why: 'Сначала подними все стены' } : s.classes.length ? L.needFloor(k) ? { point: ['build', 'floor'], why: 'Сначала построй ещё пол' } : L.roomFits(k, now) ? { point: ['rooms', k] } : { point: ['rooms', k], f: s.floors.findIndex((_, f) => L.roomFits(k, f)) } : shell || { point: ['rooms', k] }; }; // later walls may wait, the morning asks for them
+  const make = k => { const r = s.rooms.find(r => r.type === k && missing(r)); if (r) return fill(r); if (!s.classes.length && p[0] === 'build' && p[1] !== k) return { point: p, ...(p[1] === 'door' ? { f: 0 } : {}) }; const q = shellFor(k, now); return q ? wayTo(q) : s.classes.length ? L.needFloor(k) ? { point: ['build', 'floor'], why: 'Сначала построй ещё пол' } : L.roomFits(k, now) ? { point: ['rooms', k] } : { point: ['rooms', k], f: s.floors.findIndex((_, f) => L.roomFits(k, f)) } : { point: ['rooms', k] }; };
   if (p[0] === 'day') return { point: p }; const star = starTask(); if (star) return star.soon || !star.point ? { point: ['day'] } : star;
   if (/детей/.test(t.text) && s.classes.some(c => L.places(c).free && L.waiting(c.grade).length)) return { point: ['kids'] };
   if (p[0] === 'items') { const r = s.rooms.find(r => r.type !== 'stairs' && missing(r)); return r ? fill(r) : { point: p }; }
-  if (p[0] === 'build' && p[1] === 'floor' && s.stairs) for (let f = 0; f < L.MAXF; f++) { const big = L.cells(f) > 20; if (big && L.wallsDone(f)) continue; return { point: ['build', big ? 'wall' : 'floor'], f }; }
+  if (/этаж/.test(t.text) && L.cells(0)) return higher();
   for (const k of [p[1], ...t.unlock]) {
     if (k === 'class') { const r = s.rooms.find(r => r.type === k && !missing(r) && !L.classOf(r)); return r ? invite(r) : make(k); }
     if (ROOMS[k] && k !== 'stairs') { if (!L.ready(k) && !(k === 'dish' && L.ready('kitchen'))) return make(k); }
@@ -91,8 +124,8 @@ export function wanted(now = 0) {
     else if (WORKERS[k]) { if (!s.workers.some(w => w.role === k)) return { point: ['people', k] }; }
     else if (k === 'open' && !p[0]) { const r = s.rooms.find(r => r.type === 'class' && !missing(r) && !L.classOf(r)); return r ? invite(r) : make('class'); }
   }
-  if (p[0] === 'rooms') return ROOMS[p[1]] ? make(p[1]) : shell || { point: p };
+  if (p[0] === 'rooms') return ROOMS[p[1]] ? make(p[1]) : { point: p };
   if (p[0] === 'plan') return { point: p, cls: s.classes.find(c => !L.planReady(c).ok)?.id };
-  if (p[1] === 'stairs') { const w = !(shell && L.wallGap(now)) && stairsDoor(now); if (w) return { point: ['walls', 'door'], room: w.room, f: w.f, why: 'Сначала сделай сюда дверь' }; }
+  if (p[1] === 'stairs') { const q = shellFor('stairs', now), w = !q && stairsDoor(now); if (q) return wayTo(q); if (w) return { point: ['walls', 'door'], room: w.room, f: w.f, why: 'Сначала сделай сюда дверь' }; }
   return p[0] ? { point: p } : null;
 }

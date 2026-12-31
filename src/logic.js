@@ -11,7 +11,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
 
 export let s;              // the whole saved state
 export let version = 0;    // grows with every building change
-let edges = [], floorG, roomG, itemG, solidG, blockG, doorSet, openSet, sideG, reachG, fields, wayG = new Map(), fitG = new Map(), undoStack = [], redoStack = [];
+let edges = [], blocksB = [], bldG, linkG, floorG, roomG, itemG, solidG, blockG, doorSet, openSet, sideG, reachG, fields, wayG = new Map(), fitG = new Map(), undoStack = [], redoStack = [];
 
 // Things that break: now: [{ id, t, day, min, called?, by? }], lots: when today, n: how many today, from: the first day with lots, last: kinds lately, fixed: mended since the last evening, first: { id, t } of the task.
 const mendNew = () => ({ now: [], lots: [], day: 0, n: null, from: null, last: [], fixed: 0, first: null });
@@ -59,7 +59,26 @@ export function rebuild() {
   for (const d of s.doors) { doorSet.add('0' + edgeKey(d.x, d.z, d.dx, d.dz)); sideG.set(sideKey(0, d.x, d.z, d.dx, d.dz), -1); }
   for (const i of s.items) { const D = ITEMS[i.t]; if (D.hang) for (const e of backSides(i.f, i.x, i.z, i.t, i.rot || 0)) sideG.set(sideKey(...e), i.id); each(i.x, i.z, ...dims(i.t, i.rot), (x, z) => { itemG[ci(i.f, x, z)] = i.id; if (!D.thin && !D.flat) solidG[ci(i.f, x, z)] = 1; }); }
   for (const o of s.out) { const D = OUT[o.t]; each(o.x, o.z, ...dims(o.t, o.rot), (x, z) => { itemG[ci(0, x, z)] = o.id; if (D.solid || D.play && o.t !== 'stadium') solidG[ci(0, x, z)] = 1; }); }
+  sortOut(); s.stairs = (B => B ? { x: B.x, z: B.z } : null)(blocksB.flatMap(b => b.stairs)[0]); // kept for reading: the stairs of the main building, else the first there are
 }
+/* ---------- buildings: floor that hangs together on the ground, with everything above it ---------- */
+function sortOut() {
+  bldG = new Int16Array(FL); linkG = new Map(); const list = [], S = s.rooms.filter(r => r.type === 'stairs'), at = new Set(S.map(r => ci(r.f, r.x, r.z)));
+  for (const r of S) if (at.has(ci(r.f + 1, r.x, r.z)) && r.f + 1 < MAXF) { const a = ci(r.f, r.x, r.z + 2), b = ci(r.f + 1, r.x, r.z); linkG.set(a, [...(linkG.get(a) || []), b]); linkG.set(b, [...(linkG.get(b) || []), a]); }
+  for (const k in s.floors[0].cells) { const [x, z] = split(k); if (bldG[ci(0, x, z)]) continue; list.push(spread([[x, z]], (a, b) => isFloor(0, a, b) && !bldG[ci(0, a, b)], (a, b) => { bldG[ci(0, a, b)] = list.length + 1; })); }
+  const d = s.doors[0], m = d ? Math.max(0, bldG[ci(0, d.x, d.z)] - 1) : 0, all = list.length ? [list[m], ...list.filter((_, i) => i !== m)] : [];
+  blocksB = all.map((cells, n) => { const xs = cells.map(c => c[0]), zs = cells.map(c => c[1]), x = Math.min(...xs), z = Math.min(...zs); for (const c of cells) bldG[ci(0, ...c)] = n + 1; return { n, main: !n, cells, x, z, w: Math.max(...xs) - x + 1, h: Math.max(...zs) - z + 1, doors: [], stairs: [], height: 1 }; });
+  for (const d of s.doors) buildingAt(d.x, d.z)?.doors.push(d); for (const r of S) if (!r.f) buildingAt(r.x, r.z)?.stairs.push({ x: r.x, z: r.z, top: Math.max(...S.filter(q => q.x === r.x && q.z === r.z).map(q => q.f)) });
+  s.floors.forEach((fl, f) => { if (f) for (const k in fl.cells) { const b = buildingAt(...split(k)); if (b) b.height = Math.max(b.height, f + 1); } });
+}
+// All cells that hang together with `from`: in(x, z) says where one may go, mark(x, z) must make it say no there.
+function spread(from, can, mark) { const q = []; for (const c of from) if (can(...c)) { mark(...c); q.push(c); } for (const [x, z] of q) for (const [dx, dz] of DIRS) { const a = x + dx, b = z + dz; if (inside(a, b) && can(a, b)) { mark(a, b); q.push([a, b]); } } return q; }
+// The main one first: { n, main, cells, x, z, w, h, doors, stairs: [{ x, z, top }], height }. The same list until something is built.
+export const buildings = () => blocksB;
+export const buildingAt = (x, z) => inside(x, z) && blocksB[bldG[ci(0, x, z)] - 1] || null;
+const B = b => typeof b === 'number' ? blocksB[b] : b, inB = (b, x, z) => !b || bldG[ci(0, x, z)] === b.n + 1;
+// Finished storeys of all buildings together: one tall house or many low ones, it is the same. A ground floor needs an entrance, a storey above some floor round its stairs.
+export const storeys = () => sum(blocksB.map(b => s.floors.filter((_, f) => wallsDone(f, b) && (f ? cells(f, b) > 20 : b.doors.length)).length));
 const each = (x0, z0, w, h, fn) => { for (let z = z0; z < z0 + h; z++) for (let x = x0; x < x0 + w; x++) fn(x, z); };
 const inside = (x, z) => x >= 0 && z >= 0 && x < GX && z < NZ;
 export const isFloor = (f, x, z) => inside(x, z) && f >= 0 && f < MAXF && !!floorG[ci(f, x, z)];
@@ -75,13 +94,9 @@ function pass(a, b, f, x, z, dx, dz) {
   if (A && B && roomG[a] === roomG[b]) return true;
   return doorSet.has(f + edgeKey(x, z, dx, dz));
 }
+const NONE = [];
 function stairLink(c) {
-  const r = []; if (!s.stairs) return r;
-  const { x, z } = s.stairs, p = cxyz(c);
-  if (p.x !== x) return r;
-  if (p.z === z + 2 && s.floors[p.f + 1]) r.push(ci(p.f + 1, x, z));
-  if (p.z === z && p.f > 0) r.push(ci(p.f - 1, x, z + 2));
-  return r;
+  return linkG.get(c) || NONE;
 }
 // Steps from every cell to the first of `starts`. A room is never a passage: going into one that is not the goal's (stairs excepted)
 // costs more than any way round, so it happens only when there is no other way. `later` holds those entries, cheapest first.
@@ -192,34 +207,40 @@ const poor = () => unlocked('day') ? 'Мало монет. Начни день' 
 // Ordinary classes only: 1A comes first, and the förskoleklass opens after it.
 const lacks = r => sum(Object.entries(ROOMS.class.need).map(([t, n]) => Math.max(0, n - (r ? have(r, t) : 0)) * ITEMS[t].cost));
 const bestClass = () => s.rooms.filter(r => r.type === 'class').sort((a, b) => lacks(a) - lacks(b))[0];
-function reserve(walls = missingWalls(0).length) {
-  const r = bestClass(), [w, h] = ROOMS.class.min;
-  return walls * PRICE.wall + (s.doors.length ? 0 : PRICE.door) + lacks(r) + (r ? 0 : w * h * PRICE.room + 300);
+// shells: [{ walls: missing pieces, door: has it an entrance, n }] of the buildings; one of them is enough, the cheapest.
+const shells = () => { const l = blocksB.map(b => ({ n: b.n, walls: missingWalls(0, b).length, door: b.doors.length > 0, big: holds(b.cells.map(c => keyOf(...c)), ROOMS.class.min) })); return l.some(e => e.big) ? l.filter(e => e.big) : l; };
+const shellCost = e => e.walls * PRICE.wall + (e.door ? 0 : PRICE.door);
+const bestShell = () => shells().sort((a, b) => shellCost(a) - shellCost(b))[0];
+function reserve(shell) {
+  const r = bestClass(), [w, h] = ROOMS.class.min, own = r && buildingAt(r.x, r.z) || r && buildingAt(...split(Object.keys(r.cells)[0])), e = own ? { walls: missingWalls(0, own).length, door: own.doors.length } : shell || bestShell() || { walls: 0, door: false };
+  return shellCost(e) + lacks(r) + (r ? 0 : w * h * PRICE.room + 300);
 }
 // How many coins are missing to buy this. covered: the part of the reserve that this very thing is.
-function lack(cost, covered = 0, walls) {
+function lack(cost, covered = 0, shell) {
   if (cost > s.money) return cost - s.money;
-  return s.classes.length || covered >= cost ? 0 : Math.max(0, reserve(walls) - covered - (s.money - cost));
+  return s.classes.length || covered >= cost ? 0 : Math.max(0, reserve(shell) - covered - (s.money - cost));
 }
 // The same in words, or ''.
-const broke = (cost, covered, walls) => !lack(cost, covered, walls) ? '' : cost > s.money ? poor() : 'Оставь монеты на класс';
+const broke = (cost, covered, shell) => !lack(cost, covered, shell) ? '' : cost > s.money ? poor() : 'Оставь монеты на класс';
 
 /* ---------- floor, walls, doors ---------- */
-export const cells = f => Object.keys(s.floors[f]?.cells || {}).length;
-export function perimeter(f) { // the same list until the building changes: do not modify it
-  if (edges[f]) return edges[f]; const r = [];
+export const cells = (f, b) => b === undefined ? Object.keys(s.floors[f]?.cells || {}).length : f ? sum(B(b).cells.map(([x, z]) => isFloor(f, x, z) ? 1 : 0)) : B(b).cells.length;
+export function perimeter(f, b) { // the same list until the building changes: do not modify it. b: only of this building
+  if (b !== undefined) return perimeter(f).filter(e => inB(B(b), e.x, e.z)); if (edges[f]) return edges[f]; const r = [];
   for (const k in s.floors[f]?.cells || {}) { const [x, z] = k.split(',').map(Number); for (const [dx, dz] of DIRS) if (!isFloor(f, x + dx, z + dz)) r.push({ k: edgeKey(x, z, dx, dz), x, z, dx, dz }); }
   return edges[f] = r;
 }
-export const wallsDone = f => cells(f) > 0 && perimeter(f).every(e => s.floors[f].walls[e.k]);
-export const canFloor = f => f === 0 || !!s.floors[f] || (f < MAXF && !!s.stairs && wallsDone(f - 1));
-export function openFloor(f) { // the stairwell comes for free, the child draws the rest
-  if (f === 0 || s.floors[f] || !canFloor(f)) return;
-  const { x, z } = s.stairs, fl = { cells: {}, walls: {} };
-  each(x, z, 2, 4, (a, b) => { if (isFloor(f - 1, a, b)) fl.cells[a + ',' + b] = 1; });
-  s.floors[f] = fl;
-  const keys = []; each(x, z, 2, 3, (a, b) => keys.push(keyOf(a, b))); s.rooms.push(shape({ id: s.id++, type: 'stairs', f, door: null }, keys));
-  clearUndo(); rebuild();
+export const wallsDone = (f, b) => { const P = perimeter(f, b); return P.length > 0 && P.every(e => s.floors[f].walls[e.k]); };
+const rising = (f, b) => b.stairs.filter(q => q.top === f - 1); // the stairs that could lead one storey higher, to f
+export const canFloor = (f, b) => b === undefined ? f === 0 || !!s.floors[f] || blocksB.some(q => canFloor(f, q)) : f === 0 || B(b).height > f || f < MAXF && rising(f, B(b)).length > 0 && wallsDone(f - 1, b);
+// The first floor of a storey, for the building b, else for the first that is ready for it.
+export function openFloor(f, b) { // the stairwell comes for free, the child draws the rest
+  const o = b === undefined ? s.floors[f] ? null : blocksB.find(q => canFloor(f, q)) : B(b); if (f === 0 || !o || o.height > f || !canFloor(f, o)) return;
+  openWell(f, rising(f, o)[0]); clearUndo(); rebuild();
+}
+const wellOf = (f, { x, z }) => { const l = []; each(x, z, 2, 4, (a, b) => { if (isFloor(f - 1, a, b)) l.push([a, b]); }); return l; };
+function openWell(f, q) {
+  const fl = s.floors[f] ||= { cells: {}, walls: {} }, keys = []; for (const e of wellOf(f, q)) fl.cells[keyOf(...e)] = 1; each(q.x, q.z, 2, 3, (a, b) => keys.push(keyOf(a, b))); s.rooms.push(shape({ id: s.id++, type: 'stairs', f, door: null }, keys));
 }
 // What would find no wall any more after this step: { lost: [names], lostMsg } and how many coins come back. near: is anything there that could? It is tried out only then.
 function losing(p, near, fn) {
@@ -228,50 +249,73 @@ function losing(p, near, fn) {
 const told = () => { const lost = [...new Set(lostNow)].map(t => ITEMS[t].name); return lost.length ? { lost, lostMsg: 'Уберу: ' + low(lost[0]) } : {}; };
 // Does anything that needs a wall touch these cells?
 const leaning = (f, list) => { const S = new Set(list.map(e => keyOf(...e))), by = (x, z) => S.has(keyOf(x, z)) || DIRS.some(([dx, dz]) => S.has(keyOf(x + dx, z + dz))); return s.wall.some(w => w.f === f && wallPieces(w).some(p => by(p.x, p.z))) || s.items.some(i => { let hit = false; if (i.f === f && ITEMS[i.t].back) each(i.x, i.z, ...dims(i.t, i.rot), (x, z) => { hit ||= by(x, z); }); return hit; }); };
-const layFloor = (f, list) => { for (const [a, b] of list) { s.floors[f].cells[a + ',' + b] = 1; delete s.paths[a + ',' + b]; } rebuild(); trimWalls(f); };
+const layFloor = (f, list, opens = []) => { for (const q of opens) openWell(f, q); for (const [a, b] of list) { s.floors[f].cells[a + ',' + b] = 1; delete s.paths[a + ',' + b]; } rebuild(); trimWalls(f); };
 export function floorPlan(f, x, z, w, h) {
-  if (!s.floors[f]) { const at = s.stairs && wallGap(s.floors.length - 1); return { ...no(s.stairs ? 'Сначала подними все стены' : 'Нужна лестница'), f, cost: 0, list: [], ...(at ? { at } : {}) }; }
+  const p = f ? floorAbove(f, x, z, w, h) : floorGround(x, z, w, h), { list, opens = [], shell } = p; delete p.shell; const cost = list.length * PRICE.floor; let msg = p.msg, few = 0;
+  if (!msg) { msg = broke(cost, 0, shell); few = lack(cost, 0, shell); }
+  return losing({ ...p, ok: !msg, msg, f, cost, list, ...(few ? { poor: few } : {}) }, leaning(f, list), () => layFloor(f, list, opens)); // poor: only so many coins are missing, the place is good
+}
+export const NEW_HOUSE = 3, GAP = 2; // the least size of a new building; free cells between two
+function floorGround(x, z, w, h) {
   const list = []; let msg = '';
   each(x, z, w, h, (a, b) => {
-    if (isFloor(f, a, b)) return;
-    if (f > 0) { if (isFloor(f - 1, a, b)) list.push([a, b]); return; }
+    if (isFloor(0, a, b)) return;
     if (a < 1 || b < 1 || a > GX - 2 || b > GZ - 5) msg = 'Строй дальше от края';
     else if (thingAt(0, a, b)) msg = 'Сначала убери вещи';
     else if (s.doors.some(d => d.x + d.dx === a && d.z + d.dz === b)) msg = 'Тут выход. Рисуй рядом';
     list.push([a, b]);
   });
-  const cost = list.length * PRICE.floor;
-  if (!msg && !list.length) msg = f ? 'Рисуй над нижним этажом' : 'Пол есть. Рисуй рядом';
-  if (!msg && cells(f) && !list.some(([a, b]) => DIRS.some(([dx, dz]) => isFloor(f, a + dx, b + dz)))) msg = !f ? 'Рисуй рядом со школой' : cells(f) > 8 ? 'Рисуй рядом с полом' : 'Тяни от лестницы';
-  if (!msg && f && !joins(f, list, (a, b) => stairFoot(f, a, b) || a === s.stairs.x + 1 && b === s.stairs.z + 3)) msg = 'Тяни от лестницы'; // behind the stairs nobody could walk there
-  if (!msg && f === 0 && s.doors.length) { // the way from the street to the doors stays open
-    for (const [a, b] of list) floorG[ci(0, a, b)] = 1;
-    const D = reach(); if (s.doors.some(d => D[ci(0, d.x + d.dx, d.z + d.dz)] < 0)) msg = 'Не загораживай вход';
-    for (const [a, b] of list) floorG[ci(0, a, b)] = 0;
+  if (!msg && !list.length) msg = 'Пол есть. Рисуй рядом'; if (msg) return { msg, list };
+  // How the buildings would be then: part, the number of the building of every cell.
+  const N = new Set(list.map(e => keyOf(...e))), full = (a, b) => isFloor(0, a, b) || N.has(keyOf(a, b)), part = new Int16Array(FL), parts = [], close = new Map();
+  for (const c of [...list, ...blocksB.map(b => b.cells[0])]) if (!part[ci(0, ...c)]) { const n = parts.length + 1; parts.push(spread([c], (a, b) => full(a, b) && !part[ci(0, a, b)], (a, b) => { part[ci(0, a, b)] = n; })); }
+  for (const [a, b] of list) each(a - GAP, b - GAP, GAP * 2 + 1, GAP * 2 + 1, (i, j) => { if (inside(i, j) && full(i, j) && part[ci(0, i, j)] !== part[ci(0, a, b)]) close.set(keyOf(i, j), [i, j]); });
+  if (close.size) return { msg: 'Соедини или отступи 2 клетки', list, close: [...close.values()] };
+  if (blocksB.length && parts.some(p => p.every(e => N.has(keyOf(...e))) && !holds(p.map(e => keyOf(...e)), [NEW_HOUSE, NEW_HOUSE]))) return { msg: `Нужно место ${NEW_HOUSE} на ${NEW_HOUSE}`, list };
+  if (cutsOff(list, true)) return { msg: 'Не загораживай вход', list };
+  const all = parts.map(p => { const P = new Set(p.map(e => keyOf(...e))); return { door: s.doors.some(d => P.has(keyOf(d.x, d.z))), walls: sum(p.map(([a, b]) => DIRS.filter(([dx, dz]) => !full(a + dx, b + dz) && !s.floors[0].walls[edgeKey(a, b, dx, dz)]).length)), big: holds([...P], ROOMS.class.min) }; }), good = all.some(e => e.big) ? all.filter(e => e.big) : all;
+  return { msg: '', list, shell: good.sort((a, b) => shellCost(a) - shellCost(b))[0] };
+}
+// Would things or floor on these cells of the ground shut the way over the yard to an entrance that is open now? Nobody should have to climb over a bench.
+function cutsOff(list, floor) {
+  if (!s.doors.length) return false; const S = new Set(list.map(e => keyOf(...e))), yard = no => { const seen = new Uint8Array(FL); spread([[0, NZ - 1]], (a, b) => { const c = ci(0, a, b); return !seen[c] && !floorG[c] && !(solidG[c] && itemG[c]) && !(no && S.has(keyOf(a, b))); }, (a, b) => { seen[ci(0, a, b)] = 1; }); return s.doors.map(d => seen[ci(0, d.x + d.dx, d.z + d.dz)]); };
+  const was = yard(false), now = yard(true); if (was.some((v, i) => v && !now[i])) return true; if (!floor) return false;
+  for (const e of list) floorG[ci(0, ...e)] = 1; const D = reach(); for (const e of list) floorG[ci(0, ...e)] = 0; return s.doors.some(d => D[ci(0, d.x + d.dx, d.z + d.dz)] < 0);
+}
+// Upstairs: only over the storey below, and joined to the stairs of the same building. A building that is ready for this storey gets its stairwell with the first floor.
+function floorAbove(f, x, z, w, h) {
+  const over = new Map(), list = [], opens = []; let no = null; each(x, z, w, h, (a, b) => { if (!isFloor(f, a, b) && isFloor(f - 1, a, b)) { const o = buildingAt(a, b); over.set(o, [...(over.get(o) || []), [a, b]]); } });
+  const why = b => { const low = b ? b.stairs.length : blocksB.some(q => q.stairs.length), g = b ? Math.min(f, b.height) - 1 : s.floors.length - 1, at = low && wallGap(g, b || undefined); return { msg: low ? 'Сначала подними все стены' : 'Нужна лестница', list: [], ...(at ? { at } : {}) }; };
+  if (!over.size) return s.floors[f] ? { msg: 'Рисуй над нижним этажом', list } : why(buildingAt(x + (w >> 1), z + (h >> 1)));
+  for (const [b, own] of over) {
+    const has = b.height > f, can = rising(f, b), hit = q => own.some(([a, c]) => a >= q.x && a < q.x + 2 && c >= q.z && c < q.z + 4), near = q => Math.min(...own.map(([a, c]) => Math.hypot(a - q.x - 1, c - q.z - 3)));
+    const open = [...new Set([...can.filter(hit), ...(has ? [] : [...can].sort((p, q) => near(p) - near(q)).slice(0, 1))])];
+    if (!has && !open.length || open.length && !wallsDone(f - 1, b)) { no ||= why(b); continue; }
+    const well = new Set(open.flatMap(q => wellOf(f, q)).map(e => keyOf(...e))), mine = own.filter(e => !well.has(keyOf(...e))), foot = new Set(open.flatMap(q => [keyOf(q.x, q.z + 3), keyOf(q.x + 1, q.z + 3)]).filter(k => well.has(k))), by = (a, c) => DIRS.some(([dx, dz]) => foot.has(keyOf(a + dx, c + dz)));
+    if (mine.length && !mine.some(([a, c]) => by(a, c) || DIRS.some(([dx, dz]) => isFloor(f, a + dx, c + dz)))) return { msg: cells(f, b) > 8 ? 'Рисуй рядом с полом' : 'Тяни от лестницы', list: mine };
+    if (!mine.length || !joins(f, mine, (a, c) => by(a, c) || stairFoot(f, a, c))) return { msg: 'Тяни от лестницы', list: mine }; // behind the stairs nobody could walk there
+    list.push(...mine); opens.push(...open.map(({ x, z }) => ({ x, z })));
   }
-  let few = 0; if (!msg) {
-    const N = new Set(list.map(([a, b]) => a + ',' + b)), full = (a, b) => isFloor(f, a, b) || N.has(a + ',' + b);
-    const walls = f ? undefined : missingWalls(0).filter(e => !N.has((e.x + e.dx) + ',' + (e.z + e.dz))).length + sum(list.map(([a, b]) => DIRS.filter(([dx, dz]) => !full(a + dx, b + dz)).length));
-    msg = broke(cost, 0, walls); few = lack(cost, 0, walls);
-  }
-  return losing({ ok: !msg, msg, f, cost, list, ...(few ? { poor: few } : {}) }, leaning(f, list), () => layFloor(f, list)); // poor: only so many coins are missing, the place is good
+  return list.length ? { msg: '', list, ...(opens.length ? { opens } : {}) } : no;
 }
 export function addFloor(f, x, z, w, h) {
   const p = floorPlan(f, x, z, w, h); if (!p.ok) return p;
-  return commit(p.list.length * PRICE.floor, () => layFloor(f, p.list));
+  return commit(p.list.length * PRICE.floor, () => layFloor(f, p.list, p.opens));
 }
 function trimWalls(f) { const P = new Set(perimeter(f).map(e => e.k)), W = s.floors[f].walls; for (const k in W) if (!P.has(k)) delete W[k]; }
 const nearest = (list, px, pz, max) => { let b = null, bd = max; for (const e of list) { const d = Math.hypot(e.x + .5 + e.dx * .5 - px, e.z + .5 + e.dz * .5 - pz); if (d < bd) { bd = d; b = e; } } return b; };
-export const missingWalls = f => perimeter(f).filter(e => !s.floors[f].walls[e.k]);
+export const missingWalls = (f, b) => perimeter(f, b).filter(e => !s.floors[f].walls[e.k]);
 // A missing piece of the outer wall, to point at: { f, x, z, dx, dz } or null.
-export const wallGap = f => { const e = cells(f) ? missingWalls(f)[0] : null; return e ? { f, x: e.x, z: e.z, dx: e.dx, dz: e.dz } : null; };
+export const wallGap = (f, b) => { const e = s.floors[f] ? missingWalls(f, b)[0] : null; return e ? { f, x: e.x, z: e.z, dx: e.dx, dz: e.dz } : null; };
 export function wallPlan(f, px, pz) { // one click builds a whole straight side
   const miss = missingWalls(f), e = nearest(miss, px, pz, 5);
   if (!e) return { ok: false, msg: miss.length ? 'Подведи мышку к краю пола' : cells(f) ? 'Все стены готовы' : 'Сначала нарисуй пол', f, list: [] };
   const at = (i) => miss.find(m => m.dx === e.dx && m.dz === e.dz && m.x === e.x + (e.dz ? i : 0) && m.z === e.z + (e.dx ? i : 0));
   const list = [e]; for (const d of [1, -1]) for (let i = d, m; (m = at(i)); i += d) list.push(m);
   const cost = list.length * PRICE.wall;
-  return { ok: cost <= s.money, msg: cost > s.money ? poor() : '', f, cost, list };
+  // Before the first class the walls of another house may not eat its coins.
+  const best = !s.classes.length && blocksB.length > 1 && bestShell(), b = buildingAt(e.x, e.z), msg = best && (f || b !== blocksB[best.n]) ? broke(cost) : cost > s.money ? poor() : '';
+  return { ok: !msg, msg, f, cost, list };
 }
 export function addWall(f, px, pz) { const p = wallPlan(f, px, pz); return p.ok ? commit(p.cost, () => p.list.forEach(e => s.floors[f].walls[e.k] = 1)) : p; }
 export function doorPlan(px, pz, free) {
@@ -281,7 +325,7 @@ export function doorPlan(px, pz, free) {
   if (sideG.has(sideKey(0, e.x, e.z, e.dx, e.dz)) && !s.doors.some(d => d.id === free && edgeKey(d.x, d.z, d.dx, d.dz) === e.k)) return bad('Стена занята');
   if (thingAt(0, e.x, e.z) || thingAt(0, e.x + e.dx, e.z + e.dz)) return bad('Сначала убери вещи');
   if (reach()[ci(0, e.x + e.dx, e.z + e.dz)] < 0) return bad('Нужен выход на улицу');
-  const msg = free ? '' : broke(PRICE.door, s.doors.length ? 0 : PRICE.door);
+  const here = buildingAt(e.x, e.z), msg = free ? '' : broke(PRICE.door, here.doors.length || !s.classes.length && bestShell().n !== here.n ? 0 : PRICE.door);
   return { ok: !msg, msg, f: 0, cost: PRICE.door, e };
 }
 export function addDoor(px, pz) { const p = doorPlan(px, pz); let id; return p.ok ? { ...commit(p.cost, () => s.doors.push({ id: id = s.id++, x: p.e.x, z: p.e.z, dx: p.e.dx, dz: p.e.dz })), id } : p; }
@@ -316,7 +360,7 @@ function blocks(f, list) {
 // list: the cells that become part of the room.
 export const roomPlan = (...a) => roomLoss(a[0], roomAsked(...a));
 const roomLoss = (type, p) => losing(p, leaning(p.f, p.list), () => layRoom(type, p.f, p, s.id++));
-function roomAsked(type, f, x, z, w, h) { // the same without what would be lost: quick, for trying many places
+function roomAsked(type, f, x, z, w, h, lax) { // the same without what would be lost: quick, for trying many places. lax: walls and entrance may still be missing
   const fixed = type === 'stairs'; if (fixed) { w = 2; h = 3; }
   const list = [], over = new Map(); let miss = false, other = false, things = false;
   each(x, z, w, h, (a, b) => { const q = roomAt(f, a, b); if (!isFloor(f, a, b)) miss = true; else if (q) { if (q.type === type && !fixed) over.set(q, (over.get(q) || 0) + 1); else other = true; } else { list.push([a, b]); if (thingAt(f, a, b)) things = true; } });
@@ -324,9 +368,10 @@ function roomAsked(type, f, x, z, w, h) { // the same without what would be lost
   let grow = [...over].sort((a, b) => b[1] - a[1])[0]?.[0];
   if (!grow && small) grow = s.rooms.find(q => q.f === f && q.type === type && list.some(([a, b]) => DIRS.some(([dx, dz]) => inRoom(q, a + dx, b + dz))));
   const cost = fixed ? PRICE.stairs : list.length * PRICE.room, plan = { f, cost, x, z, w, h, list, ...(grow ? { grow: grow.id } : {}) }, bad = msg => ({ ok: false, msg, ...plan });
-  if (fixed && s.stairs) return bad('Лестница уже есть');
-  if (!wallsDone(f)) return { ...bad('Сначала подними все стены'), at: wallGap(f) };
-  if (!s.doors.length) return bad('Сначала поставь входную дверь');
+  let house = blocksB.length > 1 ? null : blocksB[0]; if (blocksB.length > 1) each(x, z, w, h, (a, b) => { if (!house && isFloor(f, a, b)) house = buildingAt(a, b); }); if (!house && blocksB.length > 1) return bad('Тут стена. Подвинь');
+  if (fixed && house?.stairs.length) return bad('Лестница уже есть');
+  if (!lax && (!house || !wallsDone(f, house))) return { ...bad('Сначала подними все стены'), at: house ? wallGap(f, house) : null };
+  if (!lax && !house.doors.length) return bad('Сначала поставь входную дверь');
   if (miss) return bad('Тут стена. Подвинь');
   if (other || over.size > 1) return bad('Место занято');
   if (grow && !list.length) return bad('Тут уже эта комната');
@@ -334,7 +379,7 @@ function roomAsked(type, f, x, z, w, h) { // the same without what would be lost
   if (!grow && small) return bad(tooSmall(type));
   if (grow && connected([...Object.keys(grow.cells), ...list.map(e => keyOf(...e))]).length > 1) return bad('Рисуй одним куском');
   const way = blocks(f, list); if (way) return bad(way);
-  if (fixed && s.doors.length && isFloor(f, x + 1, z + 3) && !roomAt(f, x + 1, z + 3) && reach()[ci(f, x + 1, z + 3)] < 0) return bad('Сначала сделай сюда дверь'); // nobody could walk to them; roomFits() counts such a place: floor is not what is missing
+  if (fixed && house?.doors.length && isFloor(f, x + 1, z + 3) && !roomAt(f, x + 1, z + 3) && reach()[ci(f, x + 1, z + 3)] < 0) return bad('Сначала сделай сюда дверь'); // nobody could walk to them; roomFits() counts such a place: floor is not what is missing
   if (fixed && (!isFloor(f, x + 1, z + 3) || roomAt(f, x + 1, z + 3))) return bad('Перед лестницей нужен коридор');
   const was = s.rooms.filter(q => q !== grow && linked(q)); // nobody may lose the way to a door
   for (const [a, b] of list) roomG[ci(f, a, b)] = grow ? grow.id : -7; const D = reach(); for (const [a, b] of list) roomG[ci(f, a, b)] = 0;
@@ -346,12 +391,12 @@ function roomAsked(type, f, x, z, w, h) { // the same without what would be lost
 }
 function layRoom(type, f, p, id) {
   const keys = p.list.map(e => keyOf(...e)); if (p.grow) { const r = s.rooms.find(q => q.id === p.grow); return shape(r, [...Object.keys(r.cells), ...keys]); }
-  s.rooms.push(shape({ id, type, f, door: null }, keys)); if (type === 'stairs') s.stairs = { x: p.x, z: p.z };
+  s.rooms.push(shape({ id, type, f, door: null }, keys));
 }
 // Is there a place for a new room of this kind? Coins, walls and the entrance do not count: they are not a lack of floor.
 export function roomFits(type, f) {
   const [p, q] = type === 'stairs' ? [2, 3] : ROOMS[type].min, room = /^(Тут стена|Место занято|Тут уже|Нужно место|Сначала убери вещи|Не загораживай|Перед лестницей|Рисуй одним|Нужен коридор)/;
-  for (const k in s.floors[f]?.cells) { const [x, z] = split(k); for (const [w, h] of p === q || type === 'stairs' ? [[p, q]] : [[p, q], [q, p]]) { const r = roomAsked(type, f, x, z, w, h); if (r.ok ? !r.grow : !room.test(r.msg)) return true; } }
+  for (const k in s.floors[f]?.cells) { const [x, z] = split(k); for (const [w, h] of p === q || type === 'stairs' ? [[p, q]] : [[p, q], [q, p]]) { const r = roomAsked(type, f, x, z, w, h, true); if (r.ok ? !r.grow : !room.test(r.msg)) return true; } }
   return false;
 }
 // What a click without a pull gives: the good size round the cell x,z, else the largest that fits and still covers that cell.
@@ -434,6 +479,8 @@ export function resizeRoom(id, sides) {
   const p = sidesPlan(id, sides); if (!p.ok) return p; if (!p.list.length && !p.gone.length) return { ok: true, id, cost: 0 };
   return { ...commit((p.list.length - p.gone.length) * PRICE.room, () => setSides(id, p.cells.map(e => keyOf(...e)), sides)), id };
 }
+// The building a room stands in.
+const houseOf = r => buildingAt(...split(Object.keys(r.cells)[0]));
 export const itemsIn = r => s.items.filter(i => i.f === r.f && inRoom(r, i.x, i.z));
 // Things on the walls of a room, seen from inside; doors and windows count for both sides.
 export const wallIn = r => s.wall.filter(w => w.f === r.f && (inRoom(r, w.x, w.z) || ITEMS[w.t].through && inRoom(r, w.x + w.dx, w.z + w.dz)));
@@ -460,8 +507,8 @@ export const needFloor = type => fitAt(type) < 0;
 // Adds f, the storey one has to be on for it. Nothing for the plan, people and the day.
 function where(a) {
   const [p, k] = a.point || []; if (a.f !== undefined || !p || /^(plan|people|kids|day)$/.test(p)) return a;
-  const id = a.room || s.classes.find(c => c.id === a.cls)?.room, r = s.rooms.find(q => q.id === id), top = s.floors.length - 1;
-  const f = r ? r.f : p === 'out' || k === 'door' && p === 'build' ? 0 : p === 'rooms' && k ? fitAt(k) : p === 'build' && k === 'floor' ? top && cells(top) < cells(top - 1) ? top : 0 : -1; return f < 0 ? a : { ...a, f };
+  const id = a.room || s.classes.find(c => c.id === a.cls)?.room, r = s.rooms.find(q => q.id === id), top = s.floors.length - 1, spare = () => blocksB.some(b => b.height > top && cells(top, b) < cells(top - 1, b));
+  const f = r ? r.f : p === 'out' || k === 'door' && p === 'build' ? 0 : p === 'rooms' && k ? fitAt(k) : p === 'build' && k === 'floor' ? top && spare() ? top : 0 : -1; return f < 0 ? a : { ...a, f };
 }
 const floorFirst = a => where(a.point?.[0] === 'rooms' && a.point[1] && !a.room && needFloor(a.point[1]) ? { ...a, text: MORE_FLOOR, point: ['build', 'floor'] } : a);
 export const furnished = r => Object.entries(must(r)).every(([t, n]) => have(r, t) >= n);
@@ -477,6 +524,7 @@ export function wayDoor(r) {
   if (r.type === 'stairs' || !s.doors.length || linked(r)) return null; if (!wayG.has(r.id)) wayG.set(r.id, findDoor(r)); return wayG.get(r.id);
 }
 function findDoor(r) {
+  if (!houseOf(r)?.doors.length) return { msg: 'Сначала поставь входную дверь', f: 0, entrance: true };
   const part = new Int32Array(ALL).fill(-1), D = reach(), from = [], all = []; let n = 1, busy = null; s.floors.forEach((_, f) => each(0, 0, GX, NZ, (x, z) => { if (isFloor(f, x, z)) all.push([f, x, z]); }));
   for (const c of all) if (D[ci(...c)] >= 0) part[ci(...c)] = 0; // part 0 can be reached
   for (const c of all) if (part[ci(...c)] < 0) { const F = flood([ci(...c)], true); for (const e of all) if (F[ci(...e)] >= 0 && part[ci(...e)] < 0) part[ci(...e)] = n; n++; }
@@ -626,7 +674,9 @@ export function moveThing(id, f, x, z, rot) {
 }
 
 /* ---------- outside ---------- */
-export function outPlan(t, x, z, free, rot) {
+export function outPlan(t, x, z, free, rot) { const p = outAsked(t, x, z, free, rot); return p.ok && shuts(t, p) ? { ...p, ok: false, msg: 'Не загораживай вход' } : p; }
+function shuts(t, p) { const D = OUT[t], l = []; if (!D.solid && (!D.play || t === 'stadium')) return false; each(p.x, p.z, ...dims(t, p.rot), (a, b) => l.push([a, b])); return cutsOff(l); }
+function outAsked(t, x, z, free, rot) {
   const D = OUT[t]; rot = D.road || D.paint ? 0 : rot || 0; const [w, d] = dims(t, rot); x = Math.max(0, Math.min(x, GX - w)); z = D.road && z >= GZ - d - 5 ? GZ - d : Math.max(0, Math.min(z, GZ - d)); // beside the road it goes to the road
   const bad = msg => ({ ok: false, msg, f: 0, x, z, rot, cost: D.cost }); let b = '';
   if (D.road && z !== GZ - d) return bad('Ставь у дороги');
@@ -640,9 +690,9 @@ export function outPlan(t, x, z, free, rot) {
 }
 // The nearest place where it can stand: { x, z, w, h }, or null.
 export function nearestOut(t, x, z) {
-  const { w, d } = OUT[t]; let best = null, bd = 1e9;
-  for (let b = OUT[t].road ? GZ - d : 0; b <= GZ - d; b++) for (let a = 0; a <= GX - w; a++) { const v = Math.hypot(a - x, b - z); if (v < bd && outPlan(t, a, b, true).ok) { bd = v; best = { x: a, z: b, w, h: d }; } }
-  return best;
+  const { w, d } = OUT[t], all = [];
+  for (let b = OUT[t].road ? GZ - d : 0; b <= GZ - d; b++) for (let a = 0; a <= GX - w; a++) { const v = Math.hypot(a - x, b - z); if (outAsked(t, a, b, true).ok) all.push({ v, x: a, z: b, w, h: d }); }
+  const best = all.sort((a, b) => a.v - b.v).find(p => outPlan(t, p.x, p.z, true).ok); if (!best) return null; const { v, ...p } = best; return p;
 }
 export function addOut(t, x, z, rot) {
   const p = outPlan(t, x, z, false, rot); if (!p.ok) return p; let id;
@@ -653,10 +703,11 @@ export function addOut(t, x, z, rot) {
 export function spot(tool, key, f = 0) {
   if (tool === 'floor') {
     if (f === 0) return cells(0) ? null : { x: 15, z: 8, w: 14, h: 10 };
-    if (!s.floors[f] || !s.stairs) return null;
-    const c = Object.keys(s.floors[f - 1].cells).map(k => k.split(',').map(Number)), xs = c.map(e => e[0]), zs = c.map(e => e[1]), x = Math.min(...xs), z = Math.min(...zs);
-    const near = { x: Math.max(0, s.stairs.x - 3), z: Math.max(0, s.stairs.z - 1), w: 8, h: 7 };
-    return [{ x, z, w: Math.max(...xs) - x + 1, h: Math.max(...zs) - z + 1 }, near].find(q => floorPlan(f, q.x, q.z, q.w, q.h).ok) || null;
+    for (const b of blocksB) if (canFloor(f, b)) {
+      const c = b.cells.filter(e => isFloor(f - 1, ...e)), xs = c.map(e => e[0]), zs = c.map(e => e[1]), x = Math.min(...xs), z = Math.min(...zs), near = b.stairs.map(q => ({ x: Math.max(0, q.x - 3), z: Math.max(0, q.z - 1), w: 8, h: 7 }));
+      const good = [{ x, z, w: Math.max(...xs) - x + 1, h: Math.max(...zs) - z + 1 }, ...near].find(q => floorPlan(f, q.x, q.z, q.w, q.h).ok); if (good) return good;
+    }
+    return null;
   }
   if (tool === 'hang') {
     const R = s.rooms.filter(r => r.f === f && r.type !== 'stairs'), D = ITEMS[key], hole = r => key === 'door' ? !linked(r) : key === 'window' ? isHome(r) && !have(r, 'window') : !have(r, key), mids = []; reachG ||= reach();
@@ -670,26 +721,28 @@ export function spot(tool, key, f = 0) {
   }
   if (tool !== 'out') return null;
   const D = OUT[key], low = Array(GX).fill(-1), d = s.doors[0]; for (const k in s.floors[0].cells) { const [x, z] = k.split(',').map(Number); low[x] = Math.max(low[x], z); }
-  const cx = d ? d.x + d.dx * 3 : GX / 2, cz = d ? d.z + d.dz * 3 : GZ / 2; let best = null, bd = 1e9;
+  const cx = d ? d.x + d.dx * 3 : GX / 2, cz = d ? d.z + d.dz * 3 : GZ / 2; const all = [];
   for (let z = 0; z <= GZ - D.d; z++) for (let x = 0; x <= GX - D.w; x++) {
     const seen = low.slice(x, x + D.w).every(q => q < z), way = d && x <= d.x + d.dx && x + D.w > d.x + d.dx && z > d.z;
     const v = Math.hypot(x + D.w / 2 - cx, z + D.d / 2 - cz) + (seen ? 0 : 1000) + (way ? 8 : 0) + (!D.road && z + D.d > GZ - 4 ? 20 : 0);
-    if (v < bd && outPlan(key, x, z, true).ok) { bd = v; best = { x, z: outPlan(key, x, z, true).z, w: D.w, h: D.d }; }
+    const p = outAsked(key, x, z, true); if (p.ok) all.push([v, { x, z: p.z, w: D.w, h: D.d }]);
   }
-  return best;
+  return all.sort((a, b) => a[0] - b[0]).find(([, p]) => outPlan(key, p.x, p.z, true).ok)?.[1] || null;
 }
 
 /* ---------- removing: always gives the money back ---------- */
-// Taking floor cells away: a storey never falls apart into islands, so the smaller part, or the one without an entrance, goes too,
-// and everything above it. Returns { gone: [{ f, x, z }], rooms, classes, things, cost }.
+// Taking floor cells away. On the ground a building may part into several; only crumbs go along: too small for a house, without rooms, entrance or storey.
+// Upstairs everything goes that hangs on no stairs any more, and what stood above it. Never anything of another building.
+// Returns { gone: [{ f, x, z }], rooms, classes, things, cost, parts: what is left of the buildings that part }.
 function fall(f, list) {
-  const gone = [], out = (g, keys) => {
-    const S = new Set(keys); for (const k of keys) { const [a, b] = split(k); gone.push({ f: g, x: a, z: b }); }
-    const parts = connected(Object.keys(s.floors[g].cells).filter(k => !S.has(k)));
-    const worth = p => (g ? p.includes(keyOf(s.stairs.x, s.stairs.z)) : s.doors.some(d => p.includes(keyOf(d.x, d.z)))) ? 1e6 + p.length : p.length;
-    parts.sort((a, b) => worth(b) - worth(a)); for (const p of parts.slice(1)) for (const k of p) { S.add(k); const [a, b] = split(k); gone.push({ f: g, x: a, z: b }); }
-    if (!s.floors[g + 1]) return; const st = s.stairs, stands = st && !S.has(keyOf(st.x, st.z)) && !S.has(keyOf(st.x + 1, st.z + 3));
-    const above = Object.keys(s.floors[g + 1].cells).filter(k => !stands || S.has(k)); if (above.length) out(g + 1, above);
+  const gone = [], left = [], out = (g, keys) => {
+    const S = new Set(keys), drop = p => { for (const k of p) { S.add(k); const [a, b] = split(k); gone.push({ f: g, x: a, z: b }); } }; drop(keys);
+    if (!g) for (const b of blocksB) {
+      const own = b.cells.map(e => keyOf(...e)); if (!own.some(k => S.has(k))) continue; const parts = connected(own.filter(k => !S.has(k))); if (parts.length < 2) continue;
+      const doors = p => b.doors.some(d => p.includes(keyOf(d.x, d.z))), full = p => p.some(k => { const [x, z] = split(k); return roomAt(0, x, z) || isFloor(1, x, z); }), worth = p => (doors(p) ? 1e6 : 0) + (full(p) ? 1e5 : 0) + p.length;
+      parts.sort((a, b) => worth(b) - worth(a)); left.push(parts.filter((p, i) => { const stays = !i || doors(p) || full(p) || holds(p, [NEW_HOUSE, NEW_HOUSE]); if (!stays) drop(p); return stays; }));
+    } else for (const p of connected(Object.keys(s.floors[g].cells).filter(k => !S.has(k)))) if (!p.some(k => roomAt(g, ...split(k))?.type === 'stairs')) drop(p);
+    if (s.floors[g + 1]) { const above = Object.keys(s.floors[g + 1].cells).filter(k => S.has(k)); if (above.length) out(g + 1, above); }
   };
   out(f, list);
   const G = new Set(gone.map(e => e.f + ':' + keyOf(e.x, e.z))), hit = (g, a, b) => G.has(g + ':' + keyOf(a, b));
@@ -697,7 +750,7 @@ function fall(f, list) {
   for (const i of s.items) { let h = rooms.some(r => r.f === i.f && inRoom(r, i.x, i.z)); each(i.x, i.z, ...dims(i.t, i.rot), (a, b) => { h ||= hit(i.f, a, b); }); if (h) things.push(i); }
   const doors = s.doors.filter(d => hit(0, d.x, d.z)), walls = s.wall.filter(w => rooms.some(r => r.f === w.f && inRoom(r, w.x, w.z)) || hit(w.f, w.x, w.z));
   const cost = -(gone.length * PRICE.floor + sum(rooms.map(roomPrice)) + sum(things.map(i => ITEMS[i.t].cost)) + sum(walls.map(w => ITEMS[w.t].cost)) + doors.length * PRICE.door);
-  return { gone, rooms, classes: rooms.map(classOf).filter(Boolean), things, walls, doors, cost };
+  return { gone, rooms, classes: rooms.map(classOf).filter(Boolean), things, walls, doors, cost, parts: left };
 }
 const roomPrice = r => r.type === 'stairs' ? (r.f ? 0 : PRICE.stairs) : roomSize(r) * PRICE.room;
 const nameOf = i => ITEMS[i.t] || OUT[i.t], worth = list => -sum(list.map(i => nameOf(i).cost));
@@ -708,13 +761,18 @@ function doorsDo(list) {
   try { return was.every(linked); } finally { [s.doors, doorSet, reachG] = keep; }
 }
 function doorsOff(list) { // the plan of taking entrances away; walls: for drawing them
-  const left = s.doors.filter(d => !list.includes(d)), msg = !s.rooms.length ? '' : !left.length ? 'Нужен один вход' : doorsDo(left) ? '' : 'Комнатам нужен этот вход';
+  const left = s.doors.filter(d => !list.includes(d)), last = blocksB.some(b => b.doors.length && b.doors.every(d => list.includes(d)) && s.rooms.some(r => houseOf(r) === b)), msg = last ? 'Нужен один вход' : doorsDo(left) ? '' : 'Комнатам нужен этот вход';
   return { ok: !msg, msg, what: 'door', name: ITEMS.door.name, cost: -PRICE.door * list.length, doors: list, gone: [], walls: list.map(d => ({ ...d, t: 'door', f: 0 })) };
 }
 function floorOff(f, list) { // list: the cells as keys
   const F = fall(f, list), lost = F.gone.filter(e => e.f === f).length;
   // Cut off from its entrance, the bigger part with all the rooms would go: that is never meant.
   if (s.rooms.length && F.rooms.length === s.rooms.length && lost > cells(f) - lost) return { ...no('Оставь проход ко входу'), what: 'floor' };
+  if (F.parts.flat().some(p => s.doors.some(d => p.includes(keyOf(d.x, d.z))) && !holds(p, [NEW_HOUSE, NEW_HOUSE]))) return { ...no('Оставь проход ко входу'), what: 'floor' };
+  for (const l of F.parts) { // the houses that a building parts into: a way between them, and an entrance for each that has rooms
+    const P = l.map(p => new Set(p)); if (P.some((p, i) => [...p].some(k => { const [x, z] = split(k); let near = false; each(x - GAP, z - GAP, GAP * 2 + 1, GAP * 2 + 1, (a, b) => { near ||= P.some((q, j) => j !== i && q.has(keyOf(a, b))); }); return near; }))) return { ...no('Сотри хотя бы 2 клетки'), what: 'floor' };
+    if (P.some(p => !s.doors.some(d => p.has(keyOf(d.x, d.z))) && s.rooms.some(r => p.has(Object.keys(r.cells)[0])))) return { ...no('Сначала сделай второй вход'), what: 'floor' };
+  }
   return { ok: true, what: 'floor', name: F.gone.length > list.length ? 'Часть школы' : 'Пол', ...F };
 }
 const stairFoot = (f, x, z) => s.rooms.some(q => q.type === 'stairs' && q.f === f && q.x + 1 === x && q.z + 3 === z);
@@ -726,7 +784,7 @@ export function erasePlan(f, x, z, id) {
   if (it) return { ok: true, what: 'thing', it, cost: worth([it]), name: nameOf(it).name };
   const r = roomAt(f, x, z);
   if (r) {
-    if (r.type === 'stairs' && s.floors.length > 1) return { ...no('Лестница нужна. Сверху этаж'), r };
+    if (r.type === 'stairs' && (f || houseOf(r).stairs.some(q => q.top && q.x === r.x && q.z === r.z))) return { ...no('Лестница нужна. Сверху этаж'), r };
     const c = classOf(r), list = itemsIn(r), on = s.wall.filter(q => q.f === f && inRoom(r, q.x, q.z));
     return { ok: true, what: 'room', r, rooms: [r], classes: c ? [c] : [], things: list, walls: on, cost: worth([...list, ...on]) - roomPrice(r), name: c ? 'Класс ' + className(c) : ROOMS[r.type].name };
   }
@@ -761,16 +819,16 @@ export const asksFirst = p => !!(p.ok && !p.shrink && p.rooms?.length && (p.clas
 export function eraseMany(f, list, what) { const p = eraseManyPlan(f, list, what); return !p.ok ? p : p.shrink ? cutCells(p) : take(p); }
 export function erase(f, x, z, id) { const p = erasePlan(f, x, z, id); return p.ok ? take(p) : p; }
 function take(p) {
-  const done = s.floors.map((_, g) => wallsDone(g)), out = k => new Set([...(p[k] || []), p.it]), things = out('things'), walls = out('walls'), rooms = out('rooms'), doors = out('doors'), classes = p.classes || [];
+  // Which buildings had walls all round, but for what goes: their wall closes again by itself.
+  const G = new Set((p.gone || []).map(e => e.f + ':' + keyOf(e.x, e.z))), open = s.floors.map((_, g) => new Set(missingWalls(g).filter(e => !G.has(g + ':' + keyOf(e.x, e.z))).map(e => bldG[ci(0, e.x, e.z)]))), was = bldG, out = k => new Set([...(p[k] || []), p.it]), things = out('things'), walls = out('walls'), rooms = out('rooms'), doors = out('doors'), classes = p.classes || [];
   return commit(p.cost, () => {
     s.items = s.items.filter(i => !things.has(i)); s.out = s.out.filter(i => !things.has(i)); s.wall = s.wall.filter(w => !walls.has(w)); s.doors = s.doors.filter(d => !doors.has(d));
     s.rooms = s.rooms.filter(r => !rooms.has(r)); s.classes = s.classes.filter(c => !classes.includes(c)); for (const c of classes) toQueue(c.kids, c.grade, true);
-    if ((p.rooms || []).some(r => r.type === 'stairs' && r.f === 0)) s.stairs = null;
     for (const k of p.paths || []) delete s.paths[k];
     if (p.what === 'floor') {
       for (const e of p.gone) delete s.floors[e.f].cells[keyOf(e.x, e.z)];
       while (s.floors.length > 1 && !Object.keys(s.floors.at(-1).cells).length) s.floors.pop();
-      rebuild(); s.floors.forEach((_, g) => { trimWalls(g); if (done[g]) for (const e of perimeter(g)) s.floors[g].walls[e.k] = 1; }); // the outer wall closes again by itself
+      rebuild(); s.floors.forEach((_, g) => { trimWalls(g); for (const e of perimeter(g)) if (!open[g].has(was[ci(0, e.x, e.z)])) s.floors[g].walls[e.k] = 1; });
     }
   }, classes);
 }
@@ -1089,15 +1147,22 @@ export function endDay({ washed } = {}) {
   let state = 200 + kids() * 35; const bonus = Math.max(0, avgStars() - 2) * 50;
   const pay = sum(s.teachers.map(t => t.pay)) + sum(s.workers.map(w => WORKERS[w.role].pay)), food = eaters * foodCost();
   const net = state + bonus - pay - food, help = net < GOOD_DAY ? Math.max(DAY_MIN, Math.round(GOOD_DAY - (GOOD_DAY - net) / 4)) - net : 0; state += help; // whoever is hired costs a little, but every day brings something
-  s.money += state + bonus - pay - food; s.day++; s.today = s.min = null; s.clean = s.litter.length <= CLEAN ? (s.clean || 0) + 1 : 0; const back = s.classes.flatMap(c => syncKids(c)), { joined, left } = eveningKids(), seen = new Set(s.cands); morningCands(); clearUndo();
+  s.money += state + bonus - pay - food; lookAtWays(); s.day++; s.today = s.min = null; s.clean = s.litter.length <= CLEAN ? (s.clean || 0) + 1 : 0; const back = s.classes.flatMap(c => syncKids(c)), { joined, left } = eveningKids(), seen = new Set(s.cands); morningCands(); clearUndo();
   return { joined, left, back, hands, mended, broken: fix, rows, state, bonus, pay, food, help, news: news(), hint: hintF(), came: s.cands.filter(t => !seen.has(t)).length };
 }
 // Is there an outer wall, so that a window can be hung?
 const outerRoom = q => Object.keys(q.cells).some(k => { const [x, z] = split(k); return DIRS.some(([dx, dz]) => !isFloor(q.f, x + dx, z + dz)); });
+// Far ways: the simulation tells of every child who came too late because the toilet or the canteen was far. type: 'wc' | 'canteen'.
+export function cameLate(type) { if (s.far?.day !== s.day) s.far = { ...s.far, day: s.day, n: {} }; s.far.n[type] = (s.far.n[type] || 0) + 1; }
+const LATE = 4; // so many in one day are worth a word
+function lookAtWays() { const t = s.far?.day === s.day && Object.keys(s.far.n).sort((a, b) => s.far.n[b] - s.far.n[a]).find(t => s.far.n[t] >= LATE); if (s.far) s.far = t ? { tell: t, had: count(t) } : null; }
+// Said for one day, until one more is built.
+const farTip = () => { const t = s.far?.tell; return t && count(t) <= s.far.had && unlocked(t) ? { key: 'far', icon: ROOMS[t].icon, text: t === 'wc' ? 'Далеко идти. Построй ещё туалет' : 'Далеко идти. Построй ещё столовую', point: ['rooms', t] } : null; };
 const many = n => n === 1 ? 'учителя' : 'учителей';
 // For the room q, which nobody can walk to. `for` is q; room and f are where the door goes, that may be elsewhere.
 function doorTip(q) {
   const w = wayDoor(q), at = s.rooms.find(r => r.id === (w?.room || q.id)), more = { for: q.id, room: at.id, f: at.f };
+  if (w?.entrance) return ['door', '🚪', w.msg, ['build', 'door'], { ...more, f: 0 }];
   if (w?.msg) return w.at ? ['door', '🚪', w.msg, ['room', busyRoom(w.at, q)], { ...more, room: busyRoom(w.at, q), f: w.f, at: w.at }] : ['door', '🚪', w.msg, ['build', 'floor'], { ...more, f: w.f }];
   return ['door', '🚪', at.f !== q.f ? 'Нужна дверь у лестницы' : (doorsOf(at).length ? 'Нужна ещё дверь: ' : 'Нужна дверь: ') + (classOf(at) ? className(classOf(at)) : ROOMS[at.type].name), ['walls', 'door'], more];
 }
@@ -1136,6 +1201,7 @@ export function advice() {
   for (const c of s.classes) { const q = home(c); if (!have(q, 'window') && outerRoom(q)) add('window', '🪟', 'Повесь окно: ' + className(c), ['walls', 'window'], { cls: c.id, room: q.id }); }
   for (const q of s.rooms) if (s.dry.includes(q.id) && furnished(q) && !have(q, 'basin')) canStand(q, 'basin') ? add('basin', '🧼', 'Поставь умывальник в столовую', ['items', 'basin'], { room: q.id }) : add('basin', '🧼', 'Увеличь столовую для умывальника', ['room', q.id], { room: q.id });
   const wash = washTip(); if (wash) r.push(wash);
+  const far = farTip(); if (far) r.push(far);
   if (s.classes.length && unlocked('wc') && !count('wc')) add('wc', '🚽', 'Построй туалет', ['rooms', 'wc']);
   return r.map(floorFirst);
 }
@@ -1272,8 +1338,8 @@ export function classWindows() {
   const all = s.wall.filter(w => w.t === 'window'), own = all.filter(w => isHome(roomAt(w.f, w.x, w.z))).length; if (own > 1) return own;
   return sum(s.rooms.filter(isHome).flatMap(r => Object.keys(r.cells).map(k => { const [x, z] = split(k); return DIRS.filter(([dx, dz]) => !isFloor(r.f, x + dx, z + dz)).length; }))) < 2 ? all.length : own;
 }
-const self = { isBroken, broken, breakFirst, firstBroken, smartHint, planReady, classWindows, cells, wallsDone, count, ready, outs, avgMark, kids, stars, avgStars, avgHappyStars, advice, linked, decorIn };
-export const task = () => { const t = TASKS[s.task]; return t?.say ? { ...t, text: t.say(s, self) || t.text } : t; };
+const self = { buildings, storeys, isBroken, broken, breakFirst, firstBroken, smartHint, planReady, classWindows, cells, wallsDone, count, ready, outs, avgMark, kids, stars, avgStars, avgHappyStars, advice, linked, decorIn };
+export const task = () => { const t = TASKS[s.task]; return t?.say || t?.show ? { ...t, text: t.show || t.say(s, self) || t.text } : t; };
 export function progress() { const t = task(); if (!t) return null; const [a, b] = t.check(s, self); return { a: Math.min(a, b), b, done: a >= b }; }
 export function claim() {
   if (!progress()?.done) return 0; const pay = task().pay, known = taking(); s.money += pay; s.task++; clearUndo();

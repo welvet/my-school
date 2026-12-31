@@ -5,7 +5,7 @@ import { ITEMS, OUT, ROOMS } from './data.js';
 import { height } from './ground.js';
 import { model, parts, motion, pose, People, personHeight, MAT } from './world/art.js';
 import { Movers } from './world/movers.js';
-import { Batch, Layer, inHand, going, at, col, shade, time, snow, dusk, popOutMat, DROP, TILE } from './world/mesh.js';
+import { Batch, Layer, far, inHand, going, at, col, shade, time, snow, dusk, popOutMat, DROP, TILE } from './world/mesh.js';
 import { createBuilding, FH, TOP, SLOPE, CAP, FRONT, IN, stand } from './world/building.js';
 import { createPlace } from './world/place.js';
 import { createSurprises } from './world/surprises.js';
@@ -28,10 +28,12 @@ export function createWorld(canvas) {
   const limit = () => { goal.d = clamp(goal.d, MIN, MAX); const p = clamp(goal.d * .12, 1, 8); goal.x = clamp(goal.x, p, L.GX - p); goal.z = clamp(goal.z, p * .6, 34 - p); };
   const level = () => view === 'out' ? building.height * .5 : view * FH;
   // Moves the camera so that the school (with its roof, or the storey being viewed) fits between the board and the buttons.
-  function fit(least = 28, free = { l: .05, r: .92, t: .13, b: .82 }) {
-    const c = Object.keys(L.s.floors[view === 'out' ? 0 : view]?.cells || L.s.floors[0].cells).map(k => k.split(',').map(Number)); if (!c.length) return;
-    const xs = c.map(q => q[0]), zs = c.map(q => q[1]), a = Math.min(...xs) - .5, b = Math.max(...xs) + 1.5, n = Math.min(...zs) - .5, m = Math.max(...zs) + 1.8, y0 = level(), pts = [], out = view === 'out';
-    const hi = out ? building.height : view * FH + 1.95; for (const x of [a, b]) { pts.push([x, 0, m], [x, hi, n], [x, hi, out ? m : n]); } if (out && L.wallsDone(0)) { const top = hi + Math.min(CAP, (m - n) / 2, (b - a) / 2) * SLOPE; pts.push([a + 4, top, n + 4], [b - 4, top, n + 4], [(a + b) / 2, top + 3.6, (n + m) / 2]); }
+  function fit(least = 28, free = { l: .05, r: .92, t: .13, b: .82 }, one = null) { // one: only this building (or its n)
+    const out = view === 'out', y0 = level(), pts = [], f = out ? 0 : view, box4 = c => { const xs = c.map(q => q[0]), zs = c.map(q => q[1]); return [Math.min(...xs) - .5, Math.max(...xs) + 1.5, Math.min(...zs) - .5, Math.max(...zs) + 1.8]; };
+    const all = L.buildings().filter(B => !one || B === one || B.n === one), houses = all.some(B => B.height > f) ? all.filter(B => B.height > f) : all; if (!houses.length) return;
+    for (const B of houses) { // every building with its own height and roof
+      const [a, b, n, m] = box4(B.cells.filter(q => B.height <= f || L.isFloor(f, ...q))), hi = out || B.height <= f ? B.height * FH : view * FH + 1.95; for (const x of [a, b]) { pts.push([x, 0, m], [x, hi, n], [x, hi, out ? m : n]); } if (out && L.wallsDone(0, B)) { const top = hi + Math.min(CAP, (m - n) / 2, (b - a) / 2) * SLOPE; pts.push([a + 4, top, n + 4], [b - 4, top, n + 4]); if (B.main) pts.push([(a + b) / 2, top + 3.6, (n + m) / 2]); } }
+    const mx = pts.map(q => q[0]), mz = pts.map(q => q[2]), a = Math.min(...mx), b = Math.max(...mx), n = Math.min(...mz), m = Math.max(...mz);
     const tan = Math.tan(Math.PI / 12), sp = Math.sin(PITCH), cp = Math.cos(PITCH), wx = free.r + free.l - 1, wy = 1 - free.t - free.b; let x = (a + b) / 2, z = (n + m) / 2;
     for (let d = Math.max(MIN, least); ; d *= 1.03) { let box; for (let i = 0; i < 9; i++) { box = [9, -9, 9, -9]; for (const [X, Y, Z] of pts) { const e = d - (Y - y0) * sp - (Z - z) * cp, sx = (X - x) / (e * tan * cam.aspect), sy = ((Y - y0) * cp - (Z - z) * sp) / (e * tan); box = [Math.min(box[0], sx), Math.max(box[1], sx), Math.min(box[2], sy), Math.max(box[3], sy)]; }
         x += ((box[0] + box[1]) / 2 - wx) * d * tan * cam.aspect; z -= ((box[2] + box[3]) / 2 - wy) * d * tan / sp; }
@@ -104,9 +106,11 @@ export function createWorld(canvas) {
     const h = q => Math.abs(Math.sin(x * 12.9 + z * 78.2 + q * 5.1) * 437.5) % 1, k = Math.floor(h(9) * 4); // no two stones lie alike
     [[.27, .25, .4], [.75, .28, .3], [.24, .76, .3], [.7, .73, .42]].forEach(([u, v, W], i) => { const U = (k % 2 ? 1 - u : u) + (h(i) - .5) * .1, V = v + (h(i + 4) - .5) * .13; pad(b, W + Math.floor(h(i + 2) * 3) * .04, .06, .34 + Math.floor(h(i + 6) * 3) * .035, x + U, height(x + U, z + V) + .004, z + V, LOOK.stones[(i + k) % 4], { r: .024, R: .14, n: 1, nR: 3, ry: (h(i + 7) - .5) * .55 }); }); b.now.b = b.n;
   }
+  // how high the earth is where something lies: a new house levels it, and what lies there goes along
+  const lie = () => { let n = 0, i = 0; const add = (x, z) => { n += height(x, z) * (1 + ++i % 97); }; for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); add(x, z); add(x + 1, z); add(x, z + 1); add(x + 1, z + 1); } for (const o of L.s.out) add(...mid(o)); return n.toFixed(4); };
   function buildYard(animate) {
     const b = new Batch(), list = []; b.shade = new Shade();
-for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q' + k + trodden(x, z), x + .5, height(x + .5, z + .5), z + .5, TILE); paving(b, x, z); }
+for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q' + k + trodden(x, z), x + .5, height(x + .5, z + .5), z + .5, TILE).low(); paving(b, x, z); }
     for (const o of L.s.out) if (o.id !== lifted) { const [x, z] = mid(o), y = height(x, z) + .012, rot = (o.rot || 0) * TURN; const B = box(o.t), c = Math.cos(rot), q = Math.sin(rot), u = (B.min.x + B.max.x) / 2, v = (B.min.z + B.max.z) / 2, tree = B.max.y > 1.4 && o.t === 'tree', w = tree ? .5 : Math.min(B.max.x - B.min.x, 3.6), d = tree ? .5 : Math.min(B.max.z - B.min.z, 3.6); b.piece(`y${o.id}:${o.x},${o.z},${o.rot || 0}`, x, y, z, DROP).who(o.id, rot, Math.min(1.2, Math.hypot(B.max.x - B.min.x, B.max.z - B.min.z) / 2.6)).geo(model(o.t, null, o.id), at(x, y, z, rot)); if (B.max.y > .12 && (B.max.x - B.min.x) * (B.max.z - B.min.z) < 9) b.shade.under(x + u * c + v * q, (a, e) => height(a, e) + .012, z - u * q + v * c, w, d, rot, tree ? .75 : 1, tree ? .5 : LIGHT.reach, tree || isRound(model(o.t))); list.push({ id: o.id, key: o.t, m: at(x, y, z, rot).clone() }); }
     guests().snowmen.forEach((q, i) => { const y = height(q.x, q.z); b.piece(`snowman${i}:${q.x},${q.z}`, q.x, y, q.z, DROP, i * .15).geo(model('snowman'), at(q.x, y + .012, q.z, q.rot)); });
     yard.set(b, animate); yardMovers.set(list, animate, yard.fates);
@@ -187,19 +191,19 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
     render(dt, sim) {
       dt = Math.min(dt, .1); T += dt; time.value = T; if (sim && simNow !== sim && !heard.has(sim)) { heard.add(sim); sim.on?.('clean', e => clouds.clean(e, sim)); } simNow = sim; if (!L.s) return;
       const fresh = state !== L.s, news = fresh || seen !== L.version || lifted !== liftNow || opened !== openNow || today !== L.s.today, changed = news || held !== heldNow; if (changed) { held = heldNow; building.hold(held ? JSON.parse(held) : null); }
-      if (news) { if (fresh) born.clear(); lifted = liftNow; inHand(lifted); const steps = L.undoData(1e9).length; going.back = steps < stepsWas; stepsWas = steps; if (going.back) touch.uniforms.uRed.value = 0; today = L.s.today; building.lift(lifted); opened = openNow; building.open(opened ? opened.split('|') : []); const y = JSON.stringify([L.s.out, L.s.paths, lifted, guests().snowmen]); if (fresh || y !== yardSig) { yardSig = y; buildYard(true); } const land = JSON.stringify([L.s.floors[0].cells, L.s.out, L.s.paths]); if (fresh || land !== landSig) { landSig = land; place.refresh(); } state = L.s; seen = L.version; }
-      broken.update(L.broken(), drawnAt, placed, { view, far: now.d, version: L.version + ':' + (lifted ?? ''), fresh, sim, seenBy: visible, stars: clouds.burst, high: building.height });
+      if (news) { if (fresh) born.clear(); lifted = liftNow; inHand(lifted); const steps = L.undoData(1e9).length; going.back = steps < stepsWas; stepsWas = steps; if (going.back) touch.uniforms.uRed.value = 0; today = L.s.today; building.lift(lifted); opened = openNow; building.open(opened ? opened.split('|') : []); const y = JSON.stringify([L.s.out, L.s.paths, lifted, guests().snowmen, lie()]); if (fresh || y !== yardSig) { yardSig = y; buildYard(true); } const land = JSON.stringify([L.s.floors[0].cells, L.s.out, L.s.paths]); if (fresh || land !== landSig) { landSig = land; place.refresh(); } state = L.s; seen = L.version; }
+      broken.update(L.broken(), drawnAt, placed, { view, far: now.d, version: L.version + ':' + (lifted ?? ''), fresh, sim, seenBy: visible, stars: clouds.burst, high: building.heightAt });
       building.update(dt, changed, fresh, now.d, sim?.agents, !news); place.update(dt, T, now.d); goal.y = level(); drawGuests(dt); const party = sky2.update(dt, now.x, now.y, now.z, now.d); evening += ((document.querySelector('.dusk.on') ? 1 : 0) - evening) * (1 - Math.exp(-dt * 2)); dusk.value = Math.max(party, evening); // the interface lays its lilac veil: then it is evening here too
       sky2.snowfall(T, snow.value, now.x, now.y, now.z);
       const k = 1 - Math.exp(-dt * 9); for (const i in now) now[i] += (goal[i] - now[i]) * k; aim(); light(dt, sim?.clock);
-      if (sim) fun.update(dt, sim, { cam: { x: now.x, z: now.z, d: now.d, aspect: W / H }, eye: cam.position, view, top: view === 'out' ? building.height + CAP * SLOPE : (view + 1) * FH, tool: !!hand.busy, ahead: t => place.ahead(T + t) });
+      if (sim) fun.update(dt, sim, { cam: { x: now.x, z: now.z, d: now.d, aspect: W / H }, eye: cam.position, view, top: building.top, tool: !!hand.busy, ahead: t => place.ahead(T + t) });
       sim?.gate?.step(dt); const all = [...(sim?.agents || []), ...(sim?.gate?.folk || []), ...fun.folk, ...place.folk(T)], flat = all.map(a => a.y), turned = all.map(a => a.rot); watch(all); // the simulation is flat: lift everybody for the picture only
       for (const a of all) { a.y = feet(a); if (a.bike) a.bike.y = height(a.bike.x, a.bike.z); } jumping(all); people.update(all, T, visible); clouds.update(dt, sim, view, visible); all.forEach((a, i) => { a.y = flat[i]; a.rot = turned[i]; });
       const used = new Set(), told = id => sim?.moving?.[id]; for (const a of all) if (a.place?.thing) used.add(a.place.thing.id);
       const busy = (id, key, p) => used.has(id) || key === 'door' && all.some(a => !a.hidden && Math.abs(a.x - p.x) < .8 && Math.abs(a.z - p.z) < .8 && Math.abs(a.y - p.y) < 1); yardMovers.update(told, busy); building.movers(told, busy); chalk.update(sim?.boards, view, lifted); drawCars(sim?.vehicles || []); drawLitter(); drawFx(dt);
       hand.pulse(T, dt); drawBits(); hovering(dt); grid.material.opacity += ((gridOn && view === 0 ? .3 : 0) - grid.material.opacity) * k; grid.visible = grid.material.opacity > .01;
       cam.updateMatrixWorld(); sight.setFromProjectionMatrix(PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); toSun.subVectors(sun.position, sun.target.position).normalize(); for (const m of place.casters) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere); if (m.userData.reach) ball.center.add(m.userData.reach); ball.center.addScaledVector(toSun, -4); ball.radius += 4; m.castShadow = sight.intersectsSphere(ball); } // houses out of sight need no shadow
-      pace(); R.shadowMap.needsUpdate = ++frame % (now.d < 45 ? lazy : 3) === 0; R.info.reset(); R.render(scene, cam); tris += (R.info.render.triangles - tris) * .1; // from far away shadows may be two pictures old
+      far.on = now.d > 40; pace(); R.shadowMap.needsUpdate = ++frame % (now.d < 45 ? lazy : 3) === 0; R.info.reset(); R.render(scene, cam); tris += (R.info.render.triangles - tris) * .1; // from far away shadows may be two pictures old
     },
     hover: h => { hovered = h?.id ?? null; }, nope: () => hand.nope(), surprises: fun, hop, poke: (px, py) => fun.poke(px, py) || pokeCloud(px, py) || pokeTown(px, py), onSound: f => { say = f; fun.onSound(f); }, // the interface says: the mouse is over this thing; a click where it may not land
     scene, renderer: R, sun, ground, hit, ghost, fx, resize, people, fit, fireworks: s => sky2.fireworks(s),

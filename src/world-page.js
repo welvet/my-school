@@ -39,6 +39,26 @@ const stage = {
     for (const [k, x, z, r] of [['globe', 16, 6, 3], ['aquarium', 22, 9], ['pingpong', 18, 11, 1], ['foosball', 20, 13, 0], ['robot', 24, 11, 3]]) must(L.addItem(k, 0, x, z, r));
     for (const a of [['swing', 33, 3, 1], ['slide', 38, 3, 2], ['slide', 36, 9, 1], ['seat', 34, 15, 1], ['seat', 36, 15, 3], ['seat', 38, 15, 2], ['pond', 3, 12, 1], ['tree', 4, 7], ['tree', 6, 24], ['tree', 12, 22], ['balls', 40, 20], ['birdbath', 30, 21]]) must(L.addOut(...a)); for (let z = 18; z < 30; z++) must(L.addOut('path', 21, z)); for (let x = 22; x < 42; x++) must(L.addOut('path', x, 24));
   },
+  // ten small houses: [x, z, w, h, where the entrance is, what is in it]
+  village() {
+    const H = [[14, 13, 8, 7, 18, 20, [['class', 14, 13, 5, 5, 1], ['wc', 19, 13, 3, 3]]], [2, 2, 6, 6, 5, 8, [['class', 2, 2, 5, 5, 2]]], [11, 2, 7, 6, 14, 8, [['canteen', 11, 2, 5, 5]]], [21, 1, 5, 8, 23, 9, [['class', 21, 1, 5, 5, 3]]], [29, 2, 3, 3, 30.5, 5, []], [35, 2, 7, 7, 38, 9, [['gym', 35, 2, 6, 5]]], [2, 13, 5, 5, 4, 18, [['staff', 2, 13, 4, 4]]], [25, 13, 5, 9, 29, 22, [['wc', 25, 13, 3, 3], ['kitchen', 25, 17, 4, 4]]], [32, 13, 9, 3, 36, 16, []], [3, 20, 6, 6, 9, 23, [['class', 3, 20, 5, 5, 4]]]];
+    for (const [x, z, w, h] of H) must(L.addFloor(0, x, z, w, h)); must(L.addFloor(0, 32, 16, 4, 5)); walls(0); for (const [, , , , x, z] of H) must(L.addDoor(x === 9 ? x : x + (x % 1 ? 0 : .5), x === 9 ? z + .5 : z)); for (const [, , , , , , l] of H) for (const [t, x, z, w, h, g] of l) room(t, 0, x, z, w, h, g); windows(0);
+    for (const [x, z, X, Z] of [[18, 20, 18, 29], [5, 10, 40, 10], [5, 8, 5, 10], [14, 8, 14, 10], [23, 9, 23, 10], [30, 5, 30, 10], [38, 9, 38, 10], [23, 10, 23, 23], [18, 23, 27, 23], [9, 23, 18, 23], [4, 18, 4, 19], [4, 19, 11, 19], [11, 10, 11, 23]]) for (let a = x; a <= X; a++) for (let c = z; c <= Z; c++) if (!L.isFloor(0, a, c) && !L.s.paths[a + ',' + c]) L.addOut('path', a, c);
+    for (const [k, x, z] of [['tree', 9, 11], ['tree', 28, 7], ['tree', 20, 11], ['tree', 38, 18], ['flowers', 16, 21], ['swing', 30, 23], ['carousel', 36, 23], ['busstop', 23, 28]]) must(L.addOut(k, x, z));
+  },
+  tower() { stage.five(); for (let z = 20; z < 30; z++) must(L.addOut('path', 20, z)); },
+  // a house of three storeys and three small ones round it, one of them in front
+  mix() {
+    must(L.addFloor(0, 14, 5, 13, 10)); must(L.addFloor(0, 2, 5, 6, 6)); must(L.addFloor(0, 31, 4, 8, 6)); must(L.addFloor(0, 12, 18, 5, 5)); walls(0); must(L.addDoor(20.5, 15)); must(L.addDoor(5, 11)); must(L.addDoor(34.5, 10)); must(L.addDoor(14.5, 23)); room('stairs', 0, 25, 5); room('stairs', 0, 37, 4);
+    room('class', 0, 14, 5, 5, 5, 1); room('class', 0, 19, 5, 5, 5, 2); room('class', 0, 2, 5, 5, 5, 3); room('canteen', 0, 31, 4, 5, 5); room('wc', 0, 12, 18, 3, 3); windows(0);
+    must(L.addFloor(1, 14, 5, 13, 10)); must(L.addFloor(1, 34, 4, 5, 6)); walls(1); room('class', 1, 14, 5, 5, 5, 4); room('music', 1, 19, 5, 5, 5); windows(1); must(L.addFloor(2, 19, 5, 8, 7)); walls(2); room('class', 2, 19, 5, 5, 5, 5); windows(2);
+    for (let z = 15; z < 30; z++) must(L.addOut('path', 20, z)); for (let x = 5; x < 35; x++) if (!L.s.paths[x + ',16']) must(L.addOut('path', x, 16)); for (const x of [5, 34]) for (let z = 10; z < 16; z++) if (!L.isFloor(0, x, z)) L.addOut('path', x, z); for (const a of [['tree', 10, 7], ['tree', 24, 20], ['swing', 32, 20], ['busstop', 23, 28]]) must(L.addOut(...a));
+  },
+  // the rooms of the village in one large house
+  big() {
+    must(L.addFloor(0, 7, 3, 27, 14)); walls(0); must(L.addDoor(20.5, 17)); for (const [t, x, z, w, h, g] of [['class', 7, 3, 5, 5, 1], ['class', 12, 3, 5, 5, 2], ['class', 17, 3, 5, 5, 3], ['class', 22, 3, 5, 5, 4], ['canteen', 27, 3, 5, 5], ['gym', 7, 11, 6, 5], ['staff', 14, 11, 4, 4], ['wc', 24, 11, 3, 3], ['wc', 27, 11, 3, 3], ['kitchen', 30, 11, 4, 4]]) room(t, 0, x, z, w, h, g); windows(0); let n = 0; for (let z = 17; z < 27 && n < 125; z++) for (let x = 14; x < 27 && n < 125; x++) if (L.addOut('path', x, z).ok) n++;
+    for (const [k, x, z] of [['tree', 4, 11], ['tree', 36, 7], ['tree', 38, 11], ['tree', 38, 18], ['flowers', 5, 21], ['swing', 30, 23], ['carousel', 36, 23], ['busstop', 23, 28]]) must(L.addOut(k, x, z));
+  },
   extra() { stage.full(); for (const [k, x, z] of [['rink', 1, 18], ['climb', 33, 14], ['pond', 28, 20], ['moose', 25, 20]]) must(L.addOut(k, x, z)); },
 };
 window.L = L; window.world = world; 

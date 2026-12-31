@@ -73,6 +73,10 @@ export class Batch {
   // everything added after this call belongs to one piece that grows from (x,y,z)
   piece(key, x, y, z, kind = PUFF, late = 0) { this.now = { key, x, y, z, kind, late, a: this.n, b: this.n }; this.pieces.push(this.now); return this; }
   // this piece is a thing: its id, how it is turned, how far it reaches
+  // so flat that its shadow is seen only from near
+  low() { this.now.low = 1; return this; }
+  // seen by nobody: it only throws the shadow of what is low
+  only() { this.now.low = -1; return this; }
   who(id, rot = 0, r = .5) { Object.assign(this.now, { id, rot, r }); return this; }
   vert(x, y, z, nx, ny, nz, c) { this.pos.push(x, y, z); this.nor.push(nx, ny, nz); this.col.push(c.r, c.g, c.b); }
   // c: one colour, or six: east west top bottom south north
@@ -112,6 +116,24 @@ export class Batch {
 }
 export function solid(batch, mat = new THREE.MeshLambertMaterial({ vertexColors: true })) { const m = new THREE.Mesh(batch.build(), mat); m.castShadow = m.receiveShadow = true; return m; }
 
+// A finished part, ready to be put together with others: a building that did not change is not made again. Where every piece has its triangles: ia to ib.
+export function freeze(b) {
+  const idx = Uint32Array.from(b.idx), P = b.pieces; let i = 0; P.forEach((p, k) => { const end = P[k + 1]?.a ?? Infinity; p.ia = i; while (i < idx.length && idx[i] < end) i += 3; p.ib = i; });
+  return { frozen: true, n: b.n, pieces: P, pos: new Float32Array(b.pos), nor: new Float32Array(b.nor), col: new Float32Array(b.col), idx, dark: b.shade ? { p: new Float32Array(b.shade.p), c: new Float32Array(b.shade.c), i: Uint32Array.from(b.shade.i) } : null };
+}
+const flow = (l, k) => { if (l.length === 1) return l[0][k]; const a = new Float32Array(l.reduce((n, e) => n + e[k].length, 0)); let i = 0; for (const e of l) { a.set(e[k], i); i += e[k].length; } return a; };
+const steps = (l, k, count) => { if (l.length === 1) return l[0][k]; const a = new Uint32Array(l.reduce((n, e) => n + e[k].length, 0)); let i = 0, v = 0; for (const e of l) { const s = e[k]; for (let j = 0; j < s.length; j++) a[i++] = s[j] + v; v += count(e); } return a; };
+export function join(parts) {
+  const pieces = [], dark = parts.map(p => p.dark).filter(Boolean); let v = 0, t = 0; for (const e of parts) { for (const p of e.pieces) pieces.push({ ...p, a: p.a + v, b: p.b + v, ia: p.ia + t, ib: p.ib + t }); v += e.n; t += e.idx.length; }
+  return { joined: true, n: v, pieces, pos: flow(parts, 'pos'), nor: flow(parts, 'nor'), col: flow(parts, 'col'), idx: steps(parts, 'idx', e => e.n), dark: dark.length ? { p: flow(dark, 'p'), c: flow(dark, 'c'), i: steps(dark, 'i', e => e.p.length / 3) } : null };
+}
+const attr = (g, k, a, n) => g.setAttribute(k, new THREE.BufferAttribute(a, n));
+export const far = { on: false }; // seen from far away the flat pieces throw no shadow. In the index: low pieces, the others, the plain shapes that are only shadows
+function shape(o, piv, pop) {
+  const g = new THREE.BufferGeometry(), idx = new (o.n > 65535 ? Uint32Array : Uint16Array)(o.idx.length); let i = 0; const ends = [1, 0, -1].map(low => { for (const p of o.pieces) if ((p.low || 0) === low && p.ib > p.ia) { idx.set(o.idx.subarray(p.ia, p.ib), i); i += p.ib - p.ia; } return i; }); g.userData.ends = ends; g.setDrawRange(0, ends[1]);
+  attr(g, 'position', o.pos, 3); attr(g, 'normal', o.nor, 3); attr(g, 'color', o.col, 3); g.setIndex(new THREE.BufferAttribute(idx, 1)); attr(g, 'aPiv', piv, 3); attr(g, 'aPop', pop, 2); return g;
+}
+
 // A part of the world that is rebuilt as a whole but only animates what is new or gone.
 // p.id: a thing the child may hold. It falls when it is put, flies when it only changed its place, crumbles when it is erased, and comes back from crumbs.
 export const going = { back: false }; // this change is a step back (undo)
@@ -119,8 +141,9 @@ let quiet = null; export const inHand = id => { quiet = id; }; // what is lifted
 const settled = p => p.id != null ? STAND : NONE;
 export class Layer {
   constructor(parent, mat = popMat) { this.mat = mat; this.group = new THREE.Group(); parent.add(this.group); this.born = new Map(); this.mesh = this.dying = null; this.sig = null; this.batch = null; this.dead = new Set(); this.shade = new THREE.Mesh(new THREE.BufferGeometry(), patchMat); this.shade.renderOrder = 1; this.shade.frustumCulled = false; this.group.add(this.shade); }
-  set(batch, animate) {
-    const now = time.value, piv = new Float32Array(batch.n * 3), pop = new Float32Array(batch.n * 2), born = new Map(), old = animate && this.batch, was = new Map(); if (old) for (const p of old.pieces) if (p.id != null) was.set(p.id, p);
+  set(batch, animate, gone = false) { // batch: a Batch or what join() made. gone: what is taken away is gone at once
+    if (!batch.joined) batch = join([freeze(batch)]);
+    const now = time.value, piv = new Float32Array(batch.n * 3), pop = new Float32Array(batch.n * 2), born = new Map(), old = animate && !gone && this.batch, was = new Map(); if (old) for (const p of old.pieces) if (p.id != null) was.set(p.id, p);
     const fresh = animate ? batch.pieces.filter(p => !this.born.has(p.key)) : [], many = fresh.reduce((n, p) => n + (p.id != null), 0) > 6, flat = many ? fresh : fresh.filter(p => p.id == null), kept = new Set(batch.pieces.map(p => p.id));
     let lo = Infinity, hi = -Infinity; for (const p of flat) { const d = p.x + p.z; lo = Math.min(lo, d); hi = Math.max(hi, d); }
     const spread = Math.min(TT.tile.most, flat.length * TT.tile.each), F = new Set(fresh); let puffs = 0;
@@ -139,13 +162,13 @@ export class Layer {
       const o = this.batch, d = new Batch(), dp = [], dq = []; let n = 0, low = 1e9, top = -1e9; for (const p of o.pieces) if (!born.has(p.key) && p.id == null) { low = Math.min(low, p.x + p.z); top = Math.max(top, p.x + p.z); } const span = top - low || 1; // floors go one tile after another; what is taken back flies to the shelf it came from 
       for (const p of o.pieces) if (!born.has(p.key) && p.b > p.a) { if (p.id != null) { if (kept.has(p.id) || p.id === quiet) continue; this.dead.add(p.id); if (going.back) p.home = 1; else if (n++ < 12) { touch.crumbs(p.x, p.y, p.z, (p.r || .5) * .7); if (n < 3) touch.hop(p.x, p.z, TT.hop.small, .2); } }
         const base = d.n; for (let i = p.a; i < p.b; i++) { d.vert(...o.pos.slice(i * 3, i * 3 + 3), ...o.nor.slice(i * 3, i * 3 + 3), { r: o.col[i * 3], g: o.col[i * 3 + 1], b: o.col[i * 3 + 2] }); dp.push(p.x, p.y, p.z); dq.push(p.id != null ? now : now + ((p.x + p.z) - low) / span * .2, p.home ? BACK : GONE); } p.shift = base - p.a; p.dead = 1; }
-      if (d.n) { const dead = o.pieces.filter(p => p.dead).sort((a, b) => a.a - b.a); let k = 0; const tri = o.idx; // triangles come in the same order as pieces
-        for (let i = 0; i < tri.length; i += 3) { while (k < dead.length && tri[i] >= dead[k].b) k++; if (k === dead.length) break; if (tri[i] >= dead[k].a) d.idx.push(tri[i] + dead[k].shift, tri[i + 1] + dead[k].shift, tri[i + 2] + dead[k].shift); }
+      if (d.n) { const dead = o.pieces.filter(p => p.dead).sort((a, b) => a.a - b.a); const tri = o.idx;
+        for (const p of dead) for (let i = p.ia; i < p.ib; i += 3) if (tri[i] < p.b) d.idx.push(tri[i] + p.shift, tri[i + 1] + p.shift, tri[i + 2] + p.shift);
         this.dying = this.show(d.build([dp, dq])); setTimeout(m => { if (this.dying === m) this.dying = null; this.kill(m); }, 520, this.dying); }
     }
-    this.kill(this.mesh); this.mesh = batch.n ? this.show(batch.build([piv, pop])) : null; this.born = born; this.batch = batch;
-    this.shade.geometry.dispose(); this.shade.visible = !!batch.shade?.i.length; this.shade.geometry = batch.shade ? batch.shade.build() : new THREE.BufferGeometry();
+    this.kill(this.mesh); this.mesh = batch.n ? this.show(shape(batch, piv, pop)) : null; this.born = born; this.batch = batch;
+    this.shade.geometry.dispose(); const S = batch.dark, g = this.shade.geometry = new THREE.BufferGeometry(); this.shade.visible = !!S?.i.length; if (S) { attr(g, 'position', S.p, 3); attr(g, 'color', S.c, 4); g.setIndex(new THREE.BufferAttribute(S.i, 1)); }
   }
-  show(g) { const m = new THREE.Mesh(g, this.mat); m.customDepthMaterial = popDepth; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); return m; }
+  show(g) { const m = new THREE.Mesh(g, this.mat); m.customDepthMaterial = popDepth; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const n = g.userData.ends; if (n) { m.onBeforeShadow = () => { if (far.on) g.setDrawRange(n[0], n[2] - n[0]); }; m.onAfterShadow = () => g.setDrawRange(0, n[1]); } this.group.add(m); return m; }
   kill(m) { if (m) { this.group.remove(m); m.geometry.dispose(); } }
 }

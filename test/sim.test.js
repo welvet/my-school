@@ -6,7 +6,7 @@ const ok = r => { assert.ok(r?.ok, r?.msg); return r; };
 const walls = f => { for (let i = 0; i < 60 && !L.wallsDone(f); i++) { const e = L.missingWalls(f)[0]; ok(L.addWall(f, e.x + .5 + e.dx / 2, e.z + .5 + e.dz / 2)); } };
 // A furnished room whose door opens to the corridor, not into another room.
 function room(t, f, x, z, w, h) {
-  const id = ok(L.addRoom(t, f, x, z, w, h)).id, r = L.s.rooms.find(q => q.id === id);
+  const q0 = L.addRoom(t, f, x, z, w, h), id = q0.id; assert.ok(q0.ok, [t, f, x, z, w, h, q0.msg]); const r = L.s.rooms.find(q => q.id === id);
   for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) for (const k in r.cells) { const [a, b] = k.split(',').map(Number); if (!L.linked(r) && !L.inRoom(r, a + dx, b + dz) && L.isFloor(f, a + dx, b + dz) && !L.roomAt(f, a + dx, b + dz)) L.addWallThing('door', f, a + .5 + dx * .35, b + .5 + dz * .35); }
   assert.ok(L.linked(r), 'door of ' + t); furnish(r); assert.ok(L.furnished(r), t + ' furniture'); giveWindows(r); return r;
 }
@@ -24,6 +24,25 @@ function school({ classes = 2, stop = true, canteen = true, play = true, litter 
   if (stop) ok(L.addOut('busstop', 5, 28)); if (canteen) { ok(L.addOut('truck', 14, 26)); helper('washer'); } ok(L.addOut('cars', 24, 26)); helper('cleaner');
   helper('rektor'); staff(classes + 3);
   made.forEach((r, i) => assert.ok(L.openClass(r, i < tiny ? 0 : 1 + (i - tiny) % 9))); L.s.classes.forEach(autoPlan); return made;
+}
+/* Several houses. what: 'village' ten small ones over the whole ground, canteen in a corner; 'mix' a tall one and four small ones; 'tower' one narrow house with five storeys. */
+function town(what, { classes = 9, paths = true, tiny = 1, stop = true, wcs = 2 } = {}) {
+  L.load(L.newState({ all: true, litter: 'lots' })); L.s.money = 1e6; const made = [], place = (f, ...l) => { for (const [t, ...p] of l) { if (['class', 'fklass'].includes(t)) { if (made.length < classes) made.push(room(t, f, ...p)); } else room(t, f, ...p); } };
+  const house = (x, z, l) => { ok(L.addFloor(0, x, z, 9, 7)); walls(0); ok(L.addDoor(x + 4.5, z + 7)); place(0, ...l.map(([t, a, b, w, h]) => [t, x + a, z + b, w, h])); }, two = (a = 'class', b = 'class') => [[a, 0, 0, 5, a === 'fklass' ? 6 : 5], [b, 5, 0, 4, 5]], col = [1, 12, 23, 34], row = [1, 10, 19];
+  if (what === 'village') {
+    house(col[0], row[0], [['canteen', 0, 0, 6, 5], ['dish', 6, 0, 3, 5]]); house(col[1], row[0], two(tiny ? 'fklass' : 'class')); house(col[3], row[0], two()); house(col[0], row[1], two()); house(col[2], row[1], two()); house(col[3], row[2], two());
+    house(col[1], row[1], [['staff', 0, 0, 4, 5], ...wcs > 1 ? [['wc', 5, 0, 4, 4]] : []]); house(col[0], row[2], [['gym', 0, 0, 6, 6]]); house(col[1], row[2], [['music', 0, 0, 4, 5], ['work', 4, 0, 5, 5]]); house(col[3], row[1], [['rektor', 0, 0, 4, 5], ['wc', 5, 0, 4, 4]]);
+    for (const a of [['swing', 24, 1], ['slide', 27, 1], ['sandbox', 24, 5], ['carousel', 28, 5], ['seat', 24, 20], ['obin', 29, 22]]) { const r = L.addOut(...a); assert.ok(r.ok, a + ' ' + r.msg); } if (paths) for (const x of [10, 21, 32]) for (let z = 0; z < 30; z++) L.addOut('path', x, z);
+  } else if (what === 'tower') {
+    for (let f = 0; f < 5; f++) { if (f) L.openFloor(f); ok(L.addFloor(f, 14, 4, 16, 14)); walls(f); if (!f) ok(L.addDoor(21.5, 18)); if (!f) ok(L.addRoom('stairs', 0, 28, 7)); place(f, ...f === 0 ? [['canteen', 14, 4, 8, 6], ['dish', 22, 4, 3, 4], ['wc', 25, 4, 3, 3], ['class', 14, 12, 5, 6]] : f === 1 ? [['gym', 14, 4, 6, 6], ['staff', 20, 4, 4, 5], ['rektor', 24, 4, 4, 5], ['work', 19, 13, 6, 5], ['music', 14, 13, 5, 5]] : [['class', 14, 4, 5, 5], ['class', 19, 4, 5, 5], ['class', 19, 13, 5, 5], ['class', 14, 13, 5, 5], ...f === 3 ? [['wc', 24, 4, 3, 3]] : []]); }
+    for (const a of [['swing', 32, 2], ['slide', 36, 2], ['carousel', 32, 6], ['sandbox', 36, 6]]) ok(L.addOut(...a));
+  } else {
+    for (let f = 0; f < 3; f++) { if (f) L.openFloor(f); ok(L.addFloor(f, 1, 1, 18, 13)); walls(f); if (!f) ok(L.addDoor(9.5, 14)); if (!f) ok(L.addRoom('stairs', 0, 17, 1)); place(f, ...f === 0 ? [['wc', 1, 1, 3, 3], ['staff', 5, 1, 4, 4], ['class', 9, 1, 5, 4], ['class', 1, 9, 5, 5], ['class', 11, 9, 5, 5]] : [['class', 1, 1, 5, 5], ['class', 6, 1, 5, 5], ['class', 6, 9, 5, 5], ['class', 1, 9, 5, 5]]); }
+    house(33, 1, [['canteen', 0, 0, 6, 5], ['dish', 6, 0, 3, 5]]); house(33, 12, [['gym', 0, 0, 6, 6]]); house(22, 1, [['music', 0, 0, 4, 5], ['work', 4, 0, 5, 5]]); house(22, 12, [...two(tiny ? 'fklass' : 'class').slice(0, 1), ['wc', 6, 0, 3, 4]]);
+    for (const a of [['swing', 2, 17], ['slide', 6, 17], ['sandbox', 2, 21], ['carousel', 6, 21]]) ok(L.addOut(...a));
+  }
+  if (stop) ok(L.addOut('busstop', 5, 28)); ok(L.addOut('truck', 18, 26)); ok(L.addOut('cars', 24, 26)); helper('washer'); helper('cleaner'); helper('rektor'); staff(classes + 3);
+  made.sort((a, b) => (b.type === 'fklass') - (a.type === 'fklass')); let g = 1; for (const r of made) assert.ok(L.openClass(r, r.type === 'fklass' ? 0 : g++ % 9 + 1)); L.s.classes.forEach(autoPlan); return made;
 }
 // Own idea of the walls, not the one the walkers use.
 function mayCross(f, x0, z0, x1, z1) {
@@ -59,13 +78,13 @@ function watcher(sim) {
   return { bad, anims, says, get jumps() { return jumps; }, look(built) {
     for (const a of sim.agents) {
       if (![a.x, a.y, a.z, a.rot].every(Number.isFinite)) bad.push('NaN ' + a.id);
-      if (a.kind === 'kid' && a.c.grade < 4 && !a.hidden && !a.leaving && offLot(a) && !sim.agents.some(p => p.kind === 'parent' && p.with === a.id && !p.hidden && Math.hypot(p.x - a.x, p.z - a.z) < 1.5)) { const n = (alone.get(a) || 0) + 1; alone.set(a, n); if (n === 15) bad.push(`small child alone ${a.id} ${a.say} ${a.x.toFixed(1)},${a.z.toFixed(1)}`); } else alone.delete(a);
+      if (a.kind === 'kid' && a.c.grade < 4 && !a.hidden && !a.leaving && offLot(a) && !(a.tour?.leg === 1 && a.z < 31) /* between two houses, when the pavement is the only way */ && !sim.agents.some(p => p.kind === 'parent' && p.with === a.id && !p.hidden && Math.hypot(p.x - a.x, p.z - a.z) < 1.5)) { const n = (alone.get(a) || 0) + 1; alone.set(a, n); if (n === 15) bad.push(`small child alone ${a.id} ${a.say} ${a.x.toFixed(1)},${a.z.toFixed(1)}`); } else alone.delete(a);
       const p = last.get(a), x = Math.floor(a.x), z = Math.floor(a.z), puffs = a.jumped || 0;
       if (!a.hidden) { anims[a.anim] = (anims[a.anim] || 0) + 1; says[a.say] = (says[a.say] || 0) + 1; }
       if (p && !p.hidden && !a.hidden) {
         const d = Math.hypot(a.x - p.ax, a.z - p.az);
         if (puffs !== p.puffs) jumps++; else if (d > .9) bad.push(`teleport ${a.id} ${a.say} ${d.toFixed(1)}`);
-        else if ((x !== p.x || z !== p.z) && a.z < 32 && p.az < 32 && a.x >= 0 && a.x < 44 && p.ax >= 0 && p.ax < 44 && a.seg?.stair === undefined && p.f === a.f && !p.stair && Math.abs(x - p.x) < 2 && Math.abs(z - p.z) < 2 && !mayCross(a.f, p.x, p.z, x, z)) bad.push(`wall ${a.id} ${a.say} f${a.f} ${p.x},${p.z}>${x},${z}`);
+        else if ((x !== p.x || z !== p.z) && a.anim !== 'passenger' /* sits on the bicycle; the parent is looked at */ && a.z < 32 && p.az < 32 && a.x >= 0 && a.x < 44 && p.ax >= 0 && p.ax < 44 && a.seg?.stair === undefined && p.f === a.f && !p.stair && Math.abs(x - p.x) < 2 && Math.abs(z - p.z) < 2 && !mayCross(a.f, p.x, p.z, x, z)) bad.push(`wall ${a.id} ${a.say} f${a.f} ${p.x},${p.z}>${x},${z}`);
         if (a.f && a.seg?.stair === undefined && !L.isFloor(a.f, x, z)) bad.push(`air ${a.id} ${a.say} ${x},${z}`);
       }
       last.set(a, { x, z, ax: a.x, az: a.z, f: a.f, hidden: a.hidden, puffs, stair: a.seg?.stair !== undefined });
@@ -436,4 +455,68 @@ test('a broken thing is left alone while another is free, and used when there is
     const used = {}, sim = createSim({ rnd: sown(350) }), ate = new Set(); let had = null; sim.on('dayEnd', () => had = { ...sim.washed }); day(sim, { each: () => { for (const a of sim.agents) if (a.kind === 'kid' && a.place && !a.wait?.goal) { const o = a.place.thing.id; used[o] = (used[o] || 0) + 1; if (a.place.thing.t === 'table') ate.add(a.id); } } });
     clean.push(had.lunch); assert.equal(ate.size, L.kids()); if (broken) { assert.equal(used[swings[0].id], undefined); assert.ok(used[swings[1].id]); assert.equal(used[t[0].id], undefined, 'other tables are free'); assert.ok(used[basin.id]); }
   } console.log('washed at a whole basin', clean[0], 'at a broken one', clean[1]); assert.ok(clean[1] >= clean[0] * .7);
+});
+
+/* ---------- several school buildings ---------- */
+const TOWNS = ['village', 'mix', 'tower'];
+// How long after the bell the children are in the right room, by lesson or lunch, in seconds; and everybody who walks but does not get away from the spot.
+function punctual(sim) {
+  const late = [], lunch = [], seen = new Set(), hold = new Map(), stuck = []; let slot = -1, t0 = 0;
+  return { late, lunch, stuck, look(t) {
+    if (sim.clock.slot !== slot) { slot = sim.clock.slot; t0 = t; }
+    for (const a of sim.agents) {
+      if (a.hidden || !a.wait?.goal) hold.delete(a); else { const h = hold.get(a); if (!h || Math.hypot(a.x - h.x, a.z - h.z) > 1) hold.set(a, { x: a.x, z: a.z, t }); else if (t - h.t > 12) { h.t = 1e9; stuck.push(`${a.kind} ${a.id} ${a.say} ${a.x.toFixed(1)},${a.z.toFixed(1)}`); } }
+      if (a.kind !== 'kid' || slot < 1 || slot > 5) continue; const p = a.c.plan[slot], k = a.id + ':' + slot, r = L.roomAt(a.f, Math.floor(a.x), Math.floor(a.z)); if (!p || !r || seen.has(k)) continue;
+      if (p.k === 'lesson' && !a.wait?.goal && (L.lessonRoom(a.c, slot)?.id || a.c.room) === r.id) { seen.add(k); late.push(t - t0); } else if (p.k === 'lunch' && r.type === 'canteen') { seen.add(k); lunch.push(t - t0); }
+    }
+  }, never: () => sim.agents.filter(a => a.kind === 'kid').flatMap(a => a.c.plan.map((p, i) => i && ['lesson', 'lunch'].includes(p?.k) && !seen.has(a.id + ':' + i) ? a.id + ':' + i + p.k : 0)).filter(Boolean) };
+}
+const mean = l => l.reduce((a, b) => a + b, 0) / (l.length || 1), most = (l, q = .95) => [...l].sort((a, b) => a - b)[Math.floor(l.length * q)];
+test('a village of ten, a mix and a tower: whole days, nobody in a wall, lost or late', () => {
+  for (const what of TOWNS) {
+    town(what); L.s.today = [null, 'snow', 'moose'][SEED % 3]; assert.deepEqual([L.buildings().length, L.s.floors.length], { village: [10, 1], mix: [5, 3], tower: [1, 5] }[what]); const sim = createSim({ rnd: sown(301) }), w = watcher(sim), p = punctual(sim), roads = new Set(); let crossed = 0;
+    day(sim, { w, each: t => { p.look(t); for (const a of sim.agents) if (a.tour?.leg === 1 && !a.hidden) { crossed++; assert.ok(!a.f); roads.add(a.id); } } });
+    assert.deepEqual(w.bad.slice(0, 9), [], what); assert.equal(w.jumps, 0, what); assert.deepEqual(p.stuck, [], what); assert.deepEqual(p.never(), [], what);
+    console.log(what, `lessons ${mean(p.late).toFixed(1)} s after the bell, 95% ${most(p.late).toFixed(1)}; lunch ${mean(p.lunch).toFixed(1)}, 95% ${most(p.lunch).toFixed(1)}; ${roads.size} people over the yard`);
+    if (what === 'tower') assert.equal(crossed, 0); else assert.ok(roads.size > 40); if (what === 'village') { assert.ok(mean(p.late) < 6 && most(p.late) < 12); assert.ok(mean(p.lunch) < 3 && most(p.lunch) < 8); }
+  }
+});
+test('houses joined, parted, erased and given another entrance while people are on their way', () => {
+  let edits = 0; const real = Math.random, dropped = [];
+  try { for (let n = +process.env.FROM || 0; n < (+process.env.DAYS || 6); n++) {
+    Math.random = seeded(7000 + n); const r = seeded(700 + n + SEED * 50), R = (a, b) => a + Math.floor(r() * (b - a)); town(TOWNS[n % 2], { classes: 6 + n % 4, paths: n % 3 > 0 }); L.s.today = [null, 'snow', 'moose'][n % 3]; const sim = createSim({ rnd: sown(400 + n) }), w = watcher(sim), p = punctual(sim); let next = 2;
+    const strip = (x, z, w, h) => { const l = []; for (let b = z; b < z + h; b++) for (let i = 0; i < w; i++) l.push([(b - z) % 2 ? x + w - 1 - i : x + i, b]); return l; }, edit = () => {
+      const B = L.buildings(), b = B[R(0, B.length)], k = R(0, 12), busy = sim.agents.filter(a => !a.hidden && a.tour?.leg < 2), a = busy[R(0, busy.length)]; if (!b) return;
+      if (k < 2) { const f = 0; L.addFloor(f, b.x + b.w, b.z + R(0, 4), 2, 3); } else if (k === 2) L.addFloor(0, b.x + R(0, 4), b.z + b.h, 3, 2); else if (k === 3) L.undo();
+      else if (k === 4) { const d = L.s.doors[R(0, L.s.doors.length)]; if (d) L.erase(0, d.x, d.z, d.id); } else if (k === 5) L.addDoor(b.x + r() * b.w, b.z + (r() < .5 ? 0 : b.h)); else if (k === 6) L.addDoor(b.x + (r() < .5 ? 0 : b.w), b.z + r() * b.h);
+      else if (k === 7) L.eraseMany(0, strip(b.x + R(1, b.w - 2), b.z, 2, b.h), 'floor'); else if (k === 8) { if (r() < .4) L.eraseMany(0, strip(b.x, b.z, b.w, b.h), 'floor'); }
+      else if (k === 9 && a) L.addOut(['tree', 'sandbox', 'fountain'][R(0, 3)], Math.floor(a.x) + R(-1, 2), Math.floor(a.z) + R(-1, 2)); else if (k === 10 && a) L.addFloor(0, Math.floor(a.x) - 1, Math.floor(a.z) - 1, 3, 3); else for (const c of L.buildings()) for (let i = 0; i < 40 && !L.wallsDone(0, c); i++) { const e = L.missingWalls(0, c)[0]; if (!L.addWall(0, e.x + .5 + e.dx / 2, e.z + .5 + e.dz / 2).ok) break; }
+      edits++;
+    };
+    day(sim, { w, each: t => { p.look(t); if (t > next) { next = t + r() * 2.5; edit(); } } }); assert.deepEqual(w.bad.slice(0, 9), [], 'day ' + n); assert.deepEqual(p.stuck.slice(0, 5), [], 'day ' + n); assert.ok(sim.agents.every(a => a.kind !== 'kid' || a.hidden));
+    L.load(JSON.parse(JSON.stringify(L.s))); const min = 450 + r() * 395, two = createSim({ rnd: sown(500 + n) }), v = watcher(two); two.step(.03); day(two, { w: v, min }); assert.deepEqual(v.bad.slice(0, 9), [], `loaded ${n} at ${min}`); dropped.push(w.jumps);
+  } } finally { Math.random = real; } console.log(edits, 'changes in towns, rescues', dropped.join(' '));
+});
+test('a class goes to another house together, the teacher in front, and is there when the lesson begins', () => {
+  town('village'); const sim = createSim({ rnd: sown(311) }), trips = new Map(), alone = []; let led = 0, all = 0, before = 0;
+  day(sim, { each: () => { for (const a of sim.agents) if (a.line && a.tour?.leg === 1 && a.kind === 'kid') { const i = a.early ?? sim.clock.slot, k = a.cls + ':' + i; if (!trips.has(k)) trips.set(k, { c: a.c, i, kids: new Set(), first: sim.clock.min, t: false }); const q = trips.get(k); q.kids.add(a.id); q.t ||= sim.agents.some(o => o.kind === 'teacher' && !o.hidden && (o.line || o.say === 'lead') && Math.hypot(o.x - a.x, o.z - a.z) < 4); } } });
+  const busy = (t, i, c) => !t || L.s.classes.some(o => o !== c && o.plan[i]?.t === t); let could = 0;
+  for (const { c, i, t, first } of trips.values()) { all++; if (t) led++; if (first < 480 + 60 * i) before++; if (!busy(c.plan[i]?.t, i - 1, c) || !busy(c.plan[i - 1]?.t, i, c)) { could++; if (!t) alone.push(c.id + ':' + i); } } // both teachers have another class before or after: then they go by themselves
+  console.log(all, 'lines,', led, 'with a teacher,', could, 'where one is free, not then:', alone.join(' '), ',', before, 'set off before the bell'); assert.ok(all > 3 && [...trips.values()].filter(q => q.kids.size >= 5).length > all * .6 && before > all * .6 && led >= could * .6);
+});
+test('one house: nobody uses the ways between houses', () => { school({ classes: 4 }); const sim = createSim({ rnd: sown(312) }); day(sim, { dt: 1 / 20, each: () => { for (const a of sim.agents) assert.ok(!a.tour && !a.line && !a.far); } }); assert.ok(!L.s.far?.n); });
+test('the toilet in the next house is taken when it is nearer, and the caretaker goes over the yard with the toolbox', () => {
+  town('village'); const sim = createSim({ rnd: sown(313) }), used = [], from = new Map(), was = new Map(), R = c => L.s.rooms.find(r => r.id === c.room), at = r => { const [x, z] = Object.keys(r.cells)[0].split(',').map(Number); return L.buildingAt(x, z); }; let box = 0, done = 0; sim.on('mended', () => done++); const T = L.s.items.filter(o => o.t === 'board'); let next = 40;
+  day(sim, { each: t => { if (t > next && next < 150) { next += 25; const o = T.pop(); if (o && !L.isBroken(o.id)) { snapIt(o); L.callFix(o.id); } } for (const a of sim.agents) { if (a.kind === 'kid' && a.say === 'wc' && was.get(a.id) !== 'wc') from.set(a.id, [a.x, a.z, sim.agents.some(o => o !== a && (o.say === 'wc' || o.say === 'hands'))]); was.set(a.id, a.say); if (a.hand === 'toolbox' && a.tour?.leg === 1 && !a.inside) box++; if (a.kind === 'kid' && a.covered) { const r = L.roomAt(0, Math.floor(a.x), Math.floor(a.z)); if (r?.type === 'wc' && from.has(a.id)) { used.push([at(R(a.c)), r, ...from.get(a.id)]); from.delete(a.id); } } } } });
+  const wcs = L.s.rooms.filter(r => r.type === 'wc'), way = (r, x, z) => { const [X, Z] = Object.keys(r.cells)[0].split(',').map(Number); return Math.hypot(X - x, Z - z); };
+  assert.ok(used.length > 3); assert.ok(used.some(([home, r]) => home !== at(r)), 'in another house');
+  for (const [, r, x, z, others] of used) assert.ok(others || wcs.every(o => way(r, x, z) < way(o, x, z) + 6), 'the nearest, or that one was taken'); // from where the child stood
+  assert.ok(box > 30 && done >= 3, `toolbox ${box}, mended ${done}`);
+});
+test('a village saved at any minute goes on, also with people between the houses', () => {
+  for (const min of [470, 536, 598, 655, 662, 716, 777, 838]) { town(TOWNS[min % 2], { classes: 6 }); const save = JSON.stringify(L.s); L.load(JSON.parse(save)); const sim = createSim({ rnd: sown(320 + min) }), w = watcher(sim), p = punctual(sim); sim.step(.03); day(sim, { w, min, each: p.look }); assert.deepEqual(w.bad.slice(0, 5), [], 'from ' + min); assert.equal(w.jumps, 0); assert.deepEqual(p.stuck, []); }
+});
+test('ten houses take no more time than one', () => {
+  const run = build => { build(); const sim = createSim({ rnd: sown(330) }), ms = []; day(sim, { dt: 1 / 30 }); let done = false; sim.on('dayEnd', () => done = true); sim.startDay(); while (!done) { const t = performance.now(); sim.step(1 / 30); ms.push(performance.now() - t); } ms.sort((a, b) => a - b); return [mean(ms), ms[Math.floor(ms.length * .99)], L.kids() + L.s.teachers.length + L.s.workers.length]; };
+  const one = run(() => school({ classes: 10, tiny: 1 })), ten = run(() => town('village', { classes: 10 })); console.log('step: one house', one.map(v => v.toFixed(2)).join(' '), 'ten houses', ten.map(v => v.toFixed(2)).join(' ')); assert.ok(ten[2] > 90); assert.ok(ten[0] < one[0] * 1.6 + .1 && ten[1] < 3);
 });

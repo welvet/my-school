@@ -76,8 +76,8 @@ export function updateHud(dt) {
   put(right, day + btn('menu', 'round', icon.menu));
   if (clock.on) { const e = right.querySelector('.time'), m = Math.floor(clock.min / 5) * 5, x = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; if (e.textContent !== x) e.textContent = x; }
   // the storeys, drawn as a little house: the roof shows the school from outside
-  const n = s.floors.length, max = s.stairs && L.canFloor(n) && n < L.MAXF ? n + 1 : n; let fl = ''; const sick = L.broken();
-  if (s.stairs) { fl = `<button class="roof ${G.world.view === 'out' ? 'on' : ''}" data-do="view:out"><svg viewBox="0 0 80 40"><path d="M9 34L40 8l31 26z"/></svg></button>`; for (let i = max - 1; i >= 0; i--) fl += `<button class="storey ${G.world.view === i ? 'on' : ''} ${i >= n ? 'new' : ''} ${a[0] === 'view' && a[1] === i ? 'hot' : ''}" data-do="view:${i}">${i + 1}<i>этаж</i>${G.world.view !== i && sick.some(b => b.f === i) ? spanner : ''}</button>`; }
+  const n = s.floors.length, max = n && n < L.MAXF && L.canFloor(n) ? n + 1 : n; let fl = ''; const sick = L.broken();
+  if (max > 1 || L.buildings().length > 1) { fl = `<button class="roof ${G.world.view === 'out' ? 'on' : ''}" data-do="view:out"><svg viewBox="0 0 80 40"><path d="M9 34L40 8l31 26z"/></svg></button>`; for (let i = max - 1; i >= 0; i--) fl += `<button class="storey ${G.world.view === i ? 'on' : ''} ${i >= n ? 'new' : ''} ${a[0] === 'view' && a[1] === i ? 'hot' : ''}" data-do="view:${i}">${i + 1}<i>этаж</i>${G.world.view !== i && sick.some(b => b.f === i) ? spanner : ''}</button>`; }
   put(floors, fl);
   drawShelf(a, T);
   if (G.refit) { G.refit = false; showSchool(); } // now the height of the board is known
@@ -94,11 +94,11 @@ function drawMarks() {
   const f = floorNow(), at = x => G.world.toScreen(x, f * 2.2, 10).px, cell = at(21) - at(20), list = paused() || G.tool || G.world.view === 'out' ? [] : L.s.rooms.filter(r => r.f === f && r.type !== 'stairs' && !(G.tray === 'room' && G.room === r.id)).map(r => {
     const m = missing(r), wide = r.w * cell > 10.5 * rem(); if (m) return [r, 'go:room:' + r.id, pic(m[1]) + `<b>${wide ? 'Что нужно?' : '?'}</b>`, wide ? 'go' : ''];
     if (blocked(r)) return [r, 'go:room:' + r.id, pic('door') + `<b>${wide ? 'Что нужно?' : '?'}</b>`, wide ? 'go' : ''];
-    return L.isHome(r) && !L.classOf(r) && L.unlocked('open') ? [r, 'kids:' + r.id, '<b>Позвать детей</b>', 'hot go'] : null;
+    return L.isHome(r) && !L.classOf(r) && L.unlocked('open') ? [r, 'kids:' + r.id, wide ? '<b>Позвать детей</b>' : who((L.s.queue[0] || {}).look) + '<b>+</b>', wide ? 'hot go' : 'hot call'] : null;
   }).filter(Boolean);
-  const low = tray.getBoundingClientRect().top - 20;
+  const low = tray.getBoundingClientRect().top - 20, side = floors.firstChild && floors.getBoundingClientRect(); // the storey buttons stay free: a mark that would cover them moves down or to the left, whichever is nearer
   put(marks, list.map(([, act, h, c]) => btn(act, 'mark ' + c, h)).join(''));
-  list.forEach(([r], i) => { const q = onWall(r, f, Math.min(r.w, marks.children[i].classList.contains('go') ? 4 : 1)), d = marks.children[i]; d.style.left = q.px + 'px'; d.style.top = (Math.abs(q.px - innerWidth / 2) < innerWidth * .32 ? Math.max(q.py, (G.top || 0) + 2 * rem()) : q.py) + 'px'; d.style.display = q.py > low || G.world.toScreen(r.x + r.w / 2, f * 2.2, r.z + r.h).py < (G.top || 0) + 3 * rem() ? 'none' : ''; });
+  list.forEach(([r], i) => { const q = onWall(r, f, Math.min(r.w, marks.children[i].classList.contains('go') ? 4 : 1)), d = marks.children[i]; d.style.left = q.px + 'px'; d.style.top = (Math.abs(q.px - innerWidth / 2) < innerWidth * .32 ? Math.max(q.py, (G.top || 0) + 2 * rem()) : q.py) + 'px'; if (side) { const w = d.offsetWidth / 2 + 14, h = d.offsetHeight / 2 + 6, y = parseFloat(d.style.top), left = q.px + w - side.left, down = side.bottom + h - y; if (left > 0 && down > 0 && y + h > side.top) d.style[left < down ? 'left' : 'top'] = (left < down ? q.px - left : y + down) + 'px'; } d.style.display = q.py > low || G.world.toScreen(r.x + r.w / 2, f * 2.2, r.z + r.h).py < (G.top || 0) + 3 * rem() ? 'none' : ''; });
 }
 // What was mended after a call says thank you: five coins and a star fly from it to the purse. Seen from another storey they come out of its button.
 function drawThanks() {
