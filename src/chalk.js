@@ -69,6 +69,6 @@ export function drawing(B) {
     const y = 18 + pitch * (i + .5) - k * (tall ? 5.2 : 5.4), r = write(l, k, 28, y, right), step = i ? i + (b.pic ? 1 : 0) : 0, p = part(step); add(r.list, i === 0 && n === 3 && l.endsWith(':') ? 'y' : 'w', p);
     if (r.gap && p === 1) { const g = r.gap; if (!B.ans) add([[[g.x, g.y + 10.6 * g.k], [g.x + g.w, g.y + 10.6 * g.k]]], 'y', 1); else { const t = B.ans === 'wrong' ? b.wrong : b.right, q = g.k * Math.min(1, (g.w / g.k + 1) / width(t)); add(write(t, q, g.x + (g.w - width(t) * q) / 2, g.y + (g.k - q) * 10).list, 'y', B.apart); } }
   });
-  if (b.pic) pic(b.pic, 336, 54, 14.6, part(1)); return out;
+  if (b.pic) { const staff = ['notes', 'staff', 'clef'].includes(b.pic); pic(b.pic, staff ? 358 : 336, staff ? 66 : 54, staff ? 12.2 : 14.6, part(1)); } return out; // the lines of a staff begin at the very edge of the picture: keep them off the words
 }
 export const capHeight = b => { const right = gapOf(b); return 10 * Math.min(SIZE[b.lines.length], (b.pic ? 296 : 456) / Math.max(...b.lines.map(l => width(l, right)))); };

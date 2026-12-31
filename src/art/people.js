@@ -1,6 +1,6 @@
 // All people in a few draw calls. A texture holds one matrix and one colour for each part of each person. Parts are sorted
-// into groups (body, one per hair, clothes, tools): a person is only drawn in the groups they use. Aim: a child 1500 triangles,
-// a grown-up 1700. A part of a group that this person does not use gets a zero matrix and vanishes.
+// into groups (body, one per hair, clothes, tools): a person is only drawn in the groups they use. Aim: a child 1300 triangles,
+// a grown-up 1700, half of that seen from afar. A part of a group that this person does not use gets a zero matrix and vanishes.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, pillow, without, soften, contactShadows } from './kit.js';
@@ -30,7 +30,8 @@ const bow = (k, r, th, x, y, color, from, len, o = {}) => stick(k, new THREE.Rin
 // Hair, hats: one fat shell around the head. edge(x, z): how far down it comes, -1..1. At its edge it dives under the skin
 const line = (front, side = -.12, back = -.62) => (x, z) => { const f = typeof front === 'function' ? front(x) : front; return z > .25 ? f : z > -.35 ? side + (f - side) * clamp((z + .05) / .3) : back + (side - back) * clamp((z + .75) / .4); };
 // hem: a hat, its edge stands off the hair. Its rows follow the hairline, so the edge is smooth with few triangles. from -1: grows up from the chin, that is a beard
-function shell(k, edge, { fat = 1.1, sx = 16, sy = 5, bump, color = W, dome = 0, from = 1, hem } = {}) {
+function shell(k, edge, { fat = 1.1, sx = 16, sy = 4, bump, color = W, dome = 0, from = 1, hem } = {}) {
+  sx = few(sx, 9); sy = few(sy, 3);
   const pos = [0, from * HH / 2 * fat * (1 + dome), 0], idx = [], on = (a, f) => { const x = sin(a) * sin(f), y = cos(f) * from, z = cos(a) * sin(f), q = 1 / (abs(x) ** HP + abs(y) ** HP + abs(z) ** HP) ** (1 / HP); return [x * q, y * q, z * q]; };
   for (let j = 1; j <= sy + 1; j++) for (let i = 0; i < sx; i++) { const a = i / sx * TAU; let lo = 0, hi = PI; for (let n = 0; n < 14; n++) { const m = (lo + hi) / 2, [x, y, z] = on(a, m); (y - edge(x, z)) * from > 0 ? lo = m : hi = m; }
     const last = j > sy, [x, y, z] = on(a, last && !hem ? min(lo + .1, PI) : lo * j / sy), q = last ? hem ? 1.08 : .95 : (j === sy && !hem ? 1 + (fat - 1) * .75 : fat) + (bump ? bump(x, y, z) : 0); pos.push(x * q * HW / 2, y * q * HH / 2 * (1 + dome * max(0, y)), z * q * HD / 2);
@@ -39,23 +40,26 @@ function shell(k, edge, { fat = 1.1, sx = 16, sy = 5, bump, color = W, dome = 0,
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); k.add(g, color, 0, HY, 0);
 }
 // Turned piece: points are [radius, y] from top to bottom
-const limb = (k, pts, seg, color = W, o = {}) => k.add(new THREE.LatheGeometry(pts.slice().reverse().map(p => new THREE.Vector2(...p)), seg), color, o.x || 0, o.y || 0, o.z || 0, o);
-const pill = (k, w, h, d, x, y, z, color = W, o = {}) => k.add(pillow(w, h, d, o.p || 2.6, o.sx || 8, o.sy || 5), color, x, y, z, o);
+let FAR = false, TS = 12; // FAR: building the simple figures for the distant view. TS: sides of the body; what lies on it has the same, or the body would stick through
+const few = (n, least) => FAR ? max(least, Math.round(n * .62)) : n;
+const limb = (k, pts, seg, color = W, o = {}) => k.add(new THREE.LatheGeometry(pts.slice().reverse().map(p => new THREE.Vector2(...p)), seg === TS ? seg : few(seg, 5)), color, o.x || 0, o.y || 0, o.z || 0, o);
+const pill = (k, w, h, d, x, y, z, color = W, o = {}) => k.add(o.cut ? without(pillow(w, h, d, o.p || 2.6, few(o.sx || 8, 4), few(o.sy || 5, 3)), o.cut) : pillow(w, h, d, o.p || 2.6, few(o.sx || 8, 4), few(o.sy || 5, 3)), color, x, y, z, o);
 const flat = (k, w, h, d, x, y, z, color = W, o = {}) => k.add(new THREE.BoxGeometry(w, h, d), color, x, y, z, o);
 // The body is a pear. trunk(y): its radius; from front to back it is .8 of that
 const TRUNK = [[.05, .34], [.1, .315], [.122, .25], [.142, .14], [.15, .05], [.146, -.02], [.11, -.055]], DEEP = .82;
 const trunk = y => { for (let i = 1; i < TRUNK.length; i++) if (y >= TRUNK[i][1]) { const [a, p] = TRUNK[i - 1], [b, q] = TRUNK[i]; return a + (b - a) * clamp((p - y) / (p - q)); } return .11; };
-const TS = 12; // sides of the body; what lies on it has the same, or the body would stick through
-const around = (k, hi, lo, fat, color = W, sides = TS, wide = 0) => k.add(new THREE.LatheGeometry([lo, ...TRUNK.map(t => t[1]).filter(y => y > lo + .01 && y < hi - .01).reverse(), hi].map(y => new THREE.Vector2(trunk(y) + fat + wide * clamp(-y * 5 + .4), y)), sides, sides < TS ? -sides / TS * PI : 0, sides / TS * TAU), color, 0, 0, 0, { s: [1, 1, DEEP] });
+const around = (k, hi, lo, fat, color = W, part = 12, wide = 0) => k.add(new THREE.LatheGeometry([lo, ...TRUNK.map(t => t[1]).filter(y => y > lo + .01 && y < hi - .01).reverse(), hi].map(y => new THREE.Vector2(trunk(y) + fat + (FAR ? .005 : 0) + wide * clamp(-y * 5 + .4), y)), Math.ceil(part * TS / 12), part < 12 ? -part / 12 * PI : 0, part / 12 * TAU), color, 0, 0, 0, { s: [1, 1, DEEP] }); // part: how many twelfths of the way round
 const front = (y, x = 0) => sqrtZ(trunk(y) + .004, x), sqrtZ = (r, x) => Math.sqrt(max(0, r * r - x * x)) * DEEP;
+// A ring around the neck or head: without its inside, which nobody sees
+const outer = g => { const R = g.parameters.radius, r = g.parameters.tube; return without(g, (x, y) => Math.hypot(x, y) < R - r * .2); };
 const PARTS = {
-  torso(k) { limb(k, TRUNK, TS, W, { s: [1, 1, DEEP] }); },
-  pelvis(k) { pill(k, .285, .13, .235, 0, -.02, 0, W, { sx: 8, sy: 4 }); },
+  torso(k) { limb(k, TRUNK.slice(1, -1), TS, W, { s: [1, 1, DEEP] }); },
+  pelvis(k) { pill(k, .285, .13, .235, 0, -.02, 0, W, { sx: 8, sy: 4, cut: (x, y) => y > .02 }); },
   armL: sleeve, armR: sleeve, foreL: fore, foreR: fore, handL: hand, handR: hand,
   thighL: thigh, thighR: thigh, shinL: shin, shinR: shin, shoeL: shoe, shoeR: shoe,
   head(k) {
-    k.add(without(pillow(HW, HH, HD, HP, 16, 10), (x, y, z) => y > HH * .4 || z < -HD * .2 && y > -HH * .1), W, 0, HY, 0);
-    for (const s of SS) { pill(k, .05, .085, .07, s * HW * .5, HY - .03, -.01, tint(1, .93, .9), { sx: 5, sy: 4 }); k.at(0, HY, 0, 0, () => oval(k, .036, .024, s * .12, -.058, tint(1, .7, .64), .003, { n: 8 })); } pill(k, .046, .036, .03, 0, HY - .036, .186, tint(.96, .82, .78), { sx: 5, sy: 4 }); },
+    k.add(without(pillow(HW, HH, HD, HP, few(16, 12), few(10, 7)), (x, y, z) => y > HH * .4 || z < -HD * .2 && y > -HH * .1), W, 0, HY, 0);
+    for (const s of SS) { pill(k, .05, .085, .07, s * HW * .5, HY - .03, -.01, tint(1, .93, .9), { sx: 5, sy: 4, cut: x => x * s < -.004 }); k.at(0, HY, 0, 0, () => oval(k, .036, .024, s * .12, -.058, tint(1, .7, .64), .003, { n: 8 })); } pill(k, .046, .036, .03, 0, HY - .036, .186, tint(.96, .82, .78), { sx: 6, sy: 4, cut: (x, y, z) => z < -.002 }); },
   eyes(k) { k.at(0, 0, 0, 0, () => { for (const s of SS) { oval(k, .026, .041, s * .077, 0, C.rubber, .004, { n: 11 }); oval(k, .0095, .0115, s * .077 + .009, .017, W, .007, { n: 6 }); } }); },
   shut(k) { for (const s of SS) bow(k, .03, .0075, s * .077, .01, C.rubber, PI * 1.08, PI * .84); },
   glad(k) { for (const s of SS) bow(k, .031, .0085, s * .077, -.018, C.rubber, PI * .06, PI * .88); },
@@ -73,14 +77,14 @@ const PARTS = {
   long(k) { shell(k, line(x => .5 - .22 * clamp(-x), -.7, -.95), { fat: 1.11 }); pill(k, .43, .4, .15, 0, .1, -.13, W, { p: 3, sx: 10, sy: 6 }); },
   bob(k) { shell(k, line(.36, -.9, -.96), { fat: 1.16, sx: 20, sy: 6 }); },
   parted(k) { shell(k, line(x => .74 - abs(x - .1) * .62, -.18, -.66)); },
-  curls(k) { shell(k, line(.5, -.1, -.62), { fat: 1.24, sx: 20, sy: 7, bump: (x, y, z) => .055 * sin(x * 6.5 + 1) * cos(z * 6.5) + .05 * sin(y * 7 + x * 3) }); },
+  curls(k) { shell(k, line(.5, -.1, -.62), { fat: 1.24, sx: 18, sy: 6, bump: (x, y, z) => .055 * sin(x * 6.5 + 1) * cos(z * 6.5) + .05 * sin(y * 7 + x * 3) }); },
   tail(k) { limb(k, [[0, .03], [.052, -.005], [.07, -.07], [.056, -.17], [0, -.26]], 8); },
   pigs(k) { for (const s of SS) k.at(s * .235, HY + .03, -.05, 0, () => limb(k, [[0, .05], [.055, .01], [.066, -.05], [.045, -.12], [0, -.165]], 8, W, { rz: s * .32 })); },
-  buns(k) { for (const s of SS) k.ball(.08, s * .135, HY + .2, -.04, W, { seg: 9 }); }, bun(k) { k.ball(.088, 0, HY + .17, -.16, W, { seg: 10 }); },
+  buns(k) { for (const s of SS) k.ball(.08, s * .135, HY + .2, -.04, W, { seg: 7 }); }, bun(k) { k.ball(.088, 0, HY + .17, -.16, W, { seg: 8 }); },
   tie(k) { k.ball(.045, 0, .02, 0, W, { seg: 7 }); }, ties(k) { for (const s of SS) k.ball(.04, s * .213, HY + .085, -.05, W, { seg: 7 }); },
   band(k) { const g = new THREE.TorusGeometry(1, .16, 4, 12, PI * 1.02), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), l = Math.hypot(x, y), a = x / l, b = y / l, q = 1 / (abs(a) ** HP + abs(b) ** HP) ** (1 / HP), r = 1.115 + (l - 1) * .3; P.setXYZ(i, a * q * r * HW / 2, b * q * r * HH / 2, P.getZ(i) * .2); } g.computeVertexNormals(); k.add(g, W, 0, HY, .035, { rx: -.12 }); },
   beard(k) { shell(k, (x, z) => z > -.1 ? min(.02, -.74 + .95 * abs(x) ** 1.8) : -.9, { from: -1, sy: 4, fat: 1.11 }); },
-  moustache(k) { for (const s of SS) pill(k, .085, .036, .04, s * .037, HY - .058, .186, tint(.86), { rz: -s * .24, sx: 7, sy: 5 }); },
+  moustache(k) { for (const s of SS) pill(k, .085, .036, .04, s * .037, HY - .058, .186, tint(.86), { rz: -s * .24, sx: 7, sy: 4 }); },
   /* clothes. What lies on the body is a little fatter than the body */
   skirt(k) { limb(k, [[.13, .045], [.16, 0], [.215, -.115], [.2, -.135]], 12, W, { s: [1, 1, .86] }); },
   stripe(k) { around(k, .235, .185, .005); around(k, .135, .085, .005); },
@@ -88,15 +92,16 @@ const PARTS = {
   bib(k) { around(k, .2, -.02, .007, W, 4); around(k, .06, -.045, .007); for (const s of SS) { flat(k, .034, .17, .014, s * .066, .255, front(.25, .05) - .005, W, { rx: -.24, rz: s * .1 }); flat(k, .034, .2, .014, s * .066, .24, -front(.2, .05) + .004, W, { rx: .14 }); k.ball(.016, s * .066, .187, front(.187, .066) + .012, C.yellow, { seg: 4 }); } },
   badge(k) { for (const s of SS) flat(k, .014, .15, .004, s * .026, .25, front(.25) - .002, C.flagBlue, { rz: -s * .3, rx: -.24 }); flat(k, .066, .08, .008, 0, .15, front(.15) + .008, C.white, { rx: -.1 }); flat(k, .036, .03, .004, 0, .16, front(.15) + .014, C.metalDark, { rx: -.1 }); },
   apron(k) { around(k, .22, -.155, .01, W, 6, .07); around(k, .085, .045, .013, tint(.86)); flat(k, .1, .06, .012, 0, -.05, .17, tint(.86), { rx: -.2 }); for (const s of SS) flat(k, .026, .13, .012, s * .07, .275, front(.27, .05) - .005, W, { rx: -.3, rz: s * .12 }); },
-  hat(k) { shell(k, line(.68, .56, .42), { fat: 1.21, sx: 12, sy: 3, hem: 1 }); const g = pillow(.47, .27, .44, 2.2, 15, 7), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), q = 1 + .1 * cos(Math.atan2(z, x) * 5) * clamp(Math.hypot(x, z) * 8); P.setXYZ(i, x * q, y, z * q); } g.computeVertexNormals(); k.add(g, W, 0, HY + .27, -.03); },
-  kerchief(k) { shell(k, line(.52, .06, -.4), { fat: 1.22, sx: 14, hem: 1 }); for (const s of SS) pill(k, .1, .05, .05, s * .045, HY - .04, -.225, tint(.88), { rz: s * .7, sx: 6, sy: 4 }); for (const [x, y] of [[-.11, .118], [0, .134], [.11, .118], [-.055, .155], [.055, .155]]) k.ball(.014, x, HY + y + .042, HD * .5 * (y > .15 ? .81 : 1.04), C.white, { seg: 4 }); },
+  hat(k) { shell(k, line(.68, .56, .42), { fat: 1.21, sx: 12, sy: 3, hem: 1 }); const g = pillow(.47, .27, .44, 2.2, few(15, 10), few(6, 4)), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), q = 1 + .1 * cos(Math.atan2(z, x) * 5) * clamp(Math.hypot(x, z) * 8); P.setXYZ(i, x * q, y, z * q); } g.computeVertexNormals(); k.add(g, W, 0, HY + .27, -.03); },
+  kerchief(k) { shell(k, line(.52, .06, -.4), { fat: 1.22, sx: 14, sy: 4, hem: 1 }); for (const s of SS) pill(k, .1, .05, .05, s * .045, HY - .04, -.225, tint(.88), { rz: s * .7, sx: 6, sy: 4 }); for (const [x, y] of [[-.11, .118], [0, .134], [.11, .118], [-.055, .155], [.055, .155]]) k.add(new THREE.CircleGeometry(.017, 6), C.white, x, HY + y + .042, HD * .5 * (y > .15 ? .81 : 1.04) + .014, { rx: y > .15 ? -1 : -.55, ry: x * 1.5 }); },
   glasses(k) { for (const s of SS) { k.at(0, HY, 0, 0, () => bow(k, .054, .008, s * .077, 0, W, 0, TAU, { n: 12, lift: .013 })); flat(k, .012, .014, .15, s * .196, HY, .07); } k.at(0, HY, 0, 0, () => stick(k, new THREE.PlaneGeometry(.05, .014, 2), W, 0, .004, .014)); },
   bag(k) { pill(k, .27, .3, .17, 0, .16, -.185, W, { p: 3.4, sx: 10, sy: 6 }); pill(k, .2, .13, .07, 0, .105, -.265, tint(.8), { p: 3.4, sx: 8, sy: 5 }); for (const s of SS) flat(k, .038, .25, .012, s * .092, .205, front(.2, .092) + .002, tint(.72), { rx: -.16, rz: s * .2 }); },
   /* grown-ups in their coats, the head teacher's suit, bicycle and stroller */
   coat(k) { limb(k, [[.12, .1], [.162, .05], [.215, -.16], [.2, -.185]], 12, W, { s: [1, 1, .86] }); },
   front(k) { flat(k, .018, .28, .012, 0, .14, front(.1) + .004, tint(.7), { rx: -.1 }); for (const y of [.07, .155, .235]) k.ball(.02, .042, y, front(y, .042) + .004, tint(.45), { seg: 5 }); },
-  scarf(k) { k.ring(.105, .043, 0, .325, .005, W, { rx: PI / 2 + .1, seg: 5, n: 11 }); pill(k, .08, .2, .05, .055, .235, front(.24, .05) + .02, tint(.86), { rz: .12, rx: -.2, sx: 7, sy: 5 }); },
-  beanie(k) { shell(k, line(.56, .32, .05), { fat: 1.22, dome: .16, sx: 14, sy: 4, hem: 1 }); k.add(new THREE.TorusGeometry(1, .15, 5, 13), tint(.84), 0, HY + .098, -.004, { rx: PI / 2 - .09, s: [.232, .21, .2] }); k.ball(.062, 0, HY + .285, -.01, C.white, { seg: 7 }); },
+  scarf(k) { k.add(outer(new THREE.TorusGeometry(.105, .043, 5, few(12, 8))), W, 0, .325, .005, { rx: PI / 2 + .1 }); pill(k, .08, .2, .05, .055, .235, front(.24, .05) + .02, tint(.86), { rz: .12, rx: -.2, sx: 7, sy: 5 }); },
+  beanie(k) { shell(k, line(.6, .36, .1), { fat: 1.17, dome: .3, sx: 14, hem: 1 }); },
+  cuff(k) { k.add(outer(new THREE.TorusGeometry(1, .15, 6, few(14, 9))), W, 0, HY + .1, -.006, { rx: PI / 2 - .09, s: [.219, .2, .29] }); }, pom(k) { k.ball(.078, 0, HY + .325, -.02, W, { seg: 7 }); },
   helmet(k) { shell(k, line(.38, .1, -.2), { fat: 1.24, dome: .04, sx: 14, sy: 4, hem: 1 }); for (const s of [-1, 0, 1]) pill(k, .035, .02, .24, s * .08, HY + .243 - abs(s) * .008, -.01, tint(.6), { sx: 5, sy: 4 }); },
   suit(k) { const z = front(.25); k.add(new THREE.CircleGeometry(.1, 3), C.white, 0, .255, z + .003, { rz: -PI / 2, s: [1.05, .62, 1], rx: -.22 }); pill(k, .046, .15, .024, 0, .215, front(.215) + .008, C.red, { rx: -.16, sx: 6, sy: 5 }); for (const s of SS) flat(k, .034, .16, .014, s * .058, .24, front(.24, .05) + .004, tint(1.5), { rz: -s * .34, rx: -.2 }); },
   racket(k) { k.bar([0, 0, -.05], [0, 0, .16], .02, C.dark, { own: 1, seg: 6 }); k.ring(.105, .016, 0, 0, .26, C.red, { rx: PI / 2, seg: 5, n: 14, s: [.85, 1, 1] }); for (const q of [-.04, 0, .04]) { flat(k, .005, .005, .19, q, 0, .26, C.white); flat(k, .16, .005, .005, 0, 0, .26 + q, C.white); } },
@@ -120,24 +125,33 @@ const PARTS = {
 };
 function sleeve(k) { limb(k, [[0, .055], [.043, .036], [.054, -.01], [.054, -.14], [0, -.145]], 7); }
 function fore(k) { limb(k, [[.03, .03], [.036, .0], [.034, -.12]], 7); }
-function hand(k) { pill(k, .1, .115, .095, 0, -.15, .004, W, { p: 2.2, sx: 7, sy: 5 }); }
+function hand(k) { pill(k, .1, .115, .095, 0, -.15, .004, W, { p: 2.2, sx: 7, sy: 4 }); }
 function thigh(k) { limb(k, [[0, .06], [.062, .02], [.064, -.2], [0, -.225]], 7); } // .2 long, stretched to the leg
 function shin(k) { limb(k, [[0, .045], [.055, .012], [.054, -.18]], 7); } // .16 long
-function shoe(k) { pill(k, .13, .108, .2, 0, .05, .034, W, { p: 2.6, sx: 8, sy: 5 }); }
-function brow(k) { pill(k, .066, .021, .024, 0, 0, 0, tint(.72), { p: 2.2, sx: 6, sy: 4 }); }
+function shoe(k) { pill(k, .13, .108, .2, 0, .05, .034, W, { p: 2.6, sx: 8, sy: 5, cut: (x, y) => y < -.03 }); }
+function brow(k) { pill(k, .066, .021, .024, 0, 0, 0, tint(.72), { p: 2.2, sx: 6, sy: 4, cut: (x, y, z) => z < -.002 }); }
 const NAMES = Object.keys(PARTS), NB = NAMES.length, ID = Object.fromEntries(NAMES.map((n, i) => [n, i])), ROW = NB * 4;
 // What is drawn together. The first group is everybody's body. flat: too small or too close to the body to need a shadow
 const GROUPS = [
-  { parts: 'torso pelvis armL armR foreL foreR handL handR thighL thighR shinL shinR shoeL shoeR head' }, { parts: 'eyes shut glad browL browR smile grin sad laugh oh', flat: 1 },
-  ...'quiff crew bowl side long bob curls'.split(' ').map(parts => ({ parts })), { parts: 'parted' }, { parts: 'tail tie' }, { parts: 'pigs ties' }, { parts: 'buns' }, { parts: 'bun' }, { parts: 'beard' }, { parts: 'moustache band', flat: 1 },
-  { parts: 'skirt' }, { parts: 'stripe star', flat: 1 }, { parts: 'bib', flat: 1 }, { parts: 'badge glasses', flat: 1 }, { parts: 'bag' }, { parts: 'apron' }, { parts: 'hat' }, { parts: 'kerchief' }, { parts: 'coat front' }, { parts: 'scarf' }, { parts: 'beanie' }, { parts: 'helmet' }, { parts: 'suit', flat: 1 }, { parts: 'racket' },
+  { parts: 'torso pelvis armL armR foreL foreR handL handR thighL thighR shinL shinR shoeL shoeR head' }, { parts: 'eyes browL browR', flat: 1 }, { parts: 'shut glad', flat: 1 }, { parts: 'smile grin sad', flat: 1 }, { parts: 'laugh oh', flat: 1 },
+  ...'quiff crew bowl side long bob curls'.split(' ').map(parts => ({ parts })), { parts: 'parted' }, { parts: 'tail tie' }, { parts: 'pigs ties' }, { parts: 'buns' }, { parts: 'bun' }, { parts: 'beard' }, { parts: 'moustache', flat: 1 }, { parts: 'band', flat: 1 },
+  { parts: 'skirt' }, { parts: 'stripe star', flat: 1 }, { parts: 'bib', flat: 1 }, { parts: 'badge glasses', flat: 1 }, { parts: 'bag' }, { parts: 'apron' }, { parts: 'hat' }, { parts: 'kerchief' }, { parts: 'coat front' }, { parts: 'scarf' }, { parts: 'beanie cuff pom' }, { parts: 'helmet' }, { parts: 'suit', flat: 1 }, { parts: 'racket' },
   { parts: 'bike bikeRest wheelF wheelB' }, { parts: 'pram pramRest' }, { parts: 'pencil chalk spoon brush' }, { parts: 'bread tray meal plane' }, { parts: 'ladle hammer pointer spade' }, { parts: 'sponge plate mop' },
 ].map(g => ({ ...g, parts: g.parts.split(' ') })), GROUP = NAMES.map(n => GROUPS.findIndex(g => g.parts.includes(n)));
 function solid(g) { // triangles without area cost time and show nothing
   const p = g.attributes.position, A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), I = g.index.array, keep = [];
   for (let i = 0; i < I.length; i += 3) { A.fromBufferAttribute(p, I[i]); B.fromBufferAttribute(p, I[i + 1]).sub(A); D.fromBufferAttribute(p, I[i + 2]).sub(A); if (B.cross(D).lengthSq() > 1e-16) keep.push(I[i], I[i + 1], I[i + 2]); } g.setIndex(keep); return g;
 }
-let shared; const geometries = () => shared ??= GROUPS.map(G => solid(mergeVertices(mergeGeometries(G.parts.map(n => { const k = new Kit(); PARTS[n](k); const g = k.build(0); g.setAttribute('bone', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(ID[n]), 1)); return g; })))));
+// Lies on the head or the body: what is wholly under the skin (or under the cap of hair) is left out
+const inHead = top => (x, y, z) => { y -= HY; const q = (abs(x / HW * 2) ** HP + abs(y / HH * 2) ** HP + abs(z / HD * 2) ** HP) ** (1 / HP); return q < (top && y > HH * .33 ? 1.05 : .97); };
+const inBody = (x, y, z) => y < .3 && y > -.02 && Math.hypot(x, z / DEEP) < trunk(y) - .004;
+function bare(g, n) {
+  const test = ONTOP.has(n) ? inHead(HAIRY.has(n)) : LAID.has(n) ? inBody : null; if (!test) return g; const p = g.attributes.position, I = g.index ? g.index.array : [...Array(p.count).keys()], keep = [], hid = i => test(p.getX(i), p.getY(i), p.getZ(i));
+  for (let i = 0; i < I.length; i += 3) if (!(hid(I[i]) && hid(I[i + 1]) && hid(I[i + 2]))) keep.push(I[i], I[i + 1], I[i + 2]); g.setIndex(keep); return g;
+}
+const set_ = t => new Set(t.split(' ')), HAIRY = set_('quiff crew side'), ONTOP = set_('quiff crew bowl side long bob parted curls pigs buns bun ties moustache hat kerchief beanie cuff helmet'), LAID = set_('bag front badge suit bib scarf');
+// Two sets of figures, near and far
+const shared = []; const geometries = far => shared[+far] ??= (FAR = far, TS = far ? 8 : 12, GROUPS).map(G => solid(mergeVertices(mergeGeometries(G.parts.map(n => { const k = new Kit(); PARTS[n](k); const g = bare(k.build(0), n); g.setAttribute('bone', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(ID[n]), 1)); return g; })))));
 
 /* ---------- poses ---------- */
 // lift dx dz: whole body. pitch roll yaw: body around the hips. t*: chest, h*: head (hp > 0 looks down).
@@ -186,6 +200,7 @@ const A = {
     p.pitch = .32; p.hp = -.4; p.lift = -.035 - abs(k) * .01; p.Lf = .5 - max(0, k) * 1.05; p.Rf = .5 - max(0, -k) * 1.05; p.Lk = .62 - max(0, k) * .3; p.Rk = .62 - max(0, -k) * .3; p.Lo = max(0, k) * .45; p.Ro = max(0, -k) * .45; p.roll = k * .1; p.ty = -k * .2; if (floor(q * 5) % 2) { p.lf = p.rf = -.55; p.le = p.re = .5; p.lt = p.rt = -.45; } else { p.lf = k * .9; p.rf = -k * .9; p.lo = p.ro = .35; p.le = p.re = .5; } },
   straight(p, t, a, q, s) { p.tp = -.06; p.hp = -.16; p.lf = p.rf = 1.02; p.le = p.re = .72; p.lt = p.rt = .5; p.Lk = p.Rk = 1.5; p.Lf = p.Rf = 1.5; p.Lo = p.Ro = 0; p.hy = sin(t * .7 + q) * .1; if (!s.on) { p.Lf = p.Rf = p.Lk = p.Rk = 0; p.lf = p.rf = 0; p.le = p.re = .05; p.lo = p.ro = .04; p.lt = p.rt = 0; } p.lift += .012; },
   // two people face to face, .34 apart: the big one bends down, the small one reaches up
+  bow(p, t, a, q, s) { const b = sin(clamp(s.age) * PI) ** .7; p.tp = b * .95; p.hp = -.1 + b * .4; p.dz = -b * .07; p.Lf = p.Rf = -b * .06; p.lf = p.rf = .06 + b * .55; p.lo = p.ro = .1; p.le = p.re = .06; },
   hug(p, t, a, q, s) { const sq = sin(t * 5) * .04; if (a.kind === 'kid') { p.lf = p.rf = 2.05 + sq; p.lt = p.rt = .35; p.le = p.re = .35; p.lift = .03 + abs(sin(t * 5)) * .02; p.hp = -.25; p.hr = .42; p.tr = .1; } else { p.tp = .42; p.lift = -.13; p.Lf = p.Rf = .85; p.Lk = p.Rk = 1.5; p.dz = -.15; p.lf = p.rf = .95 + sq; p.lt = p.rt = .62; p.le = p.re = .55; p.hp = .05; p.hr = -.42; p.tr = -.12; } p.eye = 0; p.roll = sin(t * 2.5) * .04; },
   ride(p, t, a, q, s) { const w = s.stride * .55, L = (d, c) => { const y = .27 + cos(c) * .075, z = -.03 + sin(c) * .075, hy = HIP + p.lift, S = HIP - LEG - .02, dy = hy - y - .15, dz = z + .16 - .03, D = min(LEG + S - .005, Math.hypot(dy, dz)), k = Math.acos(clamp((D * D - LEG * LEG - S * S) / (2 * LEG * S), -1, 1)); p[d + 'k'] = k; p[d + 'f'] = Math.atan2(dz, dy) + k * .5; p[d + 'o'] = .03; }; p.lift = .69 - HIP; p.dz = -.16; L('L', w); L('R', w + PI); p.tp = .3; p.lf = p.rf = 1.02; p.le = p.re = .08; p.lt = p.rt = .04; p.lo = p.ro = .04; p.hp = -.3; p.long = .22; p.open = .2; },
   passenger(p, t, a, q, s) { p.lift = .05 - HIP; p.Lf = p.Rf = 1.1; p.Lo = p.Ro = .5; p.Lk = p.Rk = .75 + sin(t * 3 + q) * .1; p.lf = p.rf = 1.3; p.le = p.re = .4; p.lt = p.rt = .15; p.hy = sin(t * .9 + q) * .7; p.hp = -.15; p.open = .5; },
@@ -222,20 +237,21 @@ function colours(a) {
   const L = a.look || {}, t = person(L, roleOf(a)), kid = t.kid, winter = !!a.winter, coat = t.role === 'parent' || winter, c = {}, set = (v, ...n) => n.forEach(k => c[ID[k]] = lin(v)), on = [];
   const wear = (cond, ...n) => { if (cond) on.push(...n); }, skirt = L.skirt && !t.boss && !t.bib && !t.apron, legs = ['thighL', 'thighR', 'shinL', 'shinR'];
   set(L.skin || SKIN, 'head', 'foreL', 'foreR', 'handL', 'handR'); set(t.hairColor, 'quiff', 'crew', 'bowl', 'side', 'long', 'bob', 'parted', 'curls', 'tail', 'pigs', 'buns', 'bun', 'beard', 'moustache', 'browL', 'browR');
-  set(t.hat ? C.white : L.shirt || C.blue, 'torso', 'armL', 'armR'); set(L.pants || C.dark, 'pelvis', 'skirt', 'bib', ...legs); set(C.dark, 'glasses', 'suit'); set(C.white, 'stripe', 'apron', 'hat'); set(t.star, 'star'); set(t.bag, 'bag', 'band', 'tie', 'ties', 'bike', 'pram'); set(kid ? t.shoe : t.boss ? C.rubber : C.woodDark, 'shoeL', 'shoeR'); set(C.flagYellow, 'helmet'); set(t.warm, 'scarf', 'beanie'); set(t.coat, 'coat', 'front');
+  set(t.hat ? C.white : L.shirt || C.blue, 'torso', 'armL', 'armR'); set(L.pants || C.dark, 'pelvis', 'skirt', 'bib', ...legs); set(C.dark, 'glasses', 'suit'); set(C.white, 'stripe', 'apron', 'hat'); set(t.star, 'star'); set(t.bag, 'bag', 'band', 'tie', 'ties', 'bike', 'pram'); set(kid ? t.shoe : t.boss ? C.rubber : C.woodDark, 'shoeL', 'shoeR'); set(C.flagYellow, 'helmet'); set(t.warm, 'scarf', 'beanie'); set(t.cuff, 'cuff'); set(C.white, 'pom'); set(t.coat, 'coat', 'front');
   if (L.shirt === '#ffffff' || L.shirt === C.white) set(C.red, 'stripe'); if (skirt) set(t.alt ? L.skin : C.white, ...legs); else if (kid && t.alt && !winter && t.top !== 'bib') set(L.skin, 'shinL', 'shinR'); // shorts
   if (!kid && (t.alt || t.hat)) set(t.hat ? C.white : L.shirt, 'foreL', 'foreR'); if (t.role === 'washer') set(C.yellow, 'foreL', 'foreR', 'handL', 'handR'); if (t.kerchief) set(t.role === 'cleaner' ? C.orange : C.yellow, 'kerchief'); if (t.hat) set(C.red, 'scarf');
   if (t.boss) set(C.dark, 'torso', 'armL', 'armR', 'foreL', 'foreR', 'pelvis', ...legs); if (coat) set(t.coat, 'torso', 'armL', 'armR', 'foreL', 'foreR', 'pelvis'); if (winter) set(t.warm, 'handL', 'handR');
   for (const k of ['suit', 'badge']) c[ID[k]] = [1, 1, 1];
   const warm = t.beanie || winter && !t.hat, bare = !warm && !t.kerchief && !a.helmet && !t.hat; on.push(...GROUPS[0].parts, 'browL', 'browR');
-  if (t.hair === 'tail') on.push('parted', 'tail', 'tie'); else if (t.hair === 'bun') { on.push('parted'); wear(!t.kerchief, 'bun'); } else if (t.hair === 'pigs') on.push('parted', 'pigs', 'ties'); else if (t.hair === 'buns') { on.push('parted'); wear(bare, 'buns', ); } else on.push(bare || t.hair === 'long' || t.hair === 'bob' ? t.hair : 'crew');
-  wear(t.beard, 'beard', 'moustache'); wear(t.moustache, 'moustache'); wear(t.glasses, 'glasses'); wear(t.band && bare, 'band'); wear(coat, 'coat', 'front'); wear(t.scarf || winter || t.hat, 'scarf'); wear(warm && !a.helmet, 'beanie'); wear(t.boss && !winter, 'suit'); wear(a.helmet, 'helmet');
+  if (t.hair === 'tail') on.push('parted', 'tail', 'tie'); else if (t.hair === 'bun') { on.push('parted'); wear(bare, 'bun'); } else if (t.hair === 'pigs') on.push('parted', 'pigs', 'ties'); else if (t.hair === 'buns') { on.push('parted'); wear(bare, 'buns', ); } else on.push(bare || t.hair === 'long' || t.hair === 'bob' ? t.hair : 'crew');
+  wear(t.beard, 'beard', 'moustache'); wear(t.moustache, 'moustache'); wear(t.glasses, 'glasses'); wear(t.band && bare, 'band'); wear(coat, 'coat', 'front'); wear(t.scarf || winter || t.hat, 'scarf'); wear(warm && !a.helmet, 'beanie', 'cuff', 'pom'); wear(t.boss && !winter, 'suit'); wear(a.helmet, 'helmet');
   wear((a.apron || t.apron) && !winter, 'apron'); wear(t.hat, 'hat'); wear(t.kerchief && !warm, 'kerchief'); wear(skirt && !coat, 'skirt'); wear(t.role === 'teacher' && !coat, 'badge'); wear(t.bib && !coat, 'bib'); wear(t.top && !coat && !a.apron, t.top);
   return { c, on: new Set(on.map(n => ID[n])), kid, warm: winter };
 }
 
-const TILT = .22, trunkM = new THREE.Matrix4(), shinM = new THREE.Matrix4(), ONBODY = ['torso', 'stripe', 'star', 'bib', 'apron', 'badge', 'suit', 'front', 'scarf'].map(n => ID[n]), ONHEAD = ['head', 'quiff', 'crew', 'bowl', 'side', 'long', 'bob', 'parted', 'curls', 'pigs', 'buns', 'bun', 'ties', 'band', 'beard', 'moustache', 'glasses', 'hat', 'kerchief', 'beanie', 'helmet'].map(n => ID[n]);
+const TILT = .22, trunkM = new THREE.Matrix4(), shinM = new THREE.Matrix4(), ONBODY = ['torso', 'stripe', 'star', 'bib', 'apron', 'badge', 'suit', 'front', 'scarf'].map(n => ID[n]), ONHEAD = ['head', 'quiff', 'crew', 'bowl', 'side', 'long', 'bob', 'parted', 'curls', 'pigs', 'buns', 'bun', 'ties', 'band', 'beard', 'moustache', 'glasses', 'hat', 'kerchief', 'beanie', 'cuff', 'pom', 'helmet'].map(n => ID[n]);
 const put2 = (P, part, x, y, d, bend, c) => { joint(out, head, x, HY + y, surf(x, y) + .006, 0, d * .28, -d * bend); P.put(part, out, c[part]); };
+const DISTANT = 24; // camera this high above the ground: the simple figures
 export class People {
   constructor(scene, maxCount = 150) {
     this.max = maxCount; this.state = new Map(); this.data = new Float32Array(ROW * maxCount * 4);
@@ -246,19 +262,19 @@ export class People {
       .replace('void main() {', 'void main() {\nreadPart();').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= partC;')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = mat3(partM) * objectNormal;').replace('#include <begin_vertex>', 'vec3 transformed = (partM * vec4(position, 1.)).xyz;'); }; m.customProgramCacheKey = () => key; return m; };
     const mat = soften(patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'people')), depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 'people-depth');
-    this.shade = contactShadows(maxCount); scene.add(this.shade); this.groups = geometries().map((src, i) => {
-      const g = new THREE.InstancedBufferGeometry(), person = new THREE.InstancedBufferAttribute(new Float32Array(maxCount), 1).setUsage(THREE.DynamicDrawUsage); g.setIndex(src.index); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setAttribute('person', person); g.instanceCount = 0;
-      const mesh = new THREE.Mesh(g, mat); mesh.customDepthMaterial = depth; mesh.frustumCulled = false; mesh.castShadow = !GROUPS[i].flat; mesh.receiveShadow = true; mesh.raycast = () => {}; scene.add(mesh); return { g, mesh, person, n: 0, last: -1, tris: src.index.count / 3 };
+    this.shade = contactShadows(maxCount); scene.add(this.shade); this.far = false; const simple = geometries(true); this.groups = geometries(false).map((fine, i) => {
+      const person = new THREE.InstancedBufferAttribute(new Float32Array(maxCount), 1).setUsage(THREE.DynamicDrawUsage), sets = [fine, simple[i]].map(src => { const g = new THREE.InstancedBufferGeometry(); g.setIndex(src.index); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setAttribute('person', person); g.instanceCount = 0; return g; }), g = sets[0];
+      const mesh = new THREE.Mesh(g, mat); mesh.customDepthMaterial = depth; mesh.frustumCulled = false; mesh.castShadow = !GROUPS[i].flat; mesh.receiveShadow = true; mesh.raycast = () => {}; if (!i) mesh.onBeforeRender = (r, sc, cam) => { this.height = cam.position.y; }; scene.add(mesh); return { sets, mesh, person, n: 0, last: -1, tris: sets.map(q => q.index.count / 3) };
     });
   }
   // Triangles sent to the graphics card for one picture (shadows cost about the same again). About a quarter are parts this person does not use: they have no size and paint nothing
-  get triangles() { return this.groups.reduce((a, G) => a + G.n * G.tris, 0); }
+  get triangles() { return this.groups.reduce((a, G) => a + G.n * G.tris[+this.far], 0); }
   put(part, m, c) { // rows of the matrix, then the colour
     const d = this.data, e = m.elements; let o = this.at + part * 16; const G = this.groups[GROUP[part]]; if (G.last !== this.row) { G.last = this.row; G.person.array[G.n++] = this.row; } d[o] = e[0]; d[o + 1] = e[4]; d[o + 2] = e[8]; d[o + 3] = e[12]; d[o + 4] = e[1]; d[o + 5] = e[5]; d[o + 6] = e[9]; d[o + 7] = e[13]; d[o + 8] = e[2]; d[o + 9] = e[6]; d[o + 10] = e[10]; d[o + 11] = e[14];
     if (c) { d[o + 12] = c[0]; d[o + 13] = c[1]; d[o + 14] = c[2]; } else d[o + 12] = d[o + 13] = d[o + 14] = 1;
   }
   update(agents, time, isVisible = () => true) {
-    const dt = clamp(time - (this.time ?? time), 0, .1); this.time = time; const dark = []; let n = 0; this.tick = (this.tick || 0) + 1; for (const G of this.groups) { G.n = 0; G.last = -1; }
+    const dt = clamp(time - (this.time ?? time), 0, .1); this.time = time; const dark = []; let n = 0; this.tick = (this.tick || 0) + 1; this.far = (this.height || 0) > (this.far ? DISTANT - 1 : DISTANT); for (const G of this.groups) { G.n = 0; G.last = -1; }
     for (const a of agents) {
       if (a.hidden || n >= this.max || !isVisible(a)) continue;
       let s = this.state.get(a.id);
@@ -272,11 +288,11 @@ export class People {
       if (a.hand && (a.anim === 'walk' || a.anim === 'idle' || a.anim === 'run')) { const h = a.hand > 0 ? 'l' : 'r', kid = a.kind === 'kid'; T[h + 'f'] = .05; T[h + 'o'] = kid ? 1.25 : .42; T[h + 'e'] = kid ? .25 : .05; T[h + 't'] = 0; T.ty = 0; }
       if (T.eye === 1 && now_(time, 3.4, .16, q)) T.eye = .08;
       const p = s.pose ||= { ...T }, k = 1 - Math.exp(-dt * 17); for (const key of KEYS) p[key] += (T[key] - p[key]) * k;
-      this.row = n; this.at = n * ROW * 4; this.data.fill(0, this.at, this.at + ROW * 4); this.figure(a, p, s, size, time); n++;
+      s.gaze = (s.gaze || 0) + ((a.gaze || 0) - (s.gaze || 0)) * (1 - Math.exp(-dt * 7)); this.row = n; this.at = n * ROW * 4; this.data.fill(0, this.at, this.at + ROW * 4); this.figure(a, p, s, size, time); n++;
       if (a.anim !== 'climb' && a.anim !== 'swing' && a.anim !== 'slide' && a.anim !== 'passenger') dark.push([a.x, a.y, a.z, (a.anim === 'ride' ? .3 : .3 * B.tx) * size, (a.anim === 'ride' ? 1 : .26) * size, a.rot]);
     }
     if (this.tick % 300 === 0) for (const [id, s] of this.state) if (this.tick - s.seen > 300) this.state.delete(id);
-    for (const G of this.groups) { G.g.instanceCount = G.n; G.mesh.visible = G.n > 0; G.person.needsUpdate = true; } this.shade.set(dark); this.tex.needsUpdate = true;
+    for (const G of this.groups) { const g = G.sets[+this.far]; g.instanceCount = G.n; G.mesh.geometry = g; G.mesh.visible = G.n > 0; G.person.needsUpdate = true; } this.shade.set(dark); this.tex.needsUpdate = true;
   }
   bike(m, c, roll) { this.put(ID.bike, m, c[ID.bike]); this.put(ID.bikeRest, m); for (const [i, z] of [[ID.wheelF, .42], [ID.wheelB, -.42]]) this.put(i, joint(out, m, 0, WHEEL, z, roll, 0, 0)); }
   // The face. It follows what the figure does: asleep, laughing, surprised, sad, busy
@@ -298,7 +314,7 @@ export class People {
     const hem = (part, tilt) => { const f = clamp((p.Lf + p.Rf) / 2, 0, 1.5), w = 1 + abs(p.Lf - p.Rf) * .14; joint(out, hip, 0, 0, 0, -f * tilt, 0, 0); m2.makeScale(B.tx, kid ? 1 : 1.45, w * B.tx); put(part, out.multiply(m2)); };
     joint(hip, root, p.dx, HIP + p.lift, p.dz, p.pitch, 0, p.roll); m2.makeScale(B.tx, 1, B.tx); put(ID.pelvis, out.multiplyMatrices(hip, m2)); if (has(ID.skirt)) hem(ID.skirt, .75); if (has(ID.coat)) hem(ID.coat, .7);
     joint(chest, hip, 0, .015, 0, p.tp, p.ty, p.tr); m2.makeScale(...body); trunkM.multiplyMatrices(chest, m2); for (const n of ONBODY) put(n, trunkM); if (a.bag) this.put(ID.bag, trunkM, c[ID.bag]);
-    joint(head, chest, 0, .325 * B.ty, .012, p.hp - (s.on && a.rot && cos(a.rot) < -.5 ? 0 : TILT), p.hy, p.hr, 'YXZ', hs); for (const n of ONHEAD) put(n, head);
+    joint(head, chest, 0, .325 * B.ty, .012, p.hp - (s.on && a.rot && cos(a.rot) < -.5 ? 0 : TILT), clamp(p.hy * (1 - min(1, abs(s.gaze))) + s.gaze, -1.3, 1.3), p.hr, 'YXZ', hs); for (const n of ONHEAD) put(n, head);
     if (has(ID.tail)) { s.tail += ((p.lift * 5 + sin(s.stride) * .25 - p.hp * .8) - s.tail) * .2; joint(out, head, 0, HY + .09, -.215, s.tail + .1, 0, sin(s.stride) * .2); put(ID.tail, out); put(ID.tie, out); }
     this.look(a, p, s, time, c);
     for (const [i, d, f, u, t, e] of [[0, 1, p.lf, p.lo, p.lt, p.le], [1, -1, p.rf, p.ro, p.rt, p.re]]) {
