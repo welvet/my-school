@@ -318,7 +318,7 @@ test('refusals say where; the finger finds good places', () => {
 test('stars are whole, 1 to 5', () => { school({ all: true }); have('class'); open(1); const c = L.s.classes[0]; for (const v of [0, 33.3, 71, 100]) { c.smart = c.happy = v; for (const n of [L.stars(c), L.avgStars(), L.happyStars(c), L.avgHappyStars()]) assert.ok([1, 2, 3, 4, 5].includes(n)); } });
 test('texts are short', () => {
   const words = t => t.split(/[\s]+/).filter(w => /[\wа-яё]/i.test(w)).length, max = (t, n) => assert.ok(words(t) <= n, `${words(t)} words: ${t}`);
-  TASKS.forEach(t => max(t.text, 6)); for (const o of [ROOMS, ITEMS, OUT, SUBJ, ACT, FOOD, WORKERS]) for (const k in o) { max(o[k].name, 2); if (o[k].about) max(o[k].about, 8); }
+  TASKS.forEach(t => { max(t.text, 6); assert.ok(t.done, t.text); max(t.done, 4); }); for (const o of [ROOMS, ITEMS, OUT, SUBJ, ACT, FOOD, WORKERS]) for (const k in o) { max(o[k].name, 2); if (o[k].about) max(o[k].about, 8); }
   EVENTS.forEach(e => { max(e.text, 5); e.choices.forEach(c => { max(c.text, 2); max(c.after, 5); }); });
   const src = fs.readFileSync(new URL('../src/logic.js', import.meta.url), 'utf8'); for (const [, t] of src.matchAll(/['`]([^'`\n]*[а-яё][^'`\n]*)['`]/gi)) max(t, 5);
 });

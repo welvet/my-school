@@ -1,5 +1,5 @@
 // Everything a click can do. Buttons carry data-do="name:a:b".
-import { ROOMS, WORKERS, ACT } from '../data.js';
+import { ROOMS, SUBJ, WORKERS, ACT } from '../data.js';
 import { G, save, saved, savedUndo, floorNow, paused, showSchool, photo } from './game.js';
 import { el, put, nudge } from './dom.js';
 import { art, adult, known } from './pictures.js';
@@ -21,7 +21,7 @@ const show = (panel, arg = null) => { drop(); G.tray = G.page = null; G.side = '
 const change = () => { G.sim.sync(); G.dirty = true; };
 function begin(state, undo) { L.load(state, undo); G.started = true; G.cls = G.hint = G.follow = null; G.slot = 0; const min = state.min, still = state.still; show(null); G.sim.sync(); G.world.setView(0); showSchool(); G.refit = true; if (min) { G.sim.clock.speed = 1; G.sim.startDay({ min }); if (still) G.sim.clock.speed = 0; } save(); }
 const asks = {
-  fire: id => ({ art: adult([...L.s.teachers, ...L.s.workers].find(t => t.id === id), 20), text: `${[...L.s.teachers, ...L.s.workers].find(t => t.id === id)?.name} уйдёт из школы?`, yes: 'Да, уйдёт', do() { L.fire(id); play('erase'); change(); } }),
+  fire: id => { const t = [...L.s.teachers, ...L.s.workers].find(t => t.id === id); return { art: adult(t), text: t.name, sub: (SUBJ[t.subj] || WORKERS[t.role]).name, yes: 'Уволить', do() { L.fire(id); play('erase'); change(); } }; },
   closeClass: id => ({ text: 'Класс уйдёт из школы?', yes: 'Да, уйдёт', do() { L.closeClass(L.s.classes.find(c => c.id === id)); play('erase'); change(); } }),
   newGame: () => ({ text: 'Старая школа пропадёт.', yes: 'Начать новую', no: 'Нет, стой', do() { G.back = null; act.create(); } }),
 };

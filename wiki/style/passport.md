@@ -18,15 +18,18 @@ Added after the third judge (31 December):
 - **Chosen** is a thick yellow frame round the whole card and a green tick, never only a dark word. A card that is not chosen never tilts or lifts.
 - **Two questions** never stand in one row. Each has a ground of its own, the question on the left, the answers on the right.
 - **A button is raised** and has a side: cream, yellow, sky or green. Beige (the lip of the shelf) is never a button. Closed tabs are board green, the open one is cream.
-- **One loud thing on a screen.** Yellow: the next step. If a reward waits, "Забрать" is loud and "Начать день" is cream. Otherwise "Начать день" is sky blue with a sun, when starting makes sense. Green: hire, the same on every card.
-- **A finished task looks finished**: tick, "Готово!", "Забрать 50". The order is not repeated.
+- **One loud thing on a screen.** Yellow: the next step. If a reward waits, "Забрать" is loud and "Начать день" is cream. Otherwise "Начать день" is sky blue as soon as there is a class. Its sun is always yellow. Green: hire, the same on every card.
+- **A finished task looks finished**: tick, what was done in at most four words ("Пол школы готов!", `done` in the task data), "Забрать 50".
 - **Nothing looks like a button that is not one.** No toys without names, no empty dashed boxes: teachers who come tomorrow are dark shapes on the board. No signs from the day hang over the evening board.
 - **The title** shows a living school: the child's own, or one that could be built (src/ui/promise.js). It is never saved. The board is small, the button is half as big again.
 - **A picture says what its word says**: lessons are an open book, drawing is paints, lunch is a plate with food. These live in WORDS in src/art/thumbs.js.
 - **Tools are not goods**: eraser and undo have a small shelf of their own. All names stand on one line, prices are as heavy as names.
-- **Every board has a short title and at most one line of what to do** ("План", "Выбери урок"). Faces stand beside pictures, never on them.
-- **What takes something away says so in a word** ("Уволить") and asks before it happens. The cross on the plan stays: a lesson is put back with one click.
-- Money in the evening is a sum: + 400, − 100, = 18 642, a coin at each number.
+- **Every board has a short title and at most one line of what to do** . In the plan the question stands on the shelf where the answer is: "Что будет пятым?" Faces stand beside pictures, never on them.
+- **What takes something away waits behind a tap**: a hired person opens a small card with the face, the name, the work, "Уволить" and "Оставить". The cross on the plan stays: a lesson is put back with one click.
+- Money in the evening is a true sum: было 18 342 + 400 − 160 = стало 18 582, a coin at each number.
+- **Evening**: if there is advice to follow, it is the yellow button and "Дальше" is cream beside it. Without advice "Дальше" is yellow. The veil is blue above and warm grey below, so floors stay cream.
+- **Tabs stand over their own shelf only.** The shelf of the eraser is smaller than the shelf of goods.
+- A board is as wide as what is on it.
 
 ## Colour: decided
 Palette **B, "Summer morning"** from colour.md, with its lamps, shade and no tone mapping.
