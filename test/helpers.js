@@ -50,4 +50,5 @@ export function autoPlan(c) {
   c.plan = best.plan; return { ok: !best.miss, need: Math.ceil(best.miss / 2) };
 }
 // Any number of teachers at once, for tests that are not about hiring.
-export function staff(n) { for (let i = 0; L.s.teachers.length < n; i++) { if (i > 500) throw Error('no applicants'); if (L.s.cands.length) L.hire(L.s.cands[0].id); else { const k = Object.keys(L.s).length && L.subjects(); L.s.cands.push({ id: L.s.id++, name: 'Анна', subj: k[L.s.teachers.length % k.length], skill: 2, pay: 70, look: { skin: '#ffd9b8', hair: '#6b4426', style: 1, shirt: '#4f9df0', pants: '#36568f', skirt: 0 } }); } } }
+const lookOf = i => ({ skin: ['#ffd9b8', '#b97f55', '#f6c39a', '#8d5a3b', '#e0a878'][i % 5], hair: ['#6b4426', '#22222b', '#e0b04f', '#3b2a20', '#c7522a', '#a8672f'][i % 6], style: i % 4, shirt: ['#579adc', '#61b873', '#ac88d4', '#f9ca56', '#ed695c', '#50b7b7'][i * 5 % 6], pants: ['#41598d', '#98684b', '#4d4d68'][i % 3], skirt: i % 4 === 1 ? 1 : 0 });
+export function staff(n) { for (let i = 0; L.s.teachers.length < n; i++) { if (i > 500) throw Error('no applicants'); if (L.s.cands.length) L.hire(L.s.cands[0].id); else { const k = Object.keys(L.s).length && L.subjects(); L.s.cands.push({ id: L.s.id++, name: 'Анна', subj: k[L.s.teachers.length % k.length], skill: 2, pay: 70, look: lookOf(L.s.teachers.length) }); } } }
