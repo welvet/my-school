@@ -10,7 +10,7 @@ export const C = {
 };
 export const ROOM_FLOOR = {
   class: '#f5d596', wc: '#a4d6ee', canteen: '#f5b6a3', dish: '#cfe3e0', kitchen: '#bfdfb8', staff: '#d4c0e2',
-  gym: '#e8ba8d', music: '#eebac9', work: '#cdb69c', stairs: '#d2d5e1', rektor: '#9fb5dd', corridor: '#f0e4d5',
+  gym: '#e8ba8d', music: '#eebac9', work: '#cdb69c', stairs: '#d2d5e1', rektor: '#9fb5dd', fklass: '#a9dfc8', corridor: '#f0e4d5',
 };
 export const SKIN = '#f6c39a';
 export const SHIRT = ['#ed695c', '#579adc', '#f9ca56', '#61b873', '#ac88d4', '#f7a1b8', '#50b7b7', '#f8a05b'], PANTS = ['#41598d', '#4d4d68', '#98684b', '#387e7e']; // logic.js holds the same two lists

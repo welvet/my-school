@@ -54,11 +54,12 @@ export function working() {
   return l.find(r => r.id === G.near) || l.find(r => noDoor(r) || !L.furnished(r)) || (l.length === 1 ? l[0] : null);
 }
 // An open tray must not hide the school, and a room that is being furnished comes near. When the tray closes the camera goes back.
-let trayWas = '', trayTop = 0, home = null, homeUntil = 0;
+let trayWas = '', trayTop = 0, home = null, homeUntil = 0, from = null;
 export function clearTray(tray) {
   if (G.tray || G.panel || G.follow) G.lost = 0; else if (G.lost && performance.now() > G.lost) { G.lost = 0; showSchool(26, true); }
-  const w = G.world, out = w.view === 'out'; if (G.tray && G.eye) G.eye = G.lift = null; // from the board of a room to a shelf: stay with that room
-  const fresh = G.fresh; G.fresh = false; // the board of a room was open: look at the room anew, also on the same shelf
+  const w = G.world, out = w.view === 'out'; if (G.tray && G.eye) { from = G.eye; G.eye = G.lift = null; } // from the board of a room to a shelf: stay with that room, and afterwards go back to the place before the board
+  if (G.fresh > performance.now() && G.tray) return; // the board of a room was open: when it has gone up and its place is free, look at the room anew, also on the same shelf
+  const fresh = G.fresh; G.fresh = 0; if (from) { const q = school(); G.lift = !from.walk ? { x: from.wx, z: from.wz, d: from.d } : q && frame(q, 26); from = null; } // not back to the middle of the morning walk
   const key = G.tray && !out ? [G.tray, w.view, G.group].join() : '', top = key ? tray.offsetTop : 0, now = performance.now(); if (G.follow || !key && !trayWas || !fresh && key === trayWas && top >= trayTop - 4) return;
   trayWas = key; trayTop = top;
   if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; if (G.panel === 'room') return G.eye = { wx: h.x, wz: h.z, d: h.d }; home = h; homeUntil = now + 900; return lookAt(h.x, h.z, h.d); }
@@ -80,7 +81,7 @@ export function zoomBy(k) {
 // The place of a room on the screen, in pixels.
 export function roomBox(r) { const y = floorNow() * 2.2, at = G.world.toScreen, p = [[r.x, 0, r.z + r.h + .6], [r.x + r.w, 0, r.z + r.h + .6], [r.x, 1.95, r.z], [r.x + r.w, 1.95, r.z]].map(([X, Y, Z]) => at(X, y + Y, Z)), X = p.map(q => q.px), Y = p.map(q => q.py); return { l: Math.min(...X), r: Math.max(...X), t: Math.min(...Y), b: Math.max(...Y) }; }
 // A room that was clicked must be seen under its board, with as little going sideways as possible. main.js brings the camera back when the board closes.
-export function showRoom(r) { if (!r || G.world.view === 'out' || seen(around(r))) return; const c = camera(), e = frame(around(r), Math.max(21, Math.min(34, c.d))), free = Math.max(0, .36 * e.d * Math.tan(Math.PI / 12) * 2 * innerWidth / innerHeight - r.w / 2), mid = r.x + r.w / 2; e.x = Math.max(mid - free, Math.min(mid + free, c.x)); G.eye ||= { wx: c.x, wz: c.z, d: c.d }; lookAt(e.x, e.z, e.d); }
+export function showRoom(r) { if (!r || G.world.view === 'out' || seen(around(r))) return; const c = camera(), e = frame(around(r), Math.max(21, Math.min(34, c.d))), free = Math.max(0, .36 * e.d * Math.tan(Math.PI / 12) * 2 * innerWidth / innerHeight - r.w / 2), mid = r.x + r.w / 2; e.x = Math.max(mid - free, Math.min(mid + free, c.x)); G.eye ||= { wx: c.x, wz: c.z, d: c.d, walk: !!G.follow }; lookAt(e.x, e.z, e.d); }
 // A real picture of the school for the evening. Call it before the frame is drawn: the camera goes there and back unseen.
 export function photo(sim) {
   const w = G.world, q = w.view !== 'out' && school(), v = document.querySelector('#view'), W = v.width, H = Math.min(v.height, W / 1.62), cut = H / v.height; if (q) { const c = camera(), e = frame(q, 16, 0, { l: .04, r: .96, t: (1 - cut) / 2 + .05 * cut, b: (1 + cut) / 2 - .05 * cut }); w.look(e.x, e.z, e.d); w.render(0, sim); q.back = c; } else w.render(0, sim);

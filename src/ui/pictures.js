@@ -29,7 +29,7 @@ export const shade = i => `<svg class="shade" viewBox="0 0 60 72"><g fill="var(-
 // Numbers have no thing of their own: a small board with a sum.
 const sum = `<svg class="sum" viewBox="0 0 84 60"><rect x="2" y="5" width="80" height="54" rx="9" fill="var(--frame-side)"/><rect x="2" y="1" width="80" height="54" rx="9" fill="var(--frame)"/><rect x="8" y="7" width="68" height="42" rx="5" fill="var(--board)"/><text x="42" y="37" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="25" fill="var(--chalk)">2+3</text></svg>`;
 export const subj = k => k === 'math' ? sum : pic(SUBJ_PIC[k]);
-const MEANS = { '🛝': 'slide', '🎠': 'carousel', '🍽️': 'table', '🥪': 'picnic', '🪑': 'chair', '📚': 'pic:book', '🥱': 'sofa', '😌': 'sofa', '🚽': 'toilet', '🌷': 'flowers', '🖼️': 'drawings', '🪟': 'window', '🗑️': 'obin', '🚪': 'door', '🚚': 'truck', '🏫': 'room:class',
+const MEANS = { '🛝': 'slide', '🎠': 'carousel', '🍽️': 'table', '🥪': 'picnic', '🪑': 'chair', '📚': 'pic:book', '🥱': 'sofa', '😌': 'sofa', '🚽': 'toilet', '🌷': 'flowers', '🖼️': 'drawings', '🪟': 'window', '🗑️': 'obin', '🚪': 'door', '🚚': 'truck', '🏫': 'room:class', '🧸': 'room:fklass',
   '📖': 'pic:book', '🌱': 'volcano', '🎨': 'pic:paints', '💬': 'worldmap', '🎵': 'piano', '⚽': 'hoop', '🔨': 'bench', '🍳': 'room:kitchen', '☕': 'room:staff', '🏀': 'room:gym', '🪜': 'room:stairs',
   '🌨️': 'snowman', '⛄': 'snowman', '📦': 'lostbox', '🧁': 'picnic', '😋': 'picnic', '🐕': 'dog', '🎾': 'balls', '🏠': 'dog', '🫎': 'elk', '👀': 'elk', '✏️': 'pic:paints', '🕯️': 'lucia', '🎶': 'lucia' };
 const FOODS = { '🍲': 'soup', '🍝': 'pasta', '🐟': 'fish', '🥞': 'pancake', '🌮': 'pizza' }, PEOPLE = { '🧹': 'cleaner', '🧼': 'washer', '👨‍🍳': 'cook', '👔': 'rektor' };

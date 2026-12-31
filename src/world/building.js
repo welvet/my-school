@@ -22,7 +22,7 @@ export const FRONT = .5, IN = .76;
 const tall = t => { const g = model(t); if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox.max.y; };
 const wallKey = L.edgeKey, seed = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return v - Math.floor(v); };
 const split = k => k.split(',').map(Number);
-const LABEL = { wc: 'WC', canteen: 'MATSAL', dish: 'DISK', kitchen: 'KÖK', staff: 'PERSONAL', gym: 'IDROTT', music: 'MUSIK', work: 'SLÖJD', rektor: 'REKTOR' };
+const LABEL = { fklass: 'F-KLASS', wc: 'WC', canteen: 'MATSAL', dish: 'DISK', kitchen: 'KÖK', staff: 'PERSONAL', gym: 'IDROTT', music: 'MUSIK', work: 'SLÖJD', rektor: 'REKTOR' };
 
 const PAINT = { out: C.out, ins: C.in, cap: C.cap }, INNER = { out: C.in, ins: C.in, cap: C.cap };
 const alongX = e => e.dz ? 0 : Math.PI / 2; // how a brick made for a north or south wall is turned

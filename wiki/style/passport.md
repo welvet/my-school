@@ -34,6 +34,7 @@ Added after the third judge (31 December):
 - **A card opens the right tab**: the one of that room, with the thing on it. A dot on a tab counts only what its own rooms miss.
 - **The child leads the camera**: the first touch ends the morning walk. Left over an empty lawn, it goes to the school after three quiet seconds.
 - **A picture is a promise**: the helper on the card is the one who comes. No flags in signs, Windows draws letters instead.
+- **The room for six-year-olds** says so by its picture (flower rug, low table, toys), its mint floor and three words: «Детям 6 лет». Its shelf in the plan holds only what they may have.
 - A board is as wide as what is on it.
 
 ## Colour: decided

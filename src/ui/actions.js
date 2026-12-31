@@ -45,7 +45,7 @@ export const act = {
   turn() { turn(); },
   shrink(id) { play('click'); G.panel = null; pickTool('shrink'); G.teach = +id; }, bigger(k, id) { G.panel = null; G.tray = 'rooms'; G.group = G.page = null; act.pick('room', k, 1); G.teach = +id; },
   pick(tool, k, more) {
-    play('click'); if (G.panel) { if (G.panel === 'room') { G.near = +G.arg || G.near; G.fresh = true; } G.tray = null; } // from a board, not from the shelf
+    play('click'); if (G.panel) { if (G.panel === 'room') { G.near = +G.arg || G.near; G.fresh = performance.now() + 450; } G.tray = null; } // from a board, not from the shelf
     G.panel = null; G.hint = null; G.follow = null;
     if (tool === 'room' && !more && G.tool?.key !== k && !L.roomFits(k, floorNow())) { drop(); G.tray = 'build'; G.group = G.page = null; G.hint = ['build', 'floor']; play('no'); return toast('Построй ещё пол'); }
     if (!G.tray) { G.group = G.page = null; G.want = k; } // the shelf opens on the tab where this thing is
