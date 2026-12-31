@@ -27,7 +27,9 @@ const LABEL = { fklass: 'F-KLASS', wc: 'WC', canteen: 'MATSAL', dish: 'DISK', ki
 const PAINT = { out: C.out, ins: C.in, cap: C.cap }, INNER = { out: C.in, ins: C.in, cap: C.cap };
 const alongX = e => e.dz ? 0 : Math.PI / 2; // how a brick made for a north or south wall is turned
 // A window in a wall that is cut off low: a slice of it, standing on the cut.
-function slice(b, e, h) { const x = e.x + .5 + e.dx * (.5 + W / 2), z = e.z + .5 + e.dz * (.5 + W / 2), y = e.y + h - .05, ry = alongX(e); pad(b, .78, .17, .32, x, y, z, C.white, { R: .1, r: .07, ry }); pad(b, .54, .2, .15, x, y, z, C.glass, { R: .05, r: .03, ry }); }
+export function slice(b, e, h) { const x = e.x + .5 + e.dx * (.5 + W / 2), z = e.z + .5 + e.dz * (.5 + W / 2), y = e.y + h - .05, ry = alongX(e); pad(b, .78, .17, .32, x, y, z, C.white, { R: .1, r: .07, ry }); pad(b, .54, .2, .15, x, y, z, C.glass, { R: .05, r: .03, ry }); }
+// How high an outer wall that is not at the back stands in the open house.
+export const lowTop = w => w.dx ? Math.max(SIDE, onWalls(w.f).get(wallKey(w.x, w.z, w.dx, w.dz))?.high || 0) : FRONT;
 // Both ends of the edge of a cell, on the grid.
 const ends = e => { if (e.dz) { const l = e.dz > 0 ? e.z + 1 : e.z; return [[e.x, l], [e.x + 1, l]]; } const l = e.dx > 0 ? e.x + 1 : e.x; return [[l, e.z], [l, e.z + 1]]; };
 // The outer walls of a storey: pieces with their middle line, and the posts where they turn, end or change height. high(e) = null: no wall there
@@ -41,10 +43,10 @@ function around(f, high) {
 }
 const holeOf = (v, y, mid) => v?.hole && { w: v.hole.w, y0: y + v.hole.y0, y1: y + v.hole.y1, r: v.hole.r, door: v.hole.y0 <= 0, at: mid };
 // What hangs on every piece of wall: the hole through it, and how high the wall must stand to carry the thing.
-function onWalls(f) {
+function onWalls(f, h = held) { const own = h && h.f === f ? [h] : [], hung = own.filter(w => w.dx != null), stood = own.filter(w => w.dx == null);
   const m = new Map(), get = k => { let v = m.get(k); if (!v) m.set(k, v = { hole: null, high: 0, t: null }); return v; };
-  for (const w of L.s.wall) if (w.f === f && w.id !== lifted) { const D = THINGS[w.t]; for (const p of L.wallPieces(w)) { const v = get(wallKey(p.x, p.z, p.dx, p.dz)); if (D.hole) { v.hole = D.hole; v.t = w.t; } else if (p.dz <= 0) v.high = Math.max(v.high, Math.min(BACK, height(w.t) + .06)); } }
-  for (const i of L.s.items) if (i.f === f && i.id !== lifted && ITEMS[i.t].hang && tall(i.t) > 1 && i.rot !== 2) { const [w, d] = L.dims(i.t, i.rot), [dx, dz] = L.FRONT[i.rot || 0]; for (let x = i.x; x < i.x + w; x++) for (let z = i.z; z < i.z + d; z++) { const v = get(wallKey(x, z, -dx, -dz)); v.high = Math.max(v.high, Math.min(1.62, height(i.t) + .04)); } } // the wall carries the board, the mirror, the hoop
+  for (const w of [...L.s.wall, ...hung]) if (w.f === f && w.id !== lifted) { const D = THINGS[w.t]; for (const p of L.wallPieces(w)) { const v = get(wallKey(p.x, p.z, p.dx, p.dz)); if (D.hole) { if (w.bad) continue; v.hole = D.hole; v.t = w.t; } else if (p.dz <= 0) v.high = Math.max(v.high, Math.min(BACK, height(w.t) + .06)); } }
+  for (const i of [...L.s.items, ...stood]) if (i.f === f && i.id !== lifted && ITEMS[i.t].hang && tall(i.t) > 1 && i.rot !== 2) { const [w, d] = L.dims(i.t, i.rot), [dx, dz] = L.FRONT[i.rot || 0]; for (let x = i.x; x < i.x + w; x++) for (let z = i.z; z < i.z + d; z++) { const v = get(wallKey(x, z, -dx, -dz)); v.high = Math.max(v.high, Math.min(1.62, height(i.t) + .04)); } } // the wall carries the board, the mirror, the hoop
   return m;
 }
 // The entrance: a fat arch with two half-round leaves.
@@ -141,7 +143,7 @@ function cut(b, f) {
   const y = f * FH, W0 = L.s.floors[f].walls, doors = f ? [] : L.s.doors, dk = new Set(doors.map(d => wallKey(d.x, d.z, d.dx, d.dz))), on = onWalls(f), outside = new Set();
   floorTiles(b, f, y);
   const { pieces, posts } = around(f, e => dk.has(e.k) ? 'door' : !W0[e.k] ? null : e.dz < 0 ? BACK : Math.max(e.dx ? SIDE : FRONT, on.get(e.k)?.high || 0));
-  for (const e of pieces) { const v = on.get(e.k), n = [e.dx, e.dz], In = [-e.dx, -e.dz]; e.q.forEach(q => outside.add(q.join())); b.piece('w' + e.k + (v?.t || '') + e.h, e.x + .5 + e.dx / 2, y - .1, e.z + .5 + e.dz / 2, RISE); wall(b, e.a, e.b, n, y - .12, y + e.h, { ...PAINT, hole: e.dz < 0 ? holeOf(v, y, e.mid) : null }); b.shade.along(e.q[0], e.q[1], In, y + TOP + .016, .34, .8); if (!f) b.shade.along(...e.q.map(q => [q[0] + n[0] * (W + .15), q[1] + n[1] * (W + .15)]), n, .02, .4, .8); }
+  for (const e of pieces) { const v = on.get(e.k), n = [e.dx, e.dz], In = [-e.dx, -e.dz]; e.q.forEach(q => outside.add(q.join())); b.piece('w' + e.k + (e.dz < 0 && v?.t || '') + e.h, e.x + .5 + e.dx / 2, y - .1, e.z + .5 + e.dz / 2, RISE); wall(b, e.a, e.b, n, y - .12, y + e.h, { ...PAINT, hole: e.dz < 0 ? holeOf(v, y, e.mid) : null }); b.shade.along(e.q[0], e.q[1], In, y + TOP + .016, .34, .8); if (!f) b.shade.along(...e.q.map(q => [q[0] + n[0] * (W + .15), q[1] + n[1] * (W + .15)]), n, .02, .4, .8); }
   for (const p of posts) { b.piece('p' + p.x.toFixed(1) + ',' + p.z.toFixed(1) + p.h.toFixed(1), p.x, y - .1, p.z, RISE, .1); post(b, p.x, p.z, y - .12, y + p.h, { ...PAINT, out: C.cap }); }
   for (const d of doors) entrance(b, d, y, true);
   roomWalls(b, f, y, on, outside); const st = L.s.rooms.find(r => r.type === 'stairs' && r.f === f); if (st) stairs(b, st, y, f === 0 || !!L.s.floors[f + 1]);
@@ -233,6 +235,7 @@ function gable(b, f) {
 }
 
 var opened = new Set(); // edges of walls that a growing room would lose, not drawn while the child draws it
+var held = null; // what the hand holds against a wall: the wall already stands as it will when the thing is there
 var lifted = null; // the thing in the child's hand is not drawn at its old place
 const ease = t => 1 - (1 - t) ** 3, back = t => { t -= 1; return 1 + t * t * (2.2 * t + 1.2); };
 export function createBuilding(scene) {
@@ -253,8 +256,11 @@ export function createBuilding(scene) {
     return b;
   }
   // what a part is made of; nothing is rebuilt while this stays the same
-  const plan = (kind, f) => { const s = L.s; return JSON.stringify(kind === 'top' ? s.floors : [s.floors[f], s.stairs, !!s.floors[f + 1], f ? 0 : [s.doors, s.out, Object.keys(s.paths)], s.wall.filter(w => w.f === f), lifted, kind === 'cut' ? [[...opened],s.rooms.filter(r => r.f === f), s.items.filter(i => i.f === f)] : kind === 'deck' ? s.floors[f + 1]?.cells : 0]); };
-  const signSig = f => JSON.stringify([L.s.rooms.filter(r => r.f === f).map(r => [r.id, r.cells, r.door, L.classOf(r) && L.className(L.classOf(r))]), f ? 0 : L.s.doors, L.s.wall.filter(w => w.f === f && w.dz > 0)]);
+  const plan = (kind, f) => { const s = L.s; return JSON.stringify(kind === 'top' ? s.floors : [s.floors[f], s.stairs, !!s.floors[f + 1], f ? 0 : [s.doors, s.out, Object.keys(s.paths)], s.wall.filter(w => w.f === f), lifted, kind === 'cut' ? [wallSig(f), [...opened],s.rooms.filter(r => r.f === f), s.items.filter(i => i.f === f)] : kind === 'deck' ? s.floors[f + 1]?.cells : 0]); };
+  // what the held thing changes in the walls: mostly nothing, then nothing is built anew
+  const wallSig = f => { if (held?.f !== f) return 0; const a = onWalls(f, null), r = []; for (const [k, v] of onWalls(f)) { const o = a.get(k); if (v.high > Math.max(SIDE, o?.high || 0) || v.high > Math.max(IN, o?.high || 0) || v.t !== (o?.t ?? null)) r.push(k, v.high, v.t); } return r.length ? r : 0; };
+  const south = f => [...L.s.wall, ...held?.dz > 0 && !held.bad ? [held] : []].filter(w => w.f === f && w.dz > 0 && w.id !== lifted);
+  const signSig = f => JSON.stringify([L.s.rooms.filter(r => r.f === f).map(r => [r.id, r.cells, r.door, L.classOf(r) && L.className(L.classOf(r))]), f ? 0 : L.s.doors, south(f).map(w => [w.t, w.x, w.z])]);
   function signs(l, kind, f) {
     const k = kind + signSig(f); if (l.signSig === k) return; l.signSig = k; const old = new Map(l.signs.children.map(m => [m.name, m.userData.born])); l.signs.clear(); const y = f * FH;
     // Hangs on the wall whose face is at z, its upper edge at high. x: where it begins, dir: to which side it goes from there (0 = both). wide, tall: the room it has
@@ -262,7 +268,7 @@ export function createBuilding(scene) {
     if (kind === 'cut') for (const r of L.s.rooms) if (r.f === f && r.type !== 'stairs') {
       const c = L.classOf(r), text = c ? L.className(c) : LABEL[r.type]; if (!text) continue; const style = [P.cream, P.dark, c ? P.red : P.wood], h = c ? .56 : .46, name = 'r' + r.id + text;
       // It hangs on a south wall of the room, beside the door, on the side where nobody is hidden by it.
-      const runs = [], hung = new Set(L.s.wall.filter(w => w.f === f && w.dz > 0 && !THINGS[w.t].through).flatMap(w => L.wallPieces(w).map(p => p.x + ',' + p.z))); for (let z = r.z; z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x++) { if (!L.inRoom(r, x, z) || L.inRoom(r, x, z + 1)) continue; const kind = !L.isFloor(f, x, z + 1) ? hung.has(x + ',' + z) ? 'hung' : 'out' : L.roomAt(f, x, z + 1) ? 'room' : hung.has(x + ',' + z) ? 'hung' : 'hall', q = runs.at(-1), door = r.door && r.door.dz > 0 && r.door.x === x && r.door.z === z; if (q && !door && !q.door && q.z === z && q.x1 === x && q.kind === kind) q.x1++; else runs.push({ x0: x, x1: x + 1, z, kind, door }); }
+      const runs = [], hung = new Set(south(f).filter(w => !THINGS[w.t].through).flatMap(w => L.wallPieces(w).map(p => p.x + ',' + p.z))); for (let z = r.z; z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x++) { if (!L.inRoom(r, x, z) || L.inRoom(r, x, z + 1)) continue; const kind = !L.isFloor(f, x, z + 1) ? hung.has(x + ',' + z) ? 'hung' : 'out' : L.roomAt(f, x, z + 1) ? 'room' : hung.has(x + ',' + z) ? 'hung' : 'hall', q = runs.at(-1), door = r.door && r.door.dz > 0 && r.door.x === x && r.door.z === z; if (q && !door && !q.door && q.z === z && q.x1 === x && q.kind === kind) q.x1++; else runs.push({ x0: x, x1: x + 1, z, kind, door }); }
       const D = r.door, good = runs.filter(q => (q.kind === 'hall' || q.kind === 'out') && !q.door), near = q => (D ? Math.max(q.x0 - D.x - 1, D.x - q.x1, 0) + Math.abs(q.z - D.z) : 0) - Math.min(4, q.x1 - q.x0) - q.z * .1, q = good.sort((a, c) => near(a) - near(c))[0];
       if (q) { const right = D ? D.x < (q.x0 + q.x1) / 2 : true, out = q.kind === 'out'; add(name, text, h, right ? q.x0 + .2 : q.x1 - .2, right ? 1 : -1, y + (out ? FRONT : IN) - .1, q.z + 1 + (out ? W : T / 2) + .05, q.x1 - q.x0 - .4, out ? .52 : .7, ...style); }
       else { const e = D || { x: runs[0].x0, z: runs[0].z, dx: 0, dz: 1 }; add(name, text, h, e.x + .5 + e.dx * .5, 0, y + 1.72, e.z + .5 + e.dz * .5 + .2, 2, .5, ...style); } // another room begins right there: over the door instead
@@ -274,11 +280,12 @@ export function createBuilding(scene) {
     get height() { return L.s.floors.length * FH; },
     setView(v) { view = v; },
     lift(id) { lifted = id; },
+    hold(w) { held = w; },
     open(keys) { opened = new Set(keys); },
-    update(dt, changed, fresh, far = 34, crowd = []) {
+    update(dt, changed, fresh, far = 34, crowd = [], quiet = false) { // quiet: only the walls behind the held thing change, nothing pops
       const big = Math.max(.72, Math.min(1.5, far / 34)); // signs stay readable from far away
       const list = wanted(), each = (l, kind, f) => {
-        const on = list.has(l); if (on && (l.ver !== L.version || fresh || changed)) { const live = l.ver >= 0 && l.shown > 0 || fresh, k = plan(kind, f); l.ver = L.version; if (fresh || l.plan !== k) { l.plan = k; const b = make(l, kind, f), pop = live && kind !== 'top'; l.set(b, pop); l.movers.set(b.list, pop, l.fates); } }
+        const on = list.has(l); if (on && (l.ver !== L.version || fresh || changed)) { const live = l.ver >= 0 && l.shown > 0 || fresh, k = plan(kind, f); l.ver = L.version; if (fresh || l.plan !== k) { l.plan = k; const b = make(l, kind, f), pop = live && kind !== 'top' && !quiet; l.set(b, pop); l.movers.set(b.list, pop, l.fates); } }
         if (on && (kind === 'cut' || kind === 'shell')) signs(l, kind, f);
         if (on !== l.want) { l.want = on; if (on && fresh) l.shown = 1; }
         l.shown = Math.max(0, Math.min(1, l.shown + dt * (on ? 2.6 : -6))); l.group.visible = l.shown > 0 && (on || kind === 'cut' && f > (view === 'out' ? 9 : view) || kind === 'top');

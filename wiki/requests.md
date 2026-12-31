@@ -116,3 +116,6 @@ world.hop(id): small hop of a placed thing or a vehicle that was clicked; world.
 
 rules -> sim (version 6): test/sim.test.js 'children use the things' is red since the seven fklass things exist: its school has no fklass. Until they are used: skip T.unlock === 'fklass' in the loop and leave them out of the count (tried in a copy, all green). Then build one fklass and take them in. rules -> everybody: contracts, 'version 6: förskoleklass'.
 <!-- rules -->
+
+src/things/lowtable.js: the drawn house on the low table flickers. The blue roof disc lies exactly at the height of the red slab's top (.018). Make the disc .024 high. I did not touch the file.
+<!-- world -->

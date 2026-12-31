@@ -37,7 +37,7 @@ export function createWorld(canvas) {
         x += ((box[0] + box[1]) / 2 - wx) * d * tan * cam.aspect; z -= ((box[2] + box[3]) / 2 - wy) * d * tan / sp; }
       if (d >= MAX || box[1] - box[0] <= 2 * (free.r - free.l) && box[3] - box[2] <= 2 * (free.b - free.t)) { goal.x = x; goal.z = z; goal.d = Math.min(d, MAX); return; } }
   }
-  function aim() { cam.position.set(now.x, now.y + Math.sin(PITCH) * now.d, now.z + Math.cos(PITCH) * now.d); cam.updateMatrixWorld(); }
+  function aim() { cam.position.set(now.x, now.y + Math.sin(PITCH) * now.d, now.z + Math.cos(PITCH) * now.d); const n = Math.max(1, Math.round(now.d * .1)); if (n !== cam.near) { cam.near = n; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); } // nothing comes nearer than that, and thin things far away do not flicker
   // Weak graphics (the kind inside a processor) start with fewer pixels and draw shadows every second picture. After that the ratio changes at most a few times and only down:
   // when most pictures of four seconds came too slowly. If a step did not help (a slow screen, a busy computer) it is taken back and nothing more is tried.
   const info = R.getContext().getExtension('WEBGL_debug_renderer_info'), chip = info ? R.getContext().getParameter(info.UNMASKED_RENDERER_WEBGL) : '', weak = /Radeon\(TM\) Graphics|Radeon Graphics|Vega \d|Intel|SwiftShader|llvmpipe|Mali|Adreno/i.test(chip) && !/Arc\(TM\) [AB]\d/i.test(chip);
@@ -136,11 +136,13 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
   const ease = t => 1 - (1 - t) ** 2;
 
   /* ---------- what the tool in the hand would do ---------- */
-  const hand = createHand(scene, up), drawBits = createBits(scene, [C.white, C.woodLight, C.path]), grid = place.grid; let stepsWas = 0, handSig = '', gridOn = false, openNow = '', opened = '';
+  const hand = createHand(scene, up), drawBits = createBits(scene, [C.white, C.woodLight, C.path]), grid = place.grid; let stepsWas = 0, handSig = '', gridOn = false, openNow = '', opened = '', heldNow = '', held = '';
   // the walls between a room and the piece that would make it bigger
   const between = ({ plan: p, f = 0 }) => { const r = p.ok && p.grow && L.s.rooms.find(q => q.id === p.grow); return r ? p.list.flatMap(([x, z]) => [[0, 1], [1, 0], [-1, 0], [0, -1]].filter(([a, c]) => L.inRoom(r, x + a, z + c)).map(([a, c]) => f + L.edgeKey(x, z, a, c))).join('|') : ''; };
+  // the thing in the hand, if it changes the wall behind it
+  const against = ({ key: t, plan: p, f = 0 }) => { const D = ITEMS[t]; return !D || p.e || p.x == null || !(D.place === 'wall' ? p.dx != null : D.hang) ? '' : JSON.stringify({ id: 'held', t, f, x: p.x, z: p.z, bad: !p.ok, ...D.place === 'wall' ? { dx: p.dx, dz: p.dz } : { rot: p.rot || 0 } }); };
   function ghost(g) {
-    const sig = g && g.plan ? JSON.stringify([g, last.x, last.z, L.version]) : ''; gridOn = !!g && ['floor', 'room', 'shrink', 'out', 'item', 'wall', 'move'].includes(g.tool) && (g.f || 0) === 0; liftNow = g?.tool === 'move' ? g.id ?? g.plan?.id ?? null : null; if (sig === handSig) return; handSig = sig; openNow = sig ? between(g) : '';
+    const sig = g && g.plan ? JSON.stringify([g, last.x, last.z, L.version]) : ''; gridOn = !!g && ['floor', 'room', 'shrink', 'out', 'item', 'wall', 'move'].includes(g.tool) && (g.f || 0) === 0; liftNow = g?.tool === 'move' ? g.id ?? g.plan?.id ?? null : null; if (sig === handSig) return; handSig = sig; openNow = sig ? between(g) : ''; heldNow = sig ? against(g) : '';
     hand.show(sig ? g : null, last);
   }
 
@@ -155,7 +157,7 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
   function light(dt, clock) {
     const want = clock?.on ? clock.min : 585; min += (want - min) * (1 - Math.exp(-dt * 1.5)); const t = clamp((min - 450) / 450, 0, 1), az = mix(LIGHT.east, LIGHT.west, t), rise = Math.sin(t * Math.PI), el = mix(LIGHT.low, LIGHT.high, rise);
     sun.color.copy(K.sun).lerp(t < .5 ? K.sunEarly : K.sunLate, clamp(Math.abs(t - .5) ** 1.6 * 2.6, 0, 1)); sun.intensity = LOOK.power * mix(LIGHT.dawn, LIGHT.noon, rise) * (1 - LIGHT.duskSun * dusk.value); sun.color.lerp(K.moon, dusk.value * .8); sky.intensity = LOOK.fill * (1 - LIGHT.duskFill * dusk.value); sky.color.copy(K.shade).lerp(K.night, dusk.value); sky.groundColor.copy(K.bounce).lerp(K.night, dusk.value * .6);
-    const s = clamp(now.d * .55, 12, 40), tx = s * 2 / LIGHT.shadow; sun.shadow.camera.left = sun.shadow.camera.bottom = -s; sun.shadow.camera.right = sun.shadow.camera.top = s; sun.shadow.camera.near = 1; sun.shadow.camera.far = 150; sun.shadow.camera.updateProjectionMatrix();
+    const s = Math.min(40, 12 * 1.25 ** Math.ceil(Math.log(Math.max(1, now.d * .55 / 12)) / Math.log(1.25) - .01)), tx = s * 2 / LIGHT.shadow; sun.shadow.camera.left = sun.shadow.camera.bottom = -s; sun.shadow.camera.right = sun.shadow.camera.top = s; sun.shadow.camera.near = 1; sun.shadow.camera.far = 150; sun.shadow.camera.updateProjectionMatrix();
     const cx = Math.round(now.x / tx / 8) * tx * 8, cz = Math.round((now.z - 2) / tx / 8) * tx * 8; sun.target.position.set(cx, now.y, cz); sun.position.set(cx + Math.sin(az) * Math.cos(el) * 70, now.y + Math.sin(el) * 70, cz + Math.cos(az) * Math.cos(el) * 70);
   }
 
@@ -169,9 +171,9 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
       else if (was === 'out' && back) { if (Math.abs(goal.x - back.fit.x) + Math.abs(goal.z - back.fit.z) + Math.abs(goal.d - back.fit.d) < 1) { goal.x = back.x; goal.z = back.z; goal.d = back.d; } back = null; } },
     render(dt, sim) {
       dt = Math.min(dt, .1); T += dt; time.value = T; simNow = sim; if (!L.s) return;
-      const fresh = state !== L.s, changed = fresh || seen !== L.version || lifted !== liftNow || opened !== openNow || today !== L.s.today;
-      if (changed) { if (fresh) born.clear(); lifted = liftNow; inHand(lifted); const steps = L.undoData(1e9).length; going.back = steps < stepsWas; stepsWas = steps; if (going.back) touch.uniforms.uRed.value = 0; today = L.s.today; building.lift(lifted); opened = openNow; building.open(opened ? opened.split('|') : []); const y = JSON.stringify([L.s.out, L.s.paths, lifted, guests().snowmen]); if (fresh || y !== yardSig) { yardSig = y; buildYard(true); } const land = JSON.stringify([L.s.floors[0].cells, L.s.out, L.s.paths]); if (fresh || land !== landSig) { landSig = land; place.refresh(); } state = L.s; seen = L.version; }
-      building.update(dt, changed, fresh, now.d, sim?.agents); place.update(dt, T, now.d); goal.y = level(); drawGuests(dt); const party = sky2.update(dt, now.x, now.y, now.z, now.d); evening += ((document.querySelector('.dusk.on') ? 1 : 0) - evening) * (1 - Math.exp(-dt * 2)); dusk.value = Math.max(party, evening); // the interface lays its lilac veil: then it is evening here too
+      const fresh = state !== L.s, news = fresh || seen !== L.version || lifted !== liftNow || opened !== openNow || today !== L.s.today, changed = news || held !== heldNow; if (changed) { held = heldNow; building.hold(held ? JSON.parse(held) : null); }
+      if (news) { if (fresh) born.clear(); lifted = liftNow; inHand(lifted); const steps = L.undoData(1e9).length; going.back = steps < stepsWas; stepsWas = steps; if (going.back) touch.uniforms.uRed.value = 0; today = L.s.today; building.lift(lifted); opened = openNow; building.open(opened ? opened.split('|') : []); const y = JSON.stringify([L.s.out, L.s.paths, lifted, guests().snowmen]); if (fresh || y !== yardSig) { yardSig = y; buildYard(true); } const land = JSON.stringify([L.s.floors[0].cells, L.s.out, L.s.paths]); if (fresh || land !== landSig) { landSig = land; place.refresh(); } state = L.s; seen = L.version; }
+      building.update(dt, changed, fresh, now.d, sim?.agents, !news); place.update(dt, T, now.d); goal.y = level(); drawGuests(dt); const party = sky2.update(dt, now.x, now.y, now.z, now.d); evening += ((document.querySelector('.dusk.on') ? 1 : 0) - evening) * (1 - Math.exp(-dt * 2)); dusk.value = Math.max(party, evening); // the interface lays its lilac veil: then it is evening here too
       sky2.snowfall(T, snow.value, now.x, now.y, now.z);
       const k = 1 - Math.exp(-dt * 9); for (const i in now) now[i] += (goal[i] - now[i]) * k; aim(); light(dt, sim?.clock);
       if (sim) fun.update(dt, sim, { cam: { x: now.x, z: now.z, d: now.d, aspect: W / H }, eye: cam.position, view, top: view === 'out' ? building.height + CAP * SLOPE : (view + 1) * FH, tool: !!hand.busy });

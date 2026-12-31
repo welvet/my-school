@@ -5,10 +5,10 @@ import { ITEMS, OUT } from '../data.js';
 import { height } from '../ground.js';
 import { model, parts, pose, motion } from './art.js';
 import { Batch, at } from './mesh.js';
-import { FH, TOP, FRONT, IN, stand } from './building.js';
+import { FH, TOP, FRONT, IN, stand, slice, lowTop } from './building.js';
 import { region, sheet, pad, bar, wall, post, arch, tube, fat } from './bricks.js';
 import { C } from './look.js';
-import { onWall, TURN, WALL } from './hang.js';
+import { onWall, TURN, WALL, low } from './hang.js';
 import { touch, T, clamp, mix, back, lifting, time } from './touch.js';
 const RED = new THREE.Color(.8, .1, .07), M = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion();
 const top = t => { const g = model(t); if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox.max.y; };
@@ -19,13 +19,14 @@ export function createHand(scene, up) {
   // h: what is in the hand now. at: where it is drawn, to: the place the plan names, mouse: the exact point under the mouse
   const h = { key: null, id: null, on: false, t0: 0, x: 0, y: 0, z: 0, vx: 0, bad: 0, no: -9, rot: 0, from: 0, turned: -9, to: null, mouse: null, ok: true, wall: false, blocks: [] }; let padAt = -9, padKey = '';
   const clear = g => { for (const m of [...g.children]) { g.remove(m); m.geometry.dispose(); } };
-  function take(key, id) { h.v = id ?? L.s.id; // a new thing comes into the hand
-    body.clear(); const put = g => { const o = new THREE.Mesh(g, heldMat); o.castShadow = true; body.add(o); return o; }; put(model(key, null, h.v)); for (const q of parts(key)) { const o = put(q.geometry); pose(o, q, motion(key, 0)?.[q.name]); }
+  const cutWindow = () => { const b = new Batch(); slice(b, { x: -.5, y: 0, z: -.5 - WALL / 2 - .5, dx: 0, dz: 1 }, .05); return b.build(); };
+  function take(key, id, sliced) { h.sliced = sliced; h.v = id ?? L.s.id; // a new thing comes into the hand
+    body.clear(); const put = g => { const o = new THREE.Mesh(g, heldMat); o.castShadow = true; body.add(o); return o; }; put(sliced ? cutWindow() : model(key, null, h.v)); if (!sliced) for (const q of parts(key)) { const o = put(q.geometry); pose(o, q, motion(key, 0)?.[q.name]); }
     Object.assign(h, { key, id, on: true, t0: time.value, vx: 0, bad: 0, turned: -9, no: -9 }); const own = id != null && [...L.s.items, ...L.s.out].find(i => i.id === id); if (own) { const [x, z] = own.f != null ? stand(own) : mid(own), f = own.f || 0; h.x = x; h.z = z; h.y = f ? f * FH : up(x, z); h.rot = h.from = (own.rot || 0) * TURN; h.born = false; } else { h.x = null; h.born = true; }
   }
   const mid = o => { const [w, d] = L.dims(o.t, o.rot || 0); return [o.x + w / 2, o.z + d / 2]; };
   function drop() { // it leaves the hand: whatever lands now falls from where it hung
-    if (h.on && h.to && !h.wall) touch.uniforms.uFall.value.set(clamp(h.x - h.to.x, -1, 1), Math.max(.15, h.lift ?? T.lift.up), clamp(h.z - h.to.z, -1, 1), 0); h.on = false; h.key = h.id = h.to = null; body.clear(); group.visible = false; }
+    if (h.on && h.to && !h.wall) touch.uniforms.uFall.value.set(clamp(h.x - h.to.x, -1, 1), h.low ? h.lift : Math.max(.15, h.lift ?? T.lift.up), clamp(h.z - h.to.z, -1, 1), 0); h.on = false; h.key = h.id = h.to = null; body.clear(); group.visible = false; }
 
   let inUse = null; function show(g, last) { inUse = g?.tool || null; if (g) touch.uniforms.uRed.value = g.tool === 'erase' ? 1 : 0; // only the eraser makes things blush, undo does not
     clear(marks); if (!g) { drop(); touch.uniforms.uBlush.value.z = 0; h.blocks = []; padKey = ''; return; }
@@ -50,19 +51,22 @@ export function createHand(scene, up) {
       if (p.gone || p.things || p.walls) { const all = [...(p.things || []), ...(p.walls || [])]; if (all.length === 1 && !p.gone?.length) { blush(all[0]); if (all[0].dx == null) { const [w, d] = L.dims(all[0].t, all[0].rot || 0); area(rect(all[0].x, all[0].z, w, d), C.bad); } } else { (p.things || []).forEach(thing); (p.walls || []).forEach(hung); } }
       else if (p.what === 'wall') { blush(p.it); hung(p.it); } else if (p.it) { blush(p.it); const [w, d] = L.dims(p.it.t, p.it.rot || 0); area(rect(p.it.x, p.it.z, w, d), C.bad); } else if (p.r) area(cellsOf(p.r), C.bad, base + TOP + .06); else if (p.ok) area([[x, z]], C.bad); }
     else if (key === 'path') area([[p.x, p.z]], c);
-    else if (D?.place === 'wall') { if (p.dx != null) { const w = { ...p, t: key }, e = L.wallPieces(w), inner = L.isFloor(f, p.x + p.dx, p.z + p.dz); held = true; hold(key, g.id, onWall(w, base + .01, inner, inner ? IN : FRONT), p, last, true); if (!D.through) area(e.map(q => [q.x, q.z]), c); else for (const q of e) fence(q, .12, c, base + .01); } }
+    else if (D?.place === 'wall') { if (p.dx != null) { const w = { ...p, t: key }, e = L.wallPieces(w), inner = L.isFloor(f, p.x + p.dx, p.z + p.dz); m = L.wallMiddle(w), cut = low(w); w.f = f; held = true;
+      hold(key, g.id, cut ? at(m.x + p.dx * WALL / 2, base + lowTop(w) - .05, m.z + p.dz * WALL / 2, p.dx ? TURN : 0).clone() : onWall(w, base, inner, inner ? IN : FRONT), p, last, 1e-4, cut, [-p.dx, -p.dz]); if (!D.through) area(e.map(q => [q.x, q.z]), c); else for (const q of e) fence(q, .12, c, base + .01); } }
     else if (key && p.x != null) { const [w, d] = L.dims(key, p.rot || 0), x = p.x + w / 2, z = p.z + d / 2, y = f ? base : up(x, z), cells = rect(p.x, p.z, w, d), [fx, fz] = L.FRONT[p.rot || 0]; held = true;
-      hold(key, g.id, at(x, y + TOP, z, (p.rot || 0) * TURN), p, last, false); area(cells, c, y + TOP + .03); if (p.ok) { const nx = x + fx * (w / 2 + .1), nz = z + fz * (d / 2 + .1); b.piece('nose', 0, 0, 0); pad(b, .3, .012, .3, nx, y + TOP + .03, nz, cream, { ry: Math.PI / 4, r: .005, R: .09, n: 1 }); } else { cross(x, y + TOP + .05, z, Math.min(1.5, Math.max(1, Math.min(w, d) * .8)));
+      const [sx, sz] = D ? stand({ t: key, f, x: p.x, z: p.z, rot: p.rot || 0 }) : [x, z], flat = ITEMS[key] && top(key) < .2;
+      hold(key, g.id, at(sx, y + TOP + .01, sz, (p.rot || 0) * TURN), p, last, D?.hang ? 1e-4 : D?.back || flat ? .1 : 0, false, D?.back ? [fx, fz] : null); area(cells, c, y + TOP + .03); if (p.ok) { const nx = x + fx * (w / 2 + .1), nz = z + fz * (d / 2 + .1); b.piece('nose', 0, 0, 0); pad(b, .3, .012, .3, nx, y + TOP + .03, nz, cream, { ry: Math.PI / 4, r: .005, R: .09, n: 1 }); } else { cross(x, y + TOP + .05, z, Math.min(1.5, Math.max(1, Math.min(w, d) * .8)));
         const seen = new Set(); for (const [X, Z] of cells) { const t = L.thingAt(f, X, Z); if (t && t.id !== g.id && !seen.has(t.id)) { seen.add(t.id); h.blocks.push(ITEMS[t.t] && t.f != null ? stand(t) : mid(t)); } } }
       const k = key + p.x + ',' + p.z + p.ok; if (k !== padKey) { padKey = k; padAt = time.value; } marks.userData = { x, z, y }; }
     if (!held && h.on) drop(); if (!held) padKey = '';
     for (const [k, mat] of [[a, soft], [b, firm], [s, solid]]) if (k.n) { const m = new THREE.Mesh(k.build(), mat); m.renderOrder = k === b ? 6 : 5; if (held) { m.geometry.translate(-(marks.userData.x || 0), 0, -(marks.userData.z || 0)); m.userData.pad = true; } marks.add(m); }
     if (!held) marks.userData = {};
   }
-  function hold(key, id, m, p, last, wall) {
-    if (!h.on || h.key !== key || (h.id ?? null) !== (id ?? null) || h.v !== (id ?? L.s.id)) take(key, id ?? null);
+  // low: how far above its place it hangs, 0 = high in the hand. A thing of the wall stays where it will be. face: away from the wall behind it
+  function hold(key, id, m, p, last, low, sliced, face) {
+    if (!h.on || h.key !== key || (h.id ?? null) !== (id ?? null) || h.v !== (id ?? L.s.id) || !!h.sliced !== !!sliced) take(key, id ?? null, sliced);
     const pos = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); m.decompose(pos, q, s); const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); if (Math.abs(Math.sin((e.y - h.rot) / 2)) > .1) { if (h.to && !h.born) { h.from = h.rot + Math.atan2(Math.sin(h.shown - h.rot), Math.cos(h.shown - h.rot)); h.turned = time.value; } h.rot = h.rot + Math.atan2(Math.sin(e.y - h.rot), Math.cos(e.y - h.rot)); if (!h.to || h.born) h.from = h.rot; }
-    Object.assign(h, { to: pos, lean: e.x, size: s.x, mouse: Number.isFinite(last?.wx) ? { wx: last.wx, wz: last.wz } : { wx: pos.x, wz: pos.z }, ok: p.ok, wall, face: wall ? [Math.sin(e.y), Math.cos(e.y)] : null });
+    Object.assign(h, { to: pos, lean: e.x, size: s.x, mouse: Number.isFinite(last?.wx) ? { wx: last.wx, wz: last.wz } : { wx: pos.x, wz: pos.z }, ok: p.ok, low, wall: low === 1e-4, face });
     if (h.x == null) { h.x = pos.x; h.z = pos.z; h.y = pos.y; h.shown = h.rot; } h.born = false;
   }
   return {
@@ -76,11 +80,12 @@ export function createHand(scene, up) {
       group.visible = h.on && !!h.to; if (!group.visible) return;
       const l = h.id != null ? lifting(t - h.t0) : { y: T.lift.up * back((t - h.t0) / .2), s: back((t - h.t0) / .16), w: back((t - h.t0) / .16) }, k = 1 - Math.exp(-dt / (T.carry.lag / 2.2)), old = h.x, sure = Math.hypot(h.mouse.wx - h.to.x, h.mouse.wz - h.to.z) > 1.6 || h.wall ? 1 : T.carry.pull;
       h.x += (mix(h.mouse.wx, h.to.x, sure) - h.x) * k; h.z += (mix(h.mouse.wz, h.to.z, sure) - h.z) * k; h.y += (h.to.y - h.y) * k; h.vx = mix(h.vx, dt ? (h.x - old) / dt : 0, .25); h.bad = near(h.bad, h.ok ? 0 : 1, .04);
-      const nt = (t - h.no) / T.no.s, sway = nt >= 0 && nt < 1 ? T.no.sway * Math.sin(nt * Math.PI * 4) * (1 - nt) * 1.6 : 0, r = (t - h.turned) / T.turn.s; h.shown = mix(h.from, h.rot, back(r)); if (r >= 1) h.from = h.rot;
-      const rise = (h.wall ? l.y * .25 : l.y) + (t - h.t0 > .26 ? T.carry.bob * Math.sin(t * 3.8) : 0) + (r < 1 ? T.turn.up * Math.sin(clamp(r) * Math.PI) : 0) + T.no.up * h.bad; h.lift = rise;
-      const f = h.face || [0, 0]; group.position.set(h.x + sway * 1.2 + f[0] * l.y * .35, h.y + rise, h.z + f[1] * l.y * .35);
-      group.rotation.set(0, 0, clamp(-h.vx * .03, -T.carry.tilt, T.carry.tilt) + sway + T.no.hang * h.bad * (h.wall ? .5 : 1)); group.scale.set(l.w * h.size, l.s * h.size, l.w * h.size); body.quaternion.setFromEuler(new THREE.Euler(h.lean, h.shown, 0, 'YXZ'));
-      heldMat.emissive.copy(RED).multiplyScalar(.38 * h.bad);
+      const nt = (t - h.no) / T.no.s, still = h.low ? 0 : 1, sway = nt >= 0 && nt < 1 ? T.no.sway * Math.sin(nt * Math.PI * 4) * (1 - nt) * 1.6 : 0, r = (t - h.turned) / T.turn.s; h.shown = mix(h.from, h.rot, back(r)); if (r >= 1) h.from = h.rot;
+      const rise = (h.low ? l.y / T.lift.up * h.low : l.y) + (still && t - h.t0 > .26 ? T.carry.bob * Math.sin(t * 3.8) : 0) + (r < 1 ? T.turn.up * Math.sin(clamp(r) * Math.PI) : 0) + T.no.up * h.bad * still; h.lift = rise;
+      // on its way it flies in front of the wall, and a thing that may not hang there stays off it
+      const f = h.face || [0, 0], go = Math.hypot(h.to.x - h.x, h.to.z - h.z), off = h.face ? Math.min(.3, Math.max(0, go - .01)) + .16 * h.bad : 0, front = f[1] < 0 ? -f[1] * .44 * h.bad : 0; group.position.set(h.x + sway * 1.2 + f[0] * off, h.y + rise, h.z + f[1] * off + front); // before a wall seen from behind it comes to the child's side
+      group.rotation.set(0, 0, clamp(-h.vx * .03, -T.carry.tilt, T.carry.tilt) * still + sway + T.no.hang * h.bad * (h.low ? 0 : 1)); group.scale.set(l.w * h.size, l.s * h.size, l.w * h.size); body.quaternion.setFromEuler(new THREE.Euler(h.lean, h.shown, 0, 'YXZ'));
+      heldMat.emissive.copy(RED).multiplyScalar(.38 * h.bad); heldMat.color.setRGB(1, 1 - .5 * h.bad, 1 - .55 * h.bad); // white things turn red too
     },
   };
 }

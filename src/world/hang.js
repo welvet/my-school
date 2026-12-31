@@ -5,6 +5,8 @@ import { ITEMS } from '../data.js';
 import { model } from './art.js';
 import { at } from './mesh.js';
 export const WALL = .2, TURN = Math.PI / 2; // thickness of the outer wall, a quarter turn
+// a window in a wall that is cut off low: only a slice of it is seen
+export const low = w => w.t === 'window' && w.dz >= 0;
 const box = t => { const g = model(t); if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox; }, A = new THREE.Matrix4();
 // y: the floor. inner: a wall between two rooms, not an outer one. cut: how high a wall to the south stands in the open house.
 // Pictures on such a low wall would be seen from behind, so they lean on its top and look at the child, a little smaller.

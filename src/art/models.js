@@ -59,7 +59,7 @@ const M = {
     chairAt(k, -.24, -1, C.teal);
   },
   board(k) { // only the frame and the green: what is written on it is in world/chalk.js
-    k.add(soft([1.98, 1.08], .1, { R: .15, r: .045, rb: 0, open: 1 }).rotateX(PI / 2), C.wood, 0, BOARD.y, -.345); k.relief([1.81, .9], .012, 0, BOARD.y, -.345 + .042, C.board, { R: .08, r: .004 }); k.pad(1.7, .06, .16, 0, .7, -.27, C.woodLight, { R: .06 });
+    k.add(soft([1.98, 1.08], .1, { R: .15, r: .045, rb: 0 }).rotateX(PI / 2), C.wood, 0, BOARD.y, -.345); k.relief([1.81, .9], .012, 0, BOARD.y, -.345 + .042, C.board, { R: .08, r: .004 }); k.pad(1.7, .06, .16, 0, .7, -.27, C.woodLight, { R: .06 });
     k.box(.2, .09, .1, .42, .775, -.27, C.blue, { r: .03, n: 1 }); k.slab(.19, .03, .1, .42, .742, -.268, C.cream); for (const [x, c, a] of [[-.3, C.white, .2], [-.16, C.yellow, -.3], [-.02, C.white, .05]]) k.bar([x - .045, .752, -.27 + a * .05], [x + .045, .752, -.27 - a * .05], .022, c, { own: 1, seg: 6 });
   },
   shelf(k, _, v = 0) {
