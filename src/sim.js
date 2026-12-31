@@ -3,7 +3,7 @@
 //   yield 2.5           wait seconds
 //   yield place         walk there, gives back true or false (no way)
 //   yield fn            fn(dt) is called every step until it returns something truthy
-import * as L from './logic.js'; import { guests as surprise } from './world/guests.js'; import { SUBJ, FOOD } from './data.js';
+import * as L from './logic.js'; import { guests as surprise } from './world/guests.js'; import { SUBJ, FOOD, ROOMS } from './data.js';
 import { THINGS } from './things/index.js'; import { boards as texts, choose, silly, steps } from './chalk.js';
 import { CARS, C } from './art/palette.js';
 import { spotsAt, centre, size, dims, angle, at, back, SWING, CAROUSEL, SLIDE, PITCH, RINK, CLIMB, CAR_X, LANE } from './spots.js';
@@ -82,7 +82,7 @@ export function createSim({ rnd = Math.random } = {}) {
   // x, z: the cell inside the room; dx, dz: out of it.
   const doorAt = (r, x, z) => { let b = null, bd = 1e9; for (const d of G.info.get(r.id)?.doors || []) { const e = Math.abs(d.x - x) + Math.abs(d.z - z); if (e < bd) { bd = e; b = d; } } return b; };
   const things = t => L.s.out.filter(o => o.t === t);
-  const home = c => L.s.rooms.find(r => r.id === c.room);
+  const home = c => L.s.rooms.find(r => r.id === c.room), sitsAt = c => ROOMS[home(c)?.type]?.seats?.[0] || 'desk'; // a desk, or a low table for the smallest
   // Straight over the grass without touching the building, with room for the shoulders.
   function clear(x0, z0, x1, z1) { for (let i = 0; i <= 40; i++) { const x = x0 + (x1 - x0) * i / 40, z = z0 + (z1 - z0) * i / 40; for (const [a, b] of [[0, 0], [.22, 0], [-.22, 0], [0, .22], [0, -.22]]) if (L.isFloor(0, Math.floor(x + a), Math.floor(z + b))) return false; } return true; }
   function besideThing(o, px, pz, south) { // the free cell next to it that is closest to a point
@@ -257,8 +257,8 @@ export function createSim({ rnd = Math.random } = {}) {
       if (w.t !== undefined) { if ((w.t -= dt) > 0) return; val = true; }
       else if (w.fn) { val = w.fn(dt); if (!val) return; }
       else {
-        a.sit = false; const r = walk(a, w.goal, dt); if (!r) { stuck(a, dt); return; }
-        if (r > 0) { if (w.goal.rot !== undefined) a.face = w.goal.rot; a.fails = 0; a.sit = SEATS.has(w.goal.o?.t) || !!w.goal.seat; a.anim = a.sit ? 'sit' : 'idle'; val = true; }
+        a.sit = a.floor = false; const r = walk(a, w.goal, dt); if (!r) { stuck(a, dt); return; }
+        if (r > 0) { if (w.goal.rot !== undefined) a.face = w.goal.rot; a.fails = 0; a.sit = SEATS.has(w.goal.o?.t) || !!w.goal.seat; a.floor = w.goal.o?.t === 'ring'; a.anim = a.sit || a.floor ? 'sit' : 'idle'; val = true; }
         else { a.fails = (a.fails || 0) + 1; if (nav(a.cell, PAVE) === -1 && a.cell !== PAVE || a.street && a.fails > 4) { a.fails = 0; rescue(a); } a.street = false; a.anim = 'idle'; val = false; }
       }
     }
@@ -310,7 +310,7 @@ export function createSim({ rnd = Math.random } = {}) {
     } else { a.hidden = true; yield a.kind === 'kid' ? rand(0, clock.slot < 0 ? 7 : 2) : clock.slot < 0 ? staffNo(a) * .7 + rand(0, .4) : rand(0, 1.5); const l = a.left ?? (a.kind === 'kid' ? chance(.5) : staffNo(a) % 2 === 0); put(a, l ? -1.5 : GX + 1.5, GZ + .5 + a.lz); }
     a.hidden = false;
     const c = a.c || clock.on && clock.slot < 0 && L.s.classes.find(k => k.plan[0]?.t === a.ref.id), r = c && home(c), isKid = a.kind === 'kid', hurry = isKid && (clock.slot >= 0 || chance(.25));
-    const g = a.kind === 'worker' || !r ? (L.s.doors.length ? hang(0) : outside()) : isKid ? seat(a, r, 'desk') : besideDoor(special(c, 0) || r);
+    const g = a.kind === 'worker' || !r ? (L.s.doors.length ? hang(0) : outside()) : isKid ? seat(a, r, sitsAt(c)) : besideDoor(special(c, 0) || r);
     if (g) yield go(a, g, hurry ? 3.5 : isKid ? a.pace * 1.15 : 2.5);
     a.outside = false; a.bag = false;
   }
@@ -335,7 +335,7 @@ export function createSim({ rnd = Math.random } = {}) {
   }
   /* ---------- parents: nobody in grades 1 to 3 comes or goes alone ---------- */
   // A parent lives as long as one trip. stage: come (brings) > bye > off, or fetch (waits) > meet > home.
-  const small = a => a.kind === 'kid' && a.c.grade <= 3, TRIPS = ['foot', 'bike', 'car', 'bus', 'foot', 'car', 'bike', 'bus'];
+  const small = a => a.kind === 'kid' && a.c.grade <= 3, TINY = ['foot', 'foot', 'car', 'foot', 'bus', 'foot', 'bike', 'foot'], TRIPS = ['foot', 'bike', 'car', 'bus', 'foot', 'car', 'bike', 'bus'];
   const ground = (x, z) => x < 0 || x >= GX || z >= GZ || z >= 0 && [[0, 0], [.15, 0], [-.15, 0], [0, .15], [0, -.15]].every(([a, b]) => !L.isFloor(0, Math.floor(x + a), Math.floor(z + b))) && G.solid[cellAt(0, x, z)] !== 1;
   const porch = () => { const l = G.yard?.list; return l ? roomy(l.slice(0, 60)) : outside(); };
   function waitSpot(a) { // far enough from everybody else, not too far from the door
@@ -346,7 +346,7 @@ export function createSim({ rnd = Math.random } = {}) {
   function spawnParent(k, phase) {
     const n = k.id, woman = n * 7 % 5 < 3, a = person('parent', { id: 3e5 + ++vid, role: 'parent', name: k.ref.name, look: { ...k.ref.look, style: woman ? 1 + n % 2 : n % 3 ? 0 : 3, skirt: woman && n % 3 === 0 ? 1 : 0, shirt: CAR_COLORS[n % 8] } }, null, 0);
     people.delete(a.ref); Object.assign(a, { with: k.id, kid: k, stage: phase, trip: k.trip, size: 1.06 + n % 9 * .01, mood: 75, gone: false, left: n % 2 === 0, delay: rand(0, phase === 'come' ? clock.slot < 0 ? 5 : 1 : 4) });
-    if (a.trip === 'bus' && phase === 'fetch') a.byFoot = true; a.push = a.trip === 'foot' && n % 4 === 0 ? 'stroller' : undefined; k.parent = a; return a;
+    if (a.trip === 'bus' && phase === 'fetch') a.byFoot = true; a.push = a.trip === 'foot' && n % 4 === 0 && !L.isF(k.c) ? 'stroller' : undefined; k.parent = a; return a;
   }
   const helmet = (a, on) => { if (!!a.helmet !== on) { a.helmet = on; a.look = { ...a.look }; } }; // a new look: clothes are painted once per look
   const parentOf = k => k.parent && !k.parent.dead ? k.parent : null;
@@ -402,7 +402,7 @@ export function createSim({ rnd = Math.random } = {}) {
     const k = a.kid, fast = () => a.wheels ? 4.6 : 2.7; a.say = a.stage; a.off = false; if (a.hidden) yield* appear(a);
     if (a.stage === 'come' || a.stage === 'fetch') {
       if (!a.here) { const g = waitSpot(a); if (g) yield go(a, g, fast()); park(a); if (a.step) { const q = a.step; a.step = null; yield dt => pace(a, dt, q.x, q.z, 2); a.cell = cellAt(0, a.x, a.z); } const d = L.s.doors[0], q0 = d ? Math.atan2(d.x - a.x, d.z - a.z) : 0; a.face = [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, PI].map(e => q0 + e).find(q => { const p = ahead(a, .36, q); return ground(p.x, p.z) && !(guests.length && inGuest(p.x, p.z)); }) ?? 0; a.here = true; }
-      a.hand = 0; a.warm = chance(.6); a.anim = 'idle';
+      a.hand = 0; a.warm = chance(L.isF(k.c) ? .95 : .6); a.anim = 'idle';
       if (a.stage === 'come') a.stage = 'bye';
       else { while (a.stage === 'fetch' && !k.gone && !k.dead) { a.anim = k.say === 'home' && !k.hidden && !k.inside ? 'wave' : pick(['idle', 'idle', 'idle', 'point']); yield a.anim === 'wave' ? .5 : .8; } if (a.stage === 'fetch') a.stage = 'off'; }
     }
@@ -424,13 +424,13 @@ export function createSim({ rnd = Math.random } = {}) {
   }
   function* leaveForever(a) { release(a); a.bag = true; a.anim = 'wave'; fx('👋', a); yield 1.2; a.left = a.x < GX / 2; yield go(a, spot(ci(0, a.left ? 0 : GX - 1, GZ)), 2.6); a.hidden = true; a.dead = true; for (;;) yield 60; }
   function* settle(a, c) {
-    const g = seat(a, home(c), 'desk'); if (g) yield go(a, g); a.bag = false; a.say = 'morning';
-    for (;;) { if (chance(.25) && (yield* admire(a, byMe(a, 9), a.pace, 4))) { a.say = 'morning'; const g = seat(a, home(c), 'desk'); if (g) yield go(a, g); } a.anim = pick(['sit', 'sit', 'sit', 'wave', 'nap']); if (a.anim === 'nap') fx('💤', a); yield rand(1.5, 3); }
+    const g = seat(a, home(c), sitsAt(c)), F = L.isF(c); if (g) yield go(a, g); a.bag = false; a.say = 'morning';
+    for (;;) { if (chance(F ? .6 : .25) && (yield* admire(a, F ? toys(a) : byMe(a, 9), a.pace, F ? 7 : 4))) { a.say = 'morning'; const g = seat(a, home(c), sitsAt(c)); if (g) yield go(a, g); } a.anim = pick(['sit', 'sit', 'sit', 'wave', F ? 'write' : 'nap']); if (a.anim === 'nap') fx('💤', a); yield rand(1.5, 3); }
   }
 
   /* ---------- lessons ---------- */
   // A child keeps the same desk all year. Without a desk they stand.
-  function seat(a, r, prop) { const l = inRoom(r, prop); if (!l.length || a.n >= l.length) { const f = take(a, l); return f || standIn(r, { rot: PI }); } release(a); held.set(l[a.n].key, a); return a.place = l[a.n]; }
+  function seat(a, r, prop) { const l = inRoom(r, prop).filter(p => !p.teacher); if (!l.length || a.n >= l.length) { const f = take(a, l); return f || standIn(r, { rot: PI }); } release(a); held.set(l[a.n].key, a); return a.place = l[a.n]; }
   const pupils = c => agents.filter(k => k.cls === c.id && k.listen && !k.hidden);
   const near = (a, list) => { let b = null, d = 1e9; for (const o of list) if (o !== a) { const e = Math.hypot(o.x - a.x, o.z - a.z); if (e < d && o.f === a.f) { d = e; b = o; } } return b; };
   const special = (c, i) => { const p = c.plan[i]; return p?.k === 'lesson' ? L.lessonRoom(c, i) : null; };
@@ -440,14 +440,16 @@ export function createSim({ rnd = Math.random } = {}) {
     a.say = S ? 'lesson' : 'alone'; a.subj = S;
     if (clock.slot >= 0 && a.early === undefined && !rooms.get(c.id) && (chance(.25) || G.deeds.some(o => inOwn(a, o) && fresh(a)(o)))) { const own = o => inOwn(a, o) && fresh(a)(o); yield* admire(a, G.deeds.some(own) ? own : byMe(a, 7), a.hurry, 2.5); a.say = S ? 'lesson' : 'alone'; } // on the way to the desk
     if (sp?.type === 'gym') return yield* gym(a, sp);
-    const g = seat(a, r, sp ? SUBJ[S]?.prop || 'chair' : 'desk'); yield rand(0, 1.2); if (!g || !(yield go(a, g, G.room[a.cell] === r.id ? a.pace : a.hurry))) { yield 1; return; }
-    a.bag = false; const sits = !!a.place, stand = sits ? 'sit' : 'idle', busy = S ? WORK_ANIM[S] || 'write' : 'sit'; let pee = clock.slot > 0 ? rand(4, 160) : 99;
+    const F = L.isF(c), half = F && halfOf(c, i, S), g = seat(a, r, F ? half ? 'ring' : sitsAt(c) : sp ? SUBJ[S]?.prop || 'chair' : sitsAt(c)); yield rand(0, F ? .7 : 1.2); if (!g || !(yield go(a, g, G.room[a.cell] === r.id ? a.pace : a.hurry))) { yield 1; return; }
+    a.bag = false; const sits = !!a.place, stand = sits ? 'sit' : 'idle', busy = F ? half ? 'sit' : g.anim || 'write' : S ? WORK_ANIM[S] || 'write' : 'sit'; let pee = clock.slot > 0 ? rand(4, 160) : 99;
     const back = () => go(a, g, a.pace);
     for (;;) {
-      if (sits) a.face = g.rot ?? a.face; a.gaze = 0; a.listen = true; const q = a.cue, at = a.heed; a.cue = a.heed = null;
+      if (F && halfOf(c, i, S) !== half) return void (a.listen = false); // from the rug to the tables
+      if (half === 'up') a.floor = false; if (sits) a.face = g.rot ?? a.face; a.gaze = 0; a.listen = true; const q = a.cue, at = a.heed; a.cue = a.heed = null;
       if (q === 'turn' && sits && at) { aside(a, g, at); a.anim = 'sit'; yield rand(1.4, 2.2); continue; }
       if (q === 'raise') { a.anim = 'raise'; yield rand(1.6, 2.4); continue; }
-      if (q === 'yes') { a.anim = 'jump'; fx(chance(.75) ? '💡' : '🙈', a); a.mood = Math.min(100, a.mood + 4); yield 1.1; continue; }
+      if (q === 'clap') { yield rand(0, .25); a.anim = 'clap'; yield rand(2.2, 3); continue; }
+      if (q === 'yes') { a.anim = a.floor ? 'cheer' : 'jump'; fx(chance(.75) ? '💡' : '🙈', a); a.mood = Math.min(100, a.mood + 4); yield 1.1; continue; }
       if (q === 'cheer') { yield rand(0, .3); a.anim = 'cheer'; yield 1.3; continue; }
       if (q === 'straight') { a.anim = sits ? 'straight' : 'idle'; if (chance(.2)) fx('😳', a); yield rand(3, 4.5); continue; }
       if (q === 'laugh') { yield rand(.1, .5); if (sits && at) aside(a, g, at); a.anim = 'sway'; if (chance(.4)) fx('😄', a); yield 1.2; continue; }
@@ -464,26 +466,32 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
       }
       const T = rooms.get(c.id)?.t;
       if (!T) { // nobody at the board: a small feast of disobedience
+        if (F && !S && chance(.6)) { a.listen = false; if (yield* admire(a, toys(a), a.pace, 9)) return; yield* back2(a, g); continue; }
         const b = !S && !sp && clock.slot >= 0 && inRoom(r, 'board')[0], old = b && chalk.get(r.id);
         if (b && !(old?.face && old.cls === c.id && old.slot === clock.slot) && chance(.3) && !agents.some(o => o.artist === r.id)) { // and somebody draws
           a.listen = false; a.artist = r.id; if (yield go(a, { ...b, key: 'b' + a.id }, 3)) { yield* clean(a, r, b.rot); const F = sheet(c, clock.slot, { face: silly(c.id, L.s.day, clock.slot) }); chalk.set(r.id, F); writes(a, b.rot); yield* draw(r, F, 'part', 3); a.face = b.rot + PI; a.anim = 'cheer'; fx('🤪', a); pupils(c).forEach(o => cue(o, 'laugh')); yield 1; } a.artist = 0; yield back(); continue;
         }
-        a.anim = pick([stand, stand, 'jump', 'cheer', 'nap', 'plane', 'sway', 'wave']); if (a.anim === 'plane') yield* plane(a, c); else { if (a.anim === 'nap') fx('💤', a); yield rand(1, 2.6); }
+        a.anim = pick([stand, stand, 'jump', 'cheer', 'nap', F ? 'clap' : 'plane', 'sway', 'wave']); if (a.anim === 'plane') yield* plane(a, c); else { if (a.anim === 'nap') fx('💤', a); yield rand(1, 2.6); }
         if (!S && chance(.12)) { const m = standIn(r); if (m && (yield go(a, m, 3.4))) { a.anim = 'jump'; yield 1.2; } yield back(); }
         continue;
       }
       if ((pee -= 2.5) < 0) { pee = 200; if (L.ready('wc') && !agents.some(o => o.say === 'wc' && o.cls === c.id)) { a.anim = 'raise'; fx('🚽', a); yield 1.4; a.listen = false; yield* toilet(a); a.say = 'lesson'; a.listen = false; take(a, [g].filter(e => e.key)); yield back(); continue; } if (!L.ready('wc') && L.s.task > 11) { a.anim = 'sway'; fx('🚽', a); yield 2; continue; } }
+      if (half === 'up') { a.anim = pick(['jump', 'star', 'star', 'sway', 'clap', 'cheer']); yield rand(1.2, 2.2); continue; } // gymnastics round the rug
       const d = rnd(), tired = (100 - a.mood) / 700 + clock.slot * .006;
       if (sits && !sp && d < tired) { a.anim = 'nap'; a.say = 'nap'; fx('💤', a); for (let n = 0; n < 5 && !a.cue; n++) { yield 1.6; if (chance(.4)) fx('💤', a); } a.say = 'lesson'; continue; }
-      if (sits && !sp && d < tired + .014) { yield* plane(a, c); continue; }
+      if (sits && !sp && !F && d < tired + .014) { yield* plane(a, c); continue; }
       if (sits && !sp && chance(.34) && pupils(c).filter(o => o !== a && o.gaze).length < (pupils(c).length > 7 ? 4 : 2)) { // a word with the neighbour, or a look at the window
         const o = near(a, pupils(c).filter(o => o.place && Math.abs(o.z - a.z) < 2.3 && Math.abs(o.x - a.x) < 2.6)), i = chance(.4) && inside(r); a.anim = 'sit';
         if (i) aside(a, g, i); else if (o) { aside(a, g, o); cue(o, 'turn', a); } if (i || o) { yield rand(1.8, 3.2); if (o && !i && chance(.4) && a.cue === null) { a.anim = 'sway'; fx(pick(['😄', '🤭']), a); yield 1; } continue; }
       }
       if (sits && chance(.05)) { a.anim = 'raise'; yield rand(1.4, 2.2); continue; }
-      a.anim = !sits && busy === 'write' ? 'idle' : busy === 'write' && d > .6 ? stand : busy; yield busy === 'jump' ? rand(1, 1.6) : rand(2, 4);
+      a.anim = half ? pick(['sit', 'sit', 'sit', 'sit', 'sway', 'clap']) : !sits && (F || busy === 'write') ? 'idle' : busy === 'write' && d > .6 ? stand : busy; yield busy === 'jump' ? rand(1, 1.6) : rand(2, 4);
     }
   }
+  /* The smallest: half a lesson in a ring on the rug, then drawing and building at the low tables; sport stays round the rug, on their feet.
+     Gives 'ring', 'up' or '' (tables). Without a teacher they are at the tables, without a rug too. */
+  const halfOf = (c, i, S) => !S || !inRoom(home(c), 'ring').length ? '' : share(i) < .5 ? 'ring' : S === 'sport' ? 'up' : '';
+  function* back2(a, g) { if (g.key && !a.place) take(a, [g]); yield go(a, g, a.pace); }
   // Turns on the chair towards something, never so far that the legs go through the back of it.
   function aside(a, g, o) { const q = turn(Math.atan2(o.x - a.x, o.z - a.z) - g.rot), s = q < 0 ? -1 : 1; a.face = g.rot + s * Math.min(1.7, Math.abs(q)); a.gaze = s * clamp(Math.abs(q) - 1.2, .25, .9); }
   const inside = r => { const l = L.s.wall.filter(w => w.t === 'window' && w.f === r.f && L.roomAt(w.f, w.x, w.z) === r); return l.length ? centre(pick(l)) : null; }; // a window of the room
@@ -554,22 +562,23 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
   }
   function* teach(a, c, i) {
     const S = a.ref.subj, sp = special(c, i), r = sp || home(c); a.say = 'teach'; a.subj = S; a.room = r?.id; a.bag = false; release(a); if (!r) return yield* idle(a);
-    const main = sp ? inRoom(sp, 'piano')[0] || standIn(sp, { rot: 0 }) : inRoom(r, 'board')[0] || standIn(r, { rot: 0 }), icons = SUBJ[S]?.fx || ['✏️'], play = main.o?.t === 'piano', wall = inRoom(r, 'board').length > 0, front = wall ? inRoom(r, 'board')[0].rot + PI : 0, look = front + PI, atBoard = wall ? { ...inRoom(r, 'board')[0], key: 't' + a.id } : null;
+    const F = !sp && L.isF(c), rugOf = () => F && inRoom(r, 'ring').find(p => p.teacher) || null, rug = rugOf(), main = sp ? inRoom(sp, 'piano')[0] || standIn(sp, { rot: 0 }) : inRoom(r, 'board')[0] || rug || standIn(r, { rot: 0 }), icons = SUBJ[S]?.fx || ['✏️'], play = main.o?.t === 'piano', wall = inRoom(r, 'board').length > 0, front = wall ? inRoom(r, 'board')[0].rot + PI : main?.rot || 0, look = front + PI, atBoard = wall ? { ...inRoom(r, 'board')[0], key: 't' + a.id } : null;
     if (!L.linked(r) && G.room[a.cell] !== r.id) { a.say = 'nodoor'; if (yield go(a, hang(a.f), 2)) { a.anim = 'idle'; if (chance(.3)) fx('🚪', a); yield rand(2, 4); } else yield 1; return; }
     if (taken(r, a)) { a.say = 'wait'; if (!(yield go(a, besideDoor(r), 3.8))) yield .5; while (taken(r, a)) { a.anim = 'idle'; yield .25; } a.say = 'teach'; }
     if (!(yield go(a, { ...main, key: 't' + a.id }, clock.slot >= 0 ? 3.8 : 2.3))) { yield 1; return; }
     if (clock.slot < 0) for (;;) { a.anim = pick(['wave', 'idle', 'idle']); a.face = front; yield rand(2, 4); }
     const k = { t: a, guest: null, room: r.id }; rooms.set(c.id, k); a.anim = 'wave'; a.face = front; fx('👋', a); pupils(c).forEach(o => cue(o, 'quiet')); yield .8;
     for (;;) {
-      const bd = inRoom(r, 'board')[0]; if (bd?.x !== atBoard?.x || bd?.z !== atBoard?.z) return; // the board was moved: begin again
+      const bd = inRoom(r, 'board')[0]; if (bd?.x !== atBoard?.x || bd?.z !== atBoard?.z || rugOf()?.x !== rug?.x || rugOf()?.z !== rug?.z) return; // the board or the rug was moved: begin again
       if (wall) {
         let B = chalk.get(r.id); if (!B || B.cls !== c.id || B.slot !== i || B.subj !== S || B.wipe) { if (!(yield go(a, atBoard))) { yield 1; continue; } yield* clean(a, r, look); chalk.set(r.id, B = newBoard(c, S, i)); }
         if (B.done < due(B, i)) { if (!(yield go(a, atBoard))) { yield 1; continue; } writes(a, look); if (yield* draw(r, B, 'part', 1.8)) { B.done++; B.part = 0; } a.face = front; a.anim = 'teach'; if (chance(.5)) fx(pick(icons), a); yield 1; continue; }
-        if (B.done === steps(textOf(B)) && !solved(B) && !k.guest) {
+        if (B.done === steps(textOf(B)) && !solved(B) && !k.guest && (!F || share(i) > .5)) {
           const o = pick(pupils(c).filter(o => o.place && o.wait?.t !== undefined)); if (share(i) > .8 || !o) { if (share(i) > .8 && (yield go(a, atBoard))) { yield* answer(a, r, B, 'right', look); a.face = front; } }
           else if (chance(.7)) { a.face = front; a.anim = 'point'; k.guest = o; cue(o, 'board'); for (let n = 0; n < 12 && k.guest; n++) yield 1; k.guest = null; continue; }
         }
       }
+      if (F) { const h = rug && halfOf(c, i, S); yield* h ? samling(a, c, rug, icons, h === 'up') : among(a, c, r, icons); continue; }
       const kids = pupils(c), d = rnd(), bad = kids.find(o => (o.say === 'nap' || o.say === 'plane') && o.wait?.t !== undefined);
       if (bad && chance(.6)) { // walks over, quietly, and then
         const n = freeBeside(bad); a.anim = 'idle'; a.face = front; yield .5; if (n && (yield go(a, n, 1.7))) { a.face = Math.atan2(bad.x - a.x, bad.z - a.z); a.anim = 'point'; fx('❗', a); cue(bad, 'wake'); yield 1.5; const w = near(bad, kids); if (w) cue(w, 'laugh'); } yield go(a, { ...main, key: 't' + a.id }); continue;
@@ -588,12 +597,27 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
       else { const t = inRoom(r, 'tdesk')[0]; if (t && (yield go(a, t))) { a.anim = 'sit'; fx('☕', a); yield rand(2.5, 4); } yield go(a, { ...main, key: 't' + a.id }); }
     }
   }
+  // The morning circle: the teacher sits on the rug too. A question, clapping, a song, a story.
+  function* samling(a, c, rug, icons, up) {
+    if (Math.hypot(a.x - rug.x, a.z - rug.z) > .05 && !(yield go(a, { ...rug, key: 't' + a.id }, 1.9))) { yield 1; return; }
+    if (up) { a.floor = false; a.face = rug.rot; a.anim = pick(['star', 'star', 'jump', 'clap', 'sway']); if (chance(.3)) fx(pick(icons), a); yield rand(1.6, 2.6); return; } // gymnastics, all on their feet
+    const kids = pupils(c).filter(o => o.floor), all = what => kids.forEach(o => cue(o, what)), d = rnd(); a.face = rug.rot; if (!kids.length) { a.anim = 'wave'; yield 1; return; }
+    if (d < .4) { a.anim = 'teach'; fx('❓', a); yield 1.2; const up = shuffle(kids).slice(0, 2 + Math.floor(rnd() * 4)), o = up[0]; up.forEach(o => cue(o, 'raise')); yield 1.3; a.anim = 'point'; a.face = rug.rot + clamp(turn(facing(a, o) - rug.rot), -.9, .9); yield .6; if (o.listen) cue(o, 'yes'); yield 1.1; if (chance(.5)) { a.anim = 'clap'; all('clap'); yield 2; } }
+    else if (d < .65) { a.anim = 'clap'; all('clap'); fx(pick(['👏', '🎵']), a); yield 3; }
+    else if (d < .8) { a.anim = 'sway'; all('laugh'); fx('🎵', a); yield 2; }
+    else { a.anim = 'teach'; all('quiet'); fx(pick(icons), a); yield rand(2.4, 3.6); if (chance(.6)) { all('laugh'); a.anim = 'sway'; yield 1.2; } }
+  }
+  // The second half: from child to child between the tables.
+  function* among(a, c, r, icons) {
+    const o = pick(pupils(c)), n = o ? freeBeside(o) : standIn(r); if (!n || !(yield go(a, { ...n, key: 0 }, 1.8))) { yield 1; return; }
+    if (o) a.face = facing(a, o); a.anim = pick(['idle', 'point', 'teach', 'clap']); fx(pick([...icons, '👍', '🖍️']), a); yield rand(1.8, 3); if (o && chance(.45)) cue(o, 'yes');
+  }
   function freeBeside(o) { const p = cxyz(cellAt(o.f, o.x, o.z)), r = G.room[ci(p.f, p.x, p.z)]; for (const [dx, dz] of AROUND) { const x = p.x + dx, z = p.z + dz; if (x < 0 || z < 0 || x >= GX || z >= NZ) continue; const n = ci(p.f, x, z); if (r && G.room[n] === r && !G.solid[n]) return spot(n); } return null; }
 
   /* ---------- the blackboard: room id -> what is on it, see chalk.js ---------- */
   const share = i => clamp((clock.min - FIRST) / 60 - i, 0, 1), textOf = B => texts(B.subj, B.grade)[B.n], sheet = (c, i, more) => ({ cls: c.id, slot: i, subj: null, grade: c.grade, n: 0, done: 0, part: 0, ans: null, apart: 0, face: 0, wipe: 0, ...more });
   function newBoard(c, S, i) { const same = c.plan.map(p => p?.k === 'lesson' && L.teacherById(p.t)?.subj === S); return sheet(c, i, { subj: S, n: choose(S, c.grade, c.id, L.s.day, same.slice(0, i).filter(Boolean).length, Math.max(1, same.filter(Boolean).length)) }); }
-  const due = (B, i) => Math.min(steps(textOf(B)), 1 + Math.floor(share(i) / .2)), solved = B => textOf(B).right === null || B.ans === 'right' && B.apart >= 1;
+  const due = (B, i) => B.grade === 0 ? steps(textOf(B)) : Math.min(steps(textOf(B)), 1 + Math.floor(share(i) / .2)), solved = B => textOf(B).right === null || B.ans === 'right' && B.apart >= 1;
   function* draw(r, B, key, seconds) { while (B[key] < 1) { if (chalk.get(r.id) !== B) return false; B[key] = Math.min(1, B[key] + .1 / seconds); yield .1; } return true; }
   function* clean(a, r, look) { const B = chalk.get(r.id); if (!B) return; a.face = look; a.anim = 'wash'; if (yield* draw(r, B, 'wipe', .7)) chalk.delete(r.id); }
   const writes = (a, look) => { a.face = look + 1.95; a.anim = 'chalk'; }; // half turned to the class
@@ -638,7 +662,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
   function* lunch(a, c) {
     release(a); a.say = 'lunch'; a.bag = false; a.tray = false; a.anim = chance(.5) ? 'cheer' : a.anim; yield .2 + a.n * .3;
     const can = canteenOf(a); a.room = can?.id; const hot = can && L.kitchen(), F = FOOD[L.s.food] || { icon: '🍲', joy: 5 };
-    if (!can) { const g = seat(a, home(c), 'desk'); a.say = 'sandwich'; if (!g || !(yield go(a, g))) { yield 1; return; } a.anim = 'eat'; fx('🥪', a); yield rand(6, 9); litter(a, pick(['peel', 'paper']), .5); return yield* rest(a, c); }
+    if (!can) { const g = seat(a, home(c), sitsAt(c)); a.say = 'sandwich'; if (!g || !(yield go(a, g))) { yield 1; return; } a.anim = 'eat'; fx('🥪', a); yield rand(6, 9); litter(a, pick(['peel', 'paper']), .5); return yield* rest(a, c); }
     if (hot) { if (!(yield go(a, doorOf(can, a), a.hurry - .4))) { yield 1; return; } a.tray = L.s.food; if (chance(.4)) fx(F.icon, a); }
     if (hot && chance(.05)) { // the tray flies, the canteen applauds
       const m = standIn(can); if (m) yield go(a, m, 1.8); a.tray = false; fx('💥', a); a.anim = 'jump'; litter(a, 'peel', 1, true); agents.filter(o => o !== a && o.say === 'lunch' && o.sit && o.wait?.t !== undefined && G.room[o.cell] === can.id).forEach(o => { o.pour = 1; }); yield 1; fx('🙈', a); a.anim = 'idle'; yield .8; yield go(a, doorOf(can, a), 3); a.tray = L.s.food; yield .4;
@@ -658,12 +682,12 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
   function* rest(a, c) {
     release(a); a.tray = false; a.bag = false; yield rand(0, 1);
     for (;;) {
-      if (a.call && (yield* called2(a))) continue; if (chance(.8) && news(a) && (yield* admire(a, fresh(a)))) continue; if (chance(.4) && (yield* admire(a, chance(.35) ? o => o.f !== undefined && G.room[ci(o.f, o.x, o.z)] === c.room : chance(.6) ? byMe(a, 16) : undefined))) continue;
+      if (a.call && (yield* called2(a))) continue; if (chance(.8) && news(a) && (yield* admire(a, fresh(a)))) continue; if (chance(.4) && (yield* admire(a, chance(L.isF(c) ? .75 : .35) ? toys(a) : chance(.6) ? byMe(a, 16) : undefined))) continue;
       if (guests.length && chance(.35) && (yield* visit(a))) continue; release(a); const d = rnd(), f = a.f; a.say = 'free';
       if (d < .2 && L.ready('wc')) yield* toilet(a);
       else if (d < .4) { const l = things('seat').flatMap(placesOf); if (l.length && take(a, shuffle(l))) { if (yield go(a, a.place)) { a.anim = 'sit'; yield rand(4, 7); } release(a); } }
       else if (d < .55 && things('swing').length) { const l = things('swing').flatMap(placesOf); if (take(a, shuffle(l))) yield* ride(a); }
-      else if (d < .72) { const g = seat(a, home(c), 'desk'); if (g && (yield go(a, g))) { a.anim = pick(['nap', 'write', 'paint', 'sit']); if (a.anim === 'nap') { a.say = 'nap'; fx('💤', a); } yield rand(4, 7); } release(a); }
+      else if (d < .72) { const g = seat(a, home(c), sitsAt(c)); if (g && (yield go(a, g))) { a.anim = pick(['nap', 'write', 'paint', 'sit']); if (a.anim === 'nap') { a.say = 'nap'; fx('💤', a); } yield rand(4, 7); } release(a); }
       else { // talk to somebody in the corridor
         const o = pick(agents.filter(k => k !== a && k.say === 'chat' && k.f === f && k.wait?.t !== undefined && !G.room[k.cell])), n = o && beside(o), g = n || hang(f); if (!(yield go(a, g, chance(.3) ? 3.3 : a.pace))) { yield 1; continue; }
         a.say = 'chat'; if (n) { a.face = Math.atan2(o.x - a.x, o.z - a.z + .6); if (!o.seg) o.face = Math.atan2(a.x - o.x, a.z - o.z + .6); } // half towards each other, half towards us
@@ -692,7 +716,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
   // A child may go to things outside, in corridors, in the own classroom and in shared rooms nobody has a lesson in.
   function welcome(a, p) {
     const id = G.room[p.cell]; if (!id) return true; const type = G.info.get(id)?.r.type; if (a.kind !== 'kid') return ['staff', 'kitchen', 'dish', 'rektor', 'wc', 'stairs'].includes(type); if (type === 'wc' || type === 'stairs') return true;
-    return type === 'class' ? a.c.room === id : ['canteen', 'gym', 'music', 'work'].includes(type) && ![...rooms.values()].some(k => k.room === id) && !agents.some(o => o.say === 'teach' && o.room === id);
+    return L.isHome({ type }) ? a.c.room === id : ['canteen', 'gym', 'music', 'work'].includes(type) && ![...rooms.values()].some(k => k.room === id) && !agents.some(o => o.say === 'teach' && o.room === id);
   }
   const glances = new Map(); // how often each thing was looked at
   function* admire(a, where = () => true, v = a.pace, most = 99) {
@@ -710,6 +734,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
   // Something nobody has looked at yet and nobody is on the way to: children cannot wait.
   const fresh = a => o => !glances.has(o.id) && !G.tried.has(o.id) && placesOf(o).some(p => welcome(a, p)) && !placesOf(o).some(p => held.has(p.key));
   const inOwn = (a, o) => o.f !== undefined && !!a.c.room && G.room[ci(o.f, o.x, o.z)] === a.c.room;
+  const toys = a => o => inOwn(a, o); // what stands in the own room
   const news = a => G.deeds.some(fresh(a));
   const outdoors = o => o.f === undefined || L.s.out.includes(o), byMe = (a, d) => o => (o.f || 0) === a.f && Math.abs(o.x - a.x) + Math.abs(o.z - a.z) < d;
   function* called2(a) { const o = a.call; a.call = null; return !!o && (yield* admire(a, q => q === o, a.hurry)); }
@@ -738,10 +763,10 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
       if (a.hidden || a.over || a.on || a.off || a.tied || a.leaving || a.wait?.fn || a.kind === 'parent' && a.stage !== 'fetch' || a.outside && !a.inside && a.z > GZ || looks.some(l => l.a === a)) continue;
       const out = !a.inside, d = Math.hypot(x - a.x, z - a.z); if (out ? d > 24 : !wins.some(w => w.f === a.f && Math.hypot(w.x + .5 - a.x, w.z + .5 - a.z) < 2.6)) continue;
       const id = G.room[a.cell], q = Math.atan2(x - a.x, z - a.z); if (!out) { if (a.say === 'teach' || a.artist || (room.get(id) || 0) > 3) continue; room.set(id, (room.get(id) || 0) + 1); }
-      if (a.sit && Math.abs(turn(q - a.face)) > 1.8) continue; looks.push({ a, q, at: time + rand(0, .8), t: out ? seconds * rand(.6, 1) : Math.min(seconds, 2.2) }); n++;
+      if ((a.sit || a.floor) && Math.abs(turn(q - a.face)) > 1.8) continue; looks.push({ a, q, at: time + rand(0, .8), t: out ? seconds * rand(.6, 1) : Math.min(seconds, 2.2) }); n++;
     } return n;
   }
-  function lookers() { for (let i = looks.length; i--;) { const l = looks[i], a = l.a; if (time < l.at) continue; looks.splice(i, 1); if (a.over || a.on || a.off || a.tied || a.dead || a.hidden || a.wait?.fn) continue; a.over = { anim: a.sit ? 'sit' : chance(.6) ? 'point' : 'idle', t: l.t, was: a.anim, back: a.face, wow: true }; a.wow = true; a.face = l.q; } }
+  function lookers() { for (let i = looks.length; i--;) { const l = looks[i], a = l.a; if (time < l.at) continue; looks.splice(i, 1); if (a.over || a.on || a.off || a.tied || a.dead || a.hidden || a.wait?.fn) continue; a.over = { anim: a.sit || a.floor ? 'sit' : chance(.6) ? 'point' : 'idle', t: l.t, was: a.anim, back: a.face, wow: true }; a.wow = true; a.face = l.q; } }
 
   /* ---------- the last feast ---------- */
   function* celebrate(a) {
@@ -763,7 +788,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
   function* play(a, c) {
     release(a); a.say = 'play'; a.bag = false; a.anim = chance(.6) ? 'cheer' : 'idle'; yield a.n * .16 + rand(.1, .4);
     for (;;) {
-      a.say = 'play'; if (a.call && (yield* called2(a))) continue; if (chance(.8) && news(a) && (yield* admire(a, fresh(a), a.hurry))) continue; if (chance(.3) && (yield* admire(a, outdoors, a.hurry))) continue; if (guests.length && chance(.45) && (yield* visit(a))) { a.mood = Math.min(100, a.mood + 6); continue; } release(a); a.say = 'play'; const tagged = friend(a)?.group === 'tag', o = chance(tagged ? .15 : .8) ? toy(a) : null; let ok = false;
+      a.say = 'play'; if (a.call && (yield* called2(a))) continue; if (chance(.8) && news(a) && (yield* admire(a, fresh(a), a.hurry))) continue; if (chance(L.isF(c) ? .5 : .3) && (yield* admire(a, L.isF(c) && chance(.6) ? toys(a) : outdoors, a.hurry))) continue; if (guests.length && chance(.45) && (yield* visit(a))) { a.mood = Math.min(100, a.mood + 6); continue; } release(a); a.say = 'play'; const tagged = friend(a)?.group === 'tag', o = chance(tagged ? .15 : .8) ? toy(a) : null; let ok = false;
       if (o?.t === 'stadium') ok = yield* football(a, o);
       else if (o && take(a, shuffle(placesOf(o)))) ok = yield* ride(a);
       if (!ok) ok = yield* chase(a);
@@ -999,7 +1024,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     for (const t of L.s.teachers) { live.add(t); if (!people.has(t)) { const a = person('teacher', t); if (fresh) place(a); } }
     for (const w of L.s.workers) { live.add(w); if (!people.has(w)) { const a = person('worker', w); if (fresh) place(a); } }
     for (const [ref, a] of people) if (!live.has(ref)) { people.delete(ref); release(a); if (a.hidden || a.kind === 'kid') a.dead = true; else { a.leaving = true; if (a.car) a.car.gone = true; for (const [k, r] of rooms) if (r.t === a) rooms.delete(k); setJob(a, null); } }
-    const kids = agents.filter(a => a.kind === 'kid' && !a.dead); kids.forEach((a, i) => { a.trip = small(a) ? TRIPS[(a.n * 3 + a.cls) % 8] : 'bus'; if (a.trip === 'bus' && !stop()) a.trip = 'foot'; a.byBus = !small(a) || a.trip === 'bus'; a.turnNo = i; });
+    const kids = agents.filter(a => a.kind === 'kid' && !a.dead); kids.forEach((a, i) => { a.trip = small(a) ? (L.isF(a.c) ? TINY : TRIPS)[(a.n * 3 + a.cls) % 8] : 'bus'; if (a.trip === 'bus' && !stop()) a.trip = 'foot'; a.byBus = !small(a) || a.trip === 'bus'; a.turnNo = i; });
     for (const a of kids) if (clock.on && clock.slot < 5 && a.gone && a.job === undefined) { a.gone = false; }
     sweep(); cars();
   }
@@ -1051,7 +1076,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     clock.min = min; clock.slot = min < FIRST ? -1 : Math.min(6, Math.floor((min - FIRST) / 60)); trucked = min >= 630; L.s.min = Math.round(min);
     for (let i = vehicles.length - 1; i >= 0; i--) if (vehicles[i].kind !== 'car') vehicles.splice(i, 1);
     for (const v of vehicles) if (v.lot) { const o = centre(v.lot); v.x = o.x + CAR_X[v.place]; v.z = o.z; v.rot = PI; v.parked = true; v.wait = { t: 1e9 }; }
-    for (const a of agents) { place(a); a.gone = false; const r = a.c && home(a.c); if (r) { const g = seat(a, r, 'desk'); put(a, g.x, g.z, r.f); a.cell = g.cell; a.at = g.key; } a.job = a.wait = null; }
+    for (const a of agents) { place(a); a.gone = false; const r = a.c && home(a.c); if (r) { const g = seat(a, r, sitsAt(a.c)); put(a, g.x, g.z, r.f); a.cell = g.cell; a.at = g.key; } a.job = a.wait = null; }
     if (clock.slot === 6) return void (homeT = 0);
     resumeBoards(); instant = true; try { for (const grown of [true, false]) for (let i = 0; i < 9; i++) for (const a of agents) if ((a.kind !== 'kid') === grown) run(a, .5); } finally { instant = false; }
     for (const a of agents) a.rot = a.face;
@@ -1093,7 +1118,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
       for (const a of agents) {
         if (a.over) { a.over.t -= dt; if (a.over.t <= 0) { a.anim = a.over.was; { if (a.over.back !== undefined && !a.seg) a.face = a.over.back; if (a.over.wow) a.wow = false; } a.over = null; } else { if (a.anim !== a.over.anim) a.over.was = a.anim; a.anim = a.over.anim; if (!a.on && !a.wait?.fn) { a.rot += turn(a.face - a.rot) * Math.min(1, dt * 11); continue; } } }
         run(a, dt); part(a, dt); if (a.over) { a.over.was = a.anim; a.anim = a.over.anim; }
-        if (!a.sit && !a.on && !a.deed && STANDING[a.anim]) a.anim = STANDING[a.anim];
+        if (!a.sit && !a.floor && !a.on && !a.deed && STANDING[a.anim]) a.anim = STANDING[a.anim];
         if (a.fall) { a.y = Math.max(0, a.y - dt * 3.5); if (!a.y || a.f || a.on) a.fall = false; }
         a.rot += turn(a.face - a.rot) * Math.min(1, dt * 11); a.inside = a.x >= 0 && a.x < GX && a.z >= 0 && L.isFloor(a.f, Math.floor(a.x), Math.floor(a.z)); a.winter = snowy && !a.inside; if (a.dead) gone = true;
       }
@@ -1117,13 +1142,14 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
         case 'home': return t('🏠', 'Домой'); case 'chat': return t('💬', 'Секрет, не скажу'); case 'free': return t('😌', 'Можно отдохнуть');
       }
       if (L.s.litter.length > 12) return t('🗑️', 'Тут много мусора'); if (a.mood < 35) return t('😕', 'Мне скучно');
+      if (a.floor && S) return t('🌼', a.phase < .5 ? 'Мы сидим в кругу' : 'Я знаю, я!');
       return S ? t(S.icon, a.mood > 75 ? 'Всё понятно' : 'Трудно, но интересно') : t('🙂', 'Всё хорошо');
     }
     if (a.kind === 'parent') return { come: t('👋', 'Почти пришли'), bye: t('❤️', 'Хорошего дня'), off: t('🙂', 'Пора на работу'), fetch: t('⌚', 'Скоро выйдут'), meet: t('🤗', 'Как прошёл день?'), home: t('🏠', 'Идём домой') }[a.stage] || t('🙂', 'Хорошая школа');
     switch (a.say) {
       case 'nodoor': return t('🚪', 'Где же дверь?'); case 'boss': return t('🧐', 'Всё ли в порядке?'); case 'thing': return t(THINGS[a.place?.thing.t]?.use?.icon || '👀', a.words || 'Красиво');
       case 'party': return t('🎉', 'Мы это построили');
-      case 'teach': return S ? t(S.icon, ['Кто знает ответ?', 'Откройте тетради', 'Тише, пожалуйста'][Math.floor(time / 9 + a.phase * 3) % 3]) : t('✏️', 'Начинаем урок'); case 'watch': return t('👀', 'Все целы?'); case 'wait': return t('🚪', 'Сейчас мой урок'); case 'break': return t('☕', 'Пять минут покоя');
+      case 'teach': return S ? t(S.icon, ['Кто знает ответ?', L.roomAt(a.f, Math.floor(a.x), Math.floor(a.z))?.type === 'fklass' ? 'Хлопаем вместе' : 'Откройте тетради', 'Тише, пожалуйста'][Math.floor(time / 9 + a.phase * 3) % 3]) : t('✏️', 'Начинаем урок'); case 'watch': return t('👀', 'Все целы?'); case 'wait': return t('🚪', 'Сейчас мой урок'); case 'break': return t('☕', 'Пять минут покоя');
       case 'clean': return L.s.litter.length ? t('🧹', 'Кто это бросил?') : t('✨', 'Чистота'); case 'cook': return t('🍳', 'Нужно больше соли'); case 'wash': return t('🫧', 'Тарелки, тарелки'); case 'evening': return t('🌙', 'Тихо без детей');
     }
     return t('🙂', 'Хорошая школа');

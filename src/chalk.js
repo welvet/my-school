@@ -44,8 +44,16 @@ const G = { // subject: nine grades with three boards each; then two more for gr
     ['furu: mjukt|ek: h_rt~å~o', 'Rät vinkel:|_°#triangle~90~45', 'hyvla|slipa|olja'], ['Area:|2×3=_~6~5', 'Löda:|370°|Varmt!', 'Ritning:|fram|sida, topp'], ['trä → papper|→ åter_inn~v~f', 'Volym:|2×2×3=_~12~7', 'idé|→ skiss|→ mod_ll~e~ä'],
     ['Lim: vänta|10 min_ter~u~o', 'Städa|bänken!'], ['Slöjd: rita|en pall#stool', 'Spik|eller skruv?#screw'], ['Hållbart:|laga, _ter-|använd~å~o', 'Säkerhet:|glasögon på!']],
 };
+const F = { // förskoleklass: five boards each; the first letters, counting to ten, a picture to name
+  math: ['1 2 3 _~4~7', '1+1=_~2~3', '4 5 6 _~7~2', '2+1=_~3~5', '8 9 _~10~1'],
+  read: ['A B _~C~G', 'A a|B b|C c', '_ol#sun~s~m', 'katt#cat', 'D E _~F~O'],
+  nature: ['sol#sun', 'fisk#fish', 'träd#tree', 'fågel#bird', 'blomma#flower'],
+  art: ['röd|gul|blå', 'hus#house', 'äpple#apple', 'boll#ball', 'hund#dog'],
+  music: ['Klappa!|1 2 3', 'Sjung!#notes', 'högt|lågt', 'La la la#notes', 'Dansa!|1 2 3 4'],
+  sport: ['Hopp!|1 2 3', 'Spring!#runner', 'Stopp!|Gå!', 'boll#ball', 'Stå på|ett ben'],
+};
 const parse = t => { const [text, right, wrong] = t.split('~'), [lines, pic] = text.split('#'); return { lines: lines.split('|'), pic: pic || null, right: right ?? null, wrong: wrong ?? null }; }, cache = new Map();
-export function boards(subj, grade) { const k = subj + grade; if (!cache.has(k)) { const l = G[subj] || G.read, g = Math.max(1, Math.min(9, grade)); cache.set(k, [...l[g - 1], ...l[9 + Math.floor((g - 1) / 3)]].map(parse)); } return cache.get(k); }
+export function boards(subj, grade) { const k = subj + grade; if (!cache.has(k)) { const l = G[subj] || G.read, g = Math.max(1, Math.min(9, grade)); cache.set(k, (grade === 0 ? F[subj] || F.read : [...l[g - 1], ...l[9 + Math.floor((g - 1) / 3)]]).map(parse)); } return cache.get(k); }
 const mix = (...n) => n.reduce((h, v) => Math.imul(h ^ v, 2654435761) >>> 7 ^ Math.imul(h, 31), 977) >>> 0;
 // Which one: the next in the row for every lesson of this subject, so the same day and lesson always give the same board.
 // before: lessons of the subject earlier today, each: such lessons in a day.
