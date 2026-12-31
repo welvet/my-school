@@ -48,19 +48,19 @@ export function createSim({ rnd = Math.random } = {}) {
     L.s.floors.forEach((fl, f) => {
       const front = new Set([...[...G.info.values()].filter(i => i.r.f === f).flatMap(i => i.doors).map(d => ci(f, d.x + d.dx, d.z + d.dz)), ...(f ? [] : L.s.doors.map(d => ci(0, d.x, d.z)))]);
       const free = []; for (const k in fl.cells) { const [x, z] = k.split(',').map(Number), c = ci(f, x, z); if (!G.room[c] && !G.solid[c] && !front.has(c)) free.push(c); }
-      const step = Math.max(1, Math.floor(free.length / 9)); G.hang[f] = free.filter((c, i) => i % step === 0).slice(0, 10);
+      const step = Math.max(1, Math.floor(free.length / 24)); G.hang[f] = free.filter((c, i) => i % step === 0).slice(0, 25);
     });
     // the yard: open ground near the front door
     const d = L.s.doors[0], open = c => { const p = cxyz(c); return p.z < GZ - 1 && !G.solid[c] && !L.isFloor(0, p.x, p.z); };
     const first = d ? ci(0, d.x + d.dx, d.z + d.dz) : ci(0, 22, GZ - 2), q = [first], got = new Set(q);
     for (let i = 0; i < q.length && q.length < 170; i++) { const p = cxyz(q[i]); for (const [dx, dz] of NEAR) { const x = p.x + dx, z = p.z + dz; if (x < 0 || z < 0 || x >= GX || z >= GZ) continue; const n = ci(0, x, z); if (!got.has(n) && open(n)) { got.add(n); q.push(n); } } }
-    if (q.length >= 12) { const list = q.slice(Math.min(6, q.length - 6)); G.yard = { set: got, list, f: 0 }; G.entries = [0, .25, .5, .75].map(k => list[Math.floor(k * list.length)]); }
+    if (q.length >= 12) { const list = q.slice(Math.min(6, q.length - 6)); G.yard = { set: got, list, f: 0 }; G.entries = [0, .25, .5, .75].map(k => list[Math.floor(k * list.length)]); G.loiter = list.slice(0, 80).filter(c => !L.s.paths[c % GX + ',' + Math.floor(c / GX)]); if (G.loiter.length < 20) G.loiter = list; }
     // parents wait beside the path and along the edge of the lot, never on a thing
     for (const o of L.s.out) if (o.t !== 'path') { const D = dims(o); for (let z = o.z; z < o.z + D.d; z++) for (let x = o.x; x < o.x + D.w; x++) G.busy.add(ci(0, x, z)); }
     if (d) {
       const F = yardWay(first), P = L.s.paths, any = Object.keys(P).length, way = (x, z) => any ? P[x + ',' + z] : x === d.x + d.dx && z >= d.z, all = [];
-      for (let z = 0; z < GZ - 1; z++) for (let x = 0; x < GX; x++) { const c = ci(0, x, z), n = F[c]; if (n < 3 || n > 22 || way(x, z)) continue; let by = x < 2 || x > GX - 3 || z > GZ - 4; for (let i = -2; i < 3 && !by; i++) for (let j = -2; j < 3; j++) if (way(x + i, z + j)) by = true; all.push({ c, n, by }); }
-      G.wait = all.filter(q => q.by); if (G.wait.length < 40) G.wait = all;
+      for (let z = 0; z < GZ - 1; z++) for (let x = 0; x < GX; x++) { const c = ci(0, x, z), n = F[c]; if (n < 3 || n > 22 || way(x, z)) continue; let by = x < 2 || x > GX - 3 || z > GZ - 4; for (let i = -2; i < 3 && !by; i++) for (let j = -2; j < 3; j++) if (way(x + i, z + j)) by = true; all.push({ c, n, by, tight: AROUND.some(([i, j]) => way(x + i, z + j)) }); }
+      G.wait = all.filter(q => q.by && !q.tight); if (G.wait.length < 40) G.wait = all.filter(q => !q.tight); if (G.wait.length < 40) G.wait = all; // a step away from the path, so that others can pass
     }
     for (const id in moving) if (!L.s.out.some(o => o.id == id)) delete moving[id];
     for (const o of L.s.out) if (['swing', 'carousel', 'stadium', 'rink'].includes(o.t)) {
@@ -117,7 +117,12 @@ export function createSim({ rnd = Math.random } = {}) {
     G.spots.set(o.id, list); return list;
   }
   const inRoom = (r, t) => (G.info.get(r?.id)?.items || []).filter(i => i.t === t).flatMap(placesOf);
-  const spot = (c, more) => { const p = cxyz(c); return { x: p.x + .5 + rand(-.2, .2), z: p.z + .5 + rand(-.2, .2), y: p.f * FH, cell: c, ...more }; };
+  const spot = (c, more) => { // somewhere in a cell, not up against a bench or a tree in the next one, not in a snowman
+    const p = cxyz(c), o = { x: rand(-.2, .2), z: rand(-.2, .2), y: p.f * FH, cell: c }, full = (x, z) => x >= 0 && z >= 0 && x < GX && z < GZ && G.solid[ci(p.f, x, z)];
+    if (!p.f && !G.room[c]) { if (full(p.x + Math.sign(o.x), p.z)) o.x *= -1; if (full(p.x, p.z + Math.sign(o.z))) o.z *= -1; } o.x += p.x + .5; o.z += p.z + .5; return Object.assign(p.f ? o : keepOff(o), more); };
+  // Snowmen stand on the corner of four cells, which stay open: people keep an arm's length from the middle.
+  const MAN = .86, inGuest = (x, z, r = .7) => guests.some(g => Math.abs(g.x - x) < 1.4 && Math.hypot(g.x - x, g.z - z) < (g.kind === 'elk' ? r + .5 : r));
+  function keepOff(o, r = MAN) { for (const g of guests) if (g.kind !== 'elk') { const dx = o.x - g.x, dz = o.z - g.z, d = Math.hypot(dx, dz); if (d < r && d > .01) { o.x = g.x + dx / d * r; o.z = g.z + dz / d * r; } } return o; }
   const standIn = (r, more) => { const l = G.info.get(r?.id)?.free; return l?.length ? roomy(l, more) : r ? spot(ci(r.f, ...(doorAt(r, r.x, r.z) ? [doorAt(r, r.x, r.z).x, doorAt(r, r.x, r.z).z] : cellsOf(r)[0])), more) : null; };
   // A place to stand that is not inside somebody else.
   function roomy(cells, more) {
@@ -128,7 +133,7 @@ export function createSim({ rnd = Math.random } = {}) {
   const doorOf = (r, a = r) => { const d = doorAt(r, a.x, a.z); return d ? spot(ci(r.f, d.x, d.z)) : standIn(r); };
   const hang = f => { const l = G.hang[f]?.length ? G.hang[f] : G.hang.find(h => h?.length); return l ? roomy(l, { rot: rand(-1, 1) }) : outside(); };
   const lawn = () => { for (let k = 0; k < 40; k++) { const x = Math.floor(rand(8, 36)), c = ci(0, x, GZ - 1 - (k >> 3)); if (!G.solid[c] && !L.isFloor(0, x, GZ - 1 - (k >> 3))) return c; } return PAVE; };
-  const outside = () => G.entries.length ? roomy(G.entries, { rot: rand(-1, 1) }) : spot(lawn(), { rot: 0 });
+  const outside = () => G.entries.length ? roomy(G.loiter, { rot: rand(-1, 1) }) : spot(lawn(), { rot: 0 });
 
   /* ---------- walking ---------- */
   function nav(c, g) { // a new goal costs a flood of the whole school, so only a couple per step
@@ -171,17 +176,20 @@ export function createSim({ rnd = Math.random } = {}) {
       if (rg) { if (a.via?.g !== g.cell || a.via.v !== version) { const p = cxyz(a.cell), f = cxyz(g.cell).f; a.via = { g: g.cell, v: version, l: G.info.get(rg).doors.map(d => ({ c: ci(f, d.x, d.z), k: Math.abs(d.x - p.x) + Math.abs(d.z - p.z) })).sort((p, q) => p.k - q.k) }; } if (!a.via.l.length) return -1; to = a.via.l[0].c; }
       n = a.kind === 'parent' && !G.room[to] && !a.f ? yardStep(a.cell, to) : -1; if (n === -1) n = nav(a.cell, to); if (n === -1 && a.via?.l.length > 1 && rg) { a.via.l.shift(); return 2; } if (n < 0) return n === -2 ? 2 : -1;
     }
-    const p = cxyz(a.cell), q = cxyz(n); if (q.z >= GZ && !q.f && small(a)) { a.street = true; return -1; } // not along the street alone
+    const p = cxyz(a.cell); let q = cxyz(n); if (!q.f && guests.length && p.x !== q.x && p.z !== q.z && guests.some(g => g.x === Math.max(p.x, q.x) && g.z === Math.max(p.z, q.z))) q = cxyz(n = ci(0, q.x, p.z)); // round the snowman
+    if (q.z >= GZ && !q.f && small(a)) { a.street = true; return -1; } // not along the street alone
     if (p.f !== q.f) { a.seg = { x: q.x + .5, z: q.z + .5, y: q.f * FH, cell: n, stair: Math.min(p.f, q.f), len: Math.hypot(q.x + .5 - a.x, q.z + .5 - a.z), f1: q.f }; return 0; }
-    const gate = G.room[n] !== ra || L.isFloor(q.f, q.x, q.z) !== L.isFloor(p.f, p.x, p.z), k = gate || G.info.get(G.room[n])?.r.type === 'stairs' ? .06 : 1;
-    a.seg = { x: q.x + .5 + a.lx * k, z: q.z + .5 + a.lz * k, y: q.f * FH, cell: n }; return 0;
+    const gate = G.room[n] !== ra || L.isFloor(q.f, q.x, q.z) !== L.isFloor(p.f, p.x, p.z), tight = gate || G.info.get(G.room[n])?.r.type === 'stairs', k = tight ? .06 : 1;
+    const e = tight && gate ? .13 : G.room[n] || tight ? 0 : .12, l = e / (Math.hypot(q.x - p.x, q.z - p.z) || 1), s = a.seg = { x: q.x + .5 + a.lx * k - (q.z - p.z) * l, z: q.z + .5 + a.lz * k + (q.x - p.x) * l, y: q.f * FH, cell: n, tight }; // on the right, so that those who meet can pass
+    if (!q.f && !tight && guests.length) keepOff(s); return 0;
   }
   function walk(a, g, dt) {
     if (instant) { put(a, g.x, g.z, cxyz(g.cell).f); a.cell = g.cell; a.y = g.y; a.off = !!g.off; a.at = g.key; return 1; } // a day that is resumed
-    let left = a.v * dt;
+    let left = a.v * dt * (a.slow || 1);
     for (let i = 0; i < 5; i++) {
       if (!a.seg) { const r = segment(a, g); if (r === 2) { a.anim = a.tray ? 'idle' : a.anim; return 0; } if (r) return r; }
       const s = a.seg, dx = s.x - a.x, dz = s.z - a.z, d = Math.hypot(dx, dz), step = s.stair === undefined ? left : left * .75;
+      if (s.tight === false && d < .34 && s.cell !== g.cell && cellAt(a.f, a.x, a.z) === s.cell) { a.cell = s.cell; a.y = s.y; a.seg = null; continue; } // near enough: goes on from where they are
       if (d > .02) a.face = Math.atan2(dx, dz); a.anim = a.wheels ? 'ride' : a.v > 2.9 ? 'run' : 'walk';
       if (step < d) { a.x += dx / d * step; a.z += dz / d * step; if (s.stair !== undefined) { const k = 1 - (d - step) / s.len, u = s.f1 > s.stair ? k : 1 - k; a.y = (s.stair + Math.min(u * 1.6, .073 + .91 * u)) * FH; if (k > .5) a.f = s.f1; } else a.y += (s.y - a.y) * Math.min(1, step / d); return 0; }
       a.x = s.x; a.z = s.z; a.y = s.y; a.cell = s.cell; a.f = cxyz(s.cell).f; a.seg = null; left -= d;
@@ -189,10 +197,33 @@ export function createSim({ rnd = Math.random } = {}) {
     }
     return 0;
   }
+  /* People keep a little apart: a step to the side, or slower behind somebody. Never a stop, never through a wall. */
+  const heads = new Int32Array(FL * L.MAXF), nexts = [], ABREAST = .62;
+  function crowd() { heads.fill(0); for (let i = 0; i < agents.length; i++) { const a = agents[i]; if (a.hidden || a.behind) continue; const c = cellAt(a.f, a.x, a.z); nexts[i] = heads[c]; heads[c] = i + 1; } }
+  function part(a, dt) {
+    const s = a.seg; a.slow = 1; if (!s || !a.wait?.goal || s.stair !== undefined || a.off || a.hidden) { // stopped by the bell in the middle of a snowman: a step out of it
+      if (!a.wait?.goal && guests.length && !a.f && !a.hidden && !a.inside && !a.tied && !a.off && !a.wait?.fn && inGuest(a.x, a.z, .62)) { const o = keepOff({ x: a.x, z: a.z }, .72), k = Math.min(1, dt * 8), x = a.x + (o.x - a.x) * k, z = a.z + (o.z - a.z) * k; if (ground(x, z) && z < GZ) { a.x = x; a.z = z; a.cell = cellAt(0, x, z); a.seg = a.way = null; } }
+      return void (a.sway = 0);
+    }
+    const hx = Math.sin(a.face), hz = Math.cos(a.face), X = clamp(Math.floor(a.x), 0, GX - 1), Z = clamp(Math.floor(a.z), 0, NZ - 1), base = a.f * FL; let push = 0, slow = 1;
+    const dodge = (rx, rz, reach, same) => { const d = Math.hypot(rx, rz), on = rx * hx + rz * hz, side = rz * hx - rx * hz; if (d > reach || on < -.15) return; push += (Math.abs(side) > .05 ? -Math.sign(side) : same ? (a.phase < .5 ? 1 : -1) : 1) * (1 - d / reach); };
+    for (let z = Math.max(0, Z - 1); z <= Z + 1 && z < NZ; z++) for (let x = Math.max(0, X - 1); x <= X + 1 && x < GX; x++) for (let i = heads[base + z * GX + x]; i; i = nexts[i - 1]) {
+      const o = agents[i - 1]; if (!o || o === a || o.kid === a || a.kid === o || o.f !== a.f) continue; const rx = o.x - a.x, rz = o.z - a.z; if (Math.abs(rx) > ABREAST || Math.abs(rz) > ABREAST) continue;
+      const same = !!o.seg && Math.sin(o.face) * hx + Math.cos(o.face) * hz > .3; dodge(rx, rz, ABREAST, same); if (same && rx * hx + rz * hz > .03 && Math.abs(rz * hx - rx * hz) < .3) slow = Math.min(slow, Math.hypot(rx, rz) < .4 ? .45 : .7);
+    }
+    if (guests.length && !a.f) for (const g of guests) dodge(g.x - a.x, g.z - a.z, g.kind === 'elk' ? 1.6 : 1, false);
+    if (slow < 1) { a.queue = (a.queue || 0) + dt; if (a.queue < 2) a.slow = slow; else if (a.queue > 2.6) a.queue = 0; } else { a.queue = Math.max(0, (a.queue || 0) - dt); if (a.owed > 0) a.slow = 1.25; } // patience ends after two seconds, and the time is made good afterwards
+    a.owed = Math.max(0, (a.owed || 0) + dt * (1 - a.slow));
+    a.sway = (a.sway || 0) + (clamp(push * 2, -1, 1) - (a.sway || 0)) * Math.min(1, dt * 9); if (s.tight || Math.abs(a.sway) < .03) return;
+    const m = a.sway * dt, x = a.x - hz * m, z = a.z + hx * m, room = G.room[base + Z * GX + X], floor = L.isFloor(a.f, X, Z), mx = x + Math.sign(x - a.x) * .17, mz = z + Math.sign(z - a.z) * .17;
+    if (x < 0 || x >= GX || z < 0 || (z < GZ) !== (a.z < GZ) || z >= NZ) return;
+    for (const [p, q] of [[mx, z], [x, mz], [mx, mz]]) { const u = Math.floor(p), v = Math.floor(q); if (u === X && v === Z) continue; if (u < 0 || v < 0 || u >= GX || v >= NZ) return; const c = base + v * GX + u; if (G.solid[c] || G.room[c] !== room || L.isFloor(a.f, u, v) !== floor) return; }
+    const c = cellAt(a.f, x, z); if (c !== a.cell && c !== s.cell) { if (room) return; a.cell = c; a.seg = a.way = null; } a.x = x; a.z = z;
+  }
   // Free running inside a set of cells: tag, football, laps in the gym. False when something is in the way.
   function roam(a, dt, set, tx, tz, v) {
     const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz); if (d < .05) return true;
-    const s = Math.min(d, v * dt), nx = a.x + dx / d * s, nz = a.z + dz / d * s, can = (x, z) => set.has(ci(a.f, Math.floor(x + Math.sign(x - a.x) * .2), Math.floor(z + Math.sign(z - a.z) * .2)));
+    const s = Math.min(d, v * dt), nx = a.x + dx / d * s, nz = a.z + dz / d * s, can = (x, z) => set.has(ci(a.f, Math.floor(x + Math.sign(x - a.x) * .2), Math.floor(z + Math.sign(z - a.z) * .2))) && !(guests.length && !a.f && inGuest(x, z) && !inGuest(a.x, a.z));
     a.face = Math.atan2(dx, dz); a.anim = v > 2.5 ? 'run' : 'walk'; let ok = true;
     if (can(nx, nz) && can(nx, a.z) && can(a.x, nz)) { a.x = nx; a.z = nz; } else if (can(nx, a.z) && Math.abs(dx) > .1) a.x = nx; else if (can(a.x, nz) && Math.abs(dz) > .1) a.z = nz; else ok = false;
     a.cell = cellAt(a.f, a.x, a.z); a.seg = null; a.off = false; return ok;
@@ -206,7 +237,7 @@ export function createSim({ rnd = Math.random } = {}) {
 
   /* ---------- jobs ---------- */
   function release(a) { a.deed = false; if (a.place) { if (held.get(a.place.key) === a) held.delete(a.place.key); a.place = null; } }
-  function take(a, list) { for (const p of list) if (p.cell >= 0 && (!held.has(p.key) || held.get(p.key) === a)) { if (a.place?.key !== p.key) release(a); held.set(p.key, a); return a.place = p; } return null; }
+  function take(a, list) { for (const p of list) if (p.cell >= 0 && (!held.has(p.key) || held.get(p.key) === a) && (p.f || !guests.length || !inGuest(p.x, p.z))) { if (a.place?.key !== p.key) release(a); held.set(p.key, a); return a.place = p; } return null; }
   function setJob(a, job) { a.tilt = 0; a.artist = 0; a.gaze = 0; a.lured = null; a.deed = a.tied = false; a.hand = 0; a.job?.return?.(); a.job = job; a.wait = null; a.val = undefined; a.cue = null; a.say = null; a.group = null; a.pour = 0; }
   function go(a, g, v) { a.v = v || a.pace; return g; }
   function cue(a, what, at) { if (a?.wait?.t !== undefined && a.listen) { a.cue = what; a.heed = at || null; a.wait.t = 0; } }
@@ -298,7 +329,7 @@ export function createSim({ rnd = Math.random } = {}) {
   const porch = () => { const l = G.yard?.list; return l ? roomy(l.slice(0, 60)) : outside(); };
   function waitSpot(a) { // far enough from everybody else, not too far from the door
     const l = G.wait; if (!l.length) return porch(); let b = null, bs = -1e9; const far = a.stage === 'come' ? .3 : .12;
-    for (let i = 0; i < 24; i++) { const q = pick(l), p = spot(q.c); let d = 2.4; for (const o of agents) if (o !== a && !o.hidden && !o.f) { const g = o.wait?.goal || o; d = Math.min(d, Math.hypot(g.x - p.x, g.z - p.z)); } const s = d * 3 - q.n * far; if (s > bs) { bs = s; b = p; } } return b;
+    for (let i = 0; i < 24; i++) { const q = pick(l), p = spot(q.c); let d = 2.4; for (const o of agents) if (o !== a && !o.hidden && !o.f) { const g = o.wait?.goal || o; d = Math.min(d, Math.hypot(g.x - p.x, g.z - p.z)); } const s = d * 3 - q.n * far - Math.max(0, 1.5 - d) * 9; if (s > bs) { bs = s; b = p; } } return b;
   }
   const ahead = (a, d, q = a.face) => ({ x: a.x + Math.sin(q) * d, z: a.z + Math.cos(q) * d });
   function spawnParent(k, phase) {
@@ -309,13 +340,14 @@ export function createSim({ rnd = Math.random } = {}) {
   const helmet = (a, on) => { if (!!a.helmet !== on) { a.helmet = on; a.look = { ...a.look }; } }; // a new look: clothes are painted once per look
   const parentOf = k => k.parent && !k.parent.dead ? k.parent : null;
   // A few free steps over the grass; ends at once when something is in the way.
-  function pace(a, dt, x, z, v) { const X = a.x, Z = a.z, there = step3(a, dt, x, 0, z, v); if (ground(a.x, a.z)) return there; a.x = X; a.z = Z; return true; }
+  function pace(a, dt, x, z, v, any) { const X = a.x, Z = a.z, there = step3(a, dt, x, 0, z, v); if (ground(a.x, a.z) && !(!any && guests.length && inGuest(a.x, a.z, .6) && !inGuest(X, Z, .6))) return there; a.x = X; a.z = Z; return true; }
   // The child's side: next to the parent, hand in hand; close behind where it is narrow.
   function stayBy(k, P, dt) {
-    if (P.wheels) { helmet(k, true); if (k.anim !== 'passenger' && pace(k, dt, P.x, P.z, 6) && Math.hypot(P.x - k.x, P.z - k.z) > .8) { fx('💨', k); k.jumped = (k.jumped || 0) + 1; k.x = P.x; k.z = P.z; } if (k.anim === 'passenger' || Math.hypot(P.x - k.x, P.z - k.z) < .05 || !ground(k.x, k.z)) { k.x = P.x; k.z = P.z; k.anim = 'passenger'; k.behind = P; k.rot = k.face = P.rot; } k.hand = P.hand = 0; k.cell = cellAt(0, k.x, k.z); k.seg = null; return; }
+    if (P.wheels) { helmet(k, true); if (k.anim !== 'passenger' && pace(k, dt, P.x, P.z, 6, true) && Math.hypot(P.x - k.x, P.z - k.z) > .8) { fx('💨', k); k.jumped = (k.jumped || 0) + 1; k.x = P.x; k.z = P.z; } if (k.anim === 'passenger' || Math.hypot(P.x - k.x, P.z - k.z) < .05 || !ground(k.x, k.z)) { k.x = P.x; k.z = P.z; k.anim = 'passenger'; k.behind = P; k.rot = k.face = P.rot; } k.hand = P.hand = 0; k.cell = cellAt(0, k.x, k.z); k.seg = null; return; }
     if (k.anim === 'passenger') { k.anim = 'idle'; k.behind = null; } helmet(k, false); k.y = 0; k.f = 0; k.off = false; k.seg = null;
-    const s = Math.sin(P.rot), c = Math.cos(P.rot), side = ground(P.x + c * .58, P.z - s * .58), q = side ? { x: P.x + c * .58, z: P.z - s * .58 } : ground(P.x - s * .5, P.z - c * .5) ? { x: P.x - s * .5, z: P.z - c * .5 } : P;
+    const s = Math.sin(P.rot), c = Math.cos(P.rot), side = ground(P.x + c * .58, P.z - s * .58) && !(guests.length && inGuest(P.x + c * .58, P.z - s * .58)), q = side ? { x: P.x + c * .58, z: P.z - s * .58 } : ground(P.x - s * .5, P.z - c * .5) ? { x: P.x - s * .5, z: P.z - c * .5 } : P;
     const x = k.x, z = k.z, v = P.v + 1.6, far = Math.hypot(q.x - x, q.z - z); step3(k, dt, q.x, 0, q.z, v); if (!ground(k.x, k.z)) { k.x = x; k.z = z; step3(k, dt, P.x, 0, P.z, v); if (!ground(k.x, k.z)) { k.x = x; k.z = z; } }
+    if (guests.length) { const o = keepOff({ x: k.x, z: k.z }, .72); if (ground(o.x, o.z)) { k.x = o.x; k.z = o.z; } }
     if (Math.hypot(P.x - k.x, P.z - k.z) > 2.2) { fx('💨', k); k.x = P.x; k.z = P.z; k.jumped = (k.jumped || 0) + 1; }
     const hold = side && far < .25 && !P.push; k.hand = hold ? -1 : 0; P.hand = hold ? 1 : 0; k.cell = cellAt(0, k.x, k.z); const goes = P.anim === 'walk' || P.anim === 'run'; k.anim = goes || far > .2 ? 'walk' : 'idle'; k.face = far > .4 ? Math.atan2(q.x - x, q.z - z) : P.face;
   }
@@ -357,7 +389,7 @@ export function createSim({ rnd = Math.random } = {}) {
   function* parent(a) {
     const k = a.kid, fast = () => a.wheels ? 4.6 : 2.7; a.say = a.stage; a.off = false; if (a.hidden) yield* appear(a);
     if (a.stage === 'come' || a.stage === 'fetch') {
-      if (!a.here) { const g = waitSpot(a); if (g) yield go(a, g, fast()); park(a); if (a.step) { const q = a.step; a.step = null; yield dt => pace(a, dt, q.x, q.z, 2); a.cell = cellAt(0, a.x, a.z); } const d = L.s.doors[0], q0 = d ? Math.atan2(d.x - a.x, d.z - a.z) : 0; a.face = [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, PI].map(e => q0 + e).find(q => { const p = ahead(a, .36, q); return ground(p.x, p.z); }) ?? 0; a.here = true; }
+      if (!a.here) { const g = waitSpot(a); if (g) yield go(a, g, fast()); park(a); if (a.step) { const q = a.step; a.step = null; yield dt => pace(a, dt, q.x, q.z, 2); a.cell = cellAt(0, a.x, a.z); } const d = L.s.doors[0], q0 = d ? Math.atan2(d.x - a.x, d.z - a.z) : 0; a.face = [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, PI].map(e => q0 + e).find(q => { const p = ahead(a, .36, q); return ground(p.x, p.z) && !(guests.length && inGuest(p.x, p.z)); }) ?? 0; a.here = true; }
       a.hand = 0; a.warm = chance(.6); a.anim = 'idle';
       if (a.stage === 'come') a.stage = 'bye';
       else { while (a.stage === 'fetch' && !k.gone && !k.dead) { a.anim = k.say === 'home' && !k.hidden && !k.inside ? 'wave' : pick(['idle', 'idle', 'idle', 'point']); yield a.anim === 'wave' ? .5 : .8; } if (a.stage === 'fetch') a.stage = 'off'; }
@@ -990,10 +1022,10 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     if (L.s !== state || tally() !== count) sync(); else if (L.version !== version) rebuilt();
     while (left > 1e-6) {
       const dt = Math.min(.1, left); left -= dt; time += dt; budget = 2;
-      if (party > 0) party -= dt; else if (clock.on) tick(dt); stepThings(dt); if ((L.s.today || null) !== today) invite(); traffic(dt); lookers(); const snowy = L.s.today === 'snow'; let gone = false;
+      if (party > 0) party -= dt; else if (clock.on) tick(dt); stepThings(dt); if ((L.s.today || null) !== today) invite(); traffic(dt); lookers(); crowd(); const snowy = L.s.today === 'snow'; let gone = false;
       for (const a of agents) {
         if (a.over) { a.over.t -= dt; if (a.over.t <= 0) { a.anim = a.over.was; { if (a.over.back !== undefined && !a.seg) a.face = a.over.back; if (a.over.wow) a.wow = false; } a.over = null; } else { if (a.anim !== a.over.anim) a.over.was = a.anim; a.anim = a.over.anim; if (!a.on && !a.wait?.fn) { a.rot += turn(a.face - a.rot) * Math.min(1, dt * 11); continue; } } }
-        run(a, dt); if (a.over) { a.over.was = a.anim; a.anim = a.over.anim; }
+        run(a, dt); part(a, dt); if (a.over) { a.over.was = a.anim; a.anim = a.over.anim; }
         if (!a.sit && !a.on && !a.deed && STANDING[a.anim]) a.anim = STANDING[a.anim];
         a.rot += turn(a.face - a.rot) * Math.min(1, dt * 11); a.inside = a.x >= 0 && a.x < GX && a.z >= 0 && L.isFloor(a.f, Math.floor(a.x), Math.floor(a.z)); a.winter = snowy && !a.inside; if (a.dead) gone = true;
       }

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as L from '../src/logic.js'; import { createSim, FH } from '../src/sim.js'; import { size } from '../src/spots.js';
+import { guests } from '../src/world/guests.js'; import * as L from '../src/logic.js'; import { createSim, FH } from '../src/sim.js'; import { size } from '../src/spots.js';
 import { seeded, autoPlan, staff, giveDoor, giveWindows, furnish } from './helpers.js'; import { THINGS } from '../src/things/index.js';
 const ok = r => { assert.ok(r?.ok, r?.msg); return r; };
 const walls = f => { for (let i = 0; i < 60 && !L.wallsDone(f); i++) { const e = L.missingWalls(f)[0]; ok(L.addWall(f, e.x + .5 + e.dx / 2, e.z + .5 + e.dz / 2)); } };
@@ -224,4 +224,11 @@ test('fun.halt: cars and buses wait for geese, but not for ever', () => {
   school({ classes: 4 }); const sim = createSim({ rnd: seeded(24) }), w = watcher(sim); let waits = 0, on = 0; const geese = (v, x, z) => Math.abs(x - 14) < 1.2 && z > 32;
   sim.fun.halt = (v, x, z) => geese(v, x, z) && (waits++, true); day(sim, { w, each: () => { for (const v of sim.vehicles) if ((v.halted || 0) < 11.5 && Math.abs(v.x - 14) < .3 && v.z > 32 && v.z < 37 && v.v > 1) on++; } });
   assert.ok(waits > 20, 'waited ' + waits); assert.equal(on, 0, 'drove over them'); assert.deepEqual(w.bad.slice(0, 5), []); assert.equal(sim.agents.filter(a => a.kind === 'kid' && !a.gone && a.say === 'come').length, 0);
+});
+test('people keep apart, nobody stands in a snowman, and all are still in time', t => {
+  const was = Math.random; t.after(() => Math.random = was); Math.random = seeded(+process.env.SEED || 25); school({ classes: 9 }); L.s.today = 'snow'; const sim = createSim({ rnd: seeded(25) }), w = watcher(sim), men = guests().snowmen, came = new Set(); let near = 0, all = 0, inside = 0, k = 0, jams = 0; assert.ok(men.length > 1);
+  day(sim, { w, each: () => { if (sim.clock.slot === 0) for (const a of sim.agents) if (a.kind === 'kid' && !a.outside) came.add(a.id); if (k++ % 6) return;
+    const l = sim.agents.filter(a => !a.hidden && !a.tied && !a.on && !a.off && a.wait?.goal); all += l.length; for (const a of l) { for (const b of l) if (a.id < b.id && a.f === b.f && Math.hypot(a.x - b.x, a.z - b.z) < .34) near++; if (a.queue > 3) jams++; }
+    for (const a of sim.agents) { const on = !a.hidden && !a.f && !a.wait?.goal && !a.behind && men.some(m => Math.hypot(a.x - m.x, a.z - m.z) < .5); a.stood = on ? (a.stood || 0) + 1 : 0; if (a.stood > 2) inside++; } } });
+  console.log('walkers inside each other, of 1000:', (near / all * 1000).toFixed(0)); assert.ok(near / all < .12, 'crowded ' + near / all); assert.deepEqual([inside, jams], [0, 0]); assert.ok(came.size >= L.kids() - 1, 'came ' + came.size); assert.deepEqual(w.bad.slice(0, 5), []); assert.equal(w.jumps, 0);
 });
