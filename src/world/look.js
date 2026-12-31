@@ -9,7 +9,7 @@ const own = {
 };
 export const LOOK = { ...own, ...P.LOOK };
 export const LIGHT = {
-  noon: 1.12,              // the sun is this much stronger at noon than in the morning
+  dawn: 1.22, noon: 1.07,  // strength of the sun when it is low and when it is high: a low sun reaches the floor less, so it burns more
   low: .56, high: .76,     // height of the sun, radians
   east: .95, west: -1.05,  // where it stands in the morning and in the afternoon
   shadow: 2048, blur: 2.2, // shadow picture and how soft its edge is

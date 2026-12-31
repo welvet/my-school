@@ -144,7 +144,7 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
   const K = Object.fromEntries(['sun', 'sunEarly', 'sunLate', 'shade', 'night'].map(k => [k, new THREE.Color(LOOK[k])]));
   function light(dt, clock) {
     const want = clock?.on ? clock.min : 585; min += (want - min) * (1 - Math.exp(-dt * 1.5)); const t = clamp((min - 450) / 450, 0, 1), az = mix(LIGHT.east, LIGHT.west, t), rise = Math.sin(t * Math.PI), el = mix(LIGHT.low, LIGHT.high, rise);
-    sun.color.copy(K.sun).lerp(t < .5 ? K.sunEarly : K.sunLate, clamp(Math.abs(t - .5) ** 1.6 * 2.6, 0, 1)); sun.intensity = LOOK.power * mix(1, LIGHT.noon, rise) * (1 - .5 * dusk.value); sky.intensity = LOOK.fill; sky.color.copy(K.shade).lerp(K.night, dusk.value);
+    sun.color.copy(K.sun).lerp(t < .5 ? K.sunEarly : K.sunLate, clamp(Math.abs(t - .5) ** 1.6 * 2.6, 0, 1)); sun.intensity = LOOK.power * mix(LIGHT.dawn, LIGHT.noon, rise) * (1 - .5 * dusk.value); sky.intensity = LOOK.fill; sky.color.copy(K.shade).lerp(K.night, dusk.value);
     const s = clamp(now.d * .55, 12, 40), tx = s * 2 / LIGHT.shadow; sun.shadow.camera.left = sun.shadow.camera.bottom = -s; sun.shadow.camera.right = sun.shadow.camera.top = s; sun.shadow.camera.near = 1; sun.shadow.camera.far = 150; sun.shadow.camera.updateProjectionMatrix();
     const cx = Math.round(now.x / tx / 8) * tx * 8, cz = Math.round((now.z - 2) / tx / 8) * tx * 8; sun.target.position.set(cx, now.y, cz); sun.position.set(cx + Math.sin(az) * Math.cos(el) * 70, now.y + Math.sin(el) * 70, cz + Math.cos(az) * Math.cos(el) * 70);
   }

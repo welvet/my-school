@@ -1,5 +1,5 @@
 // The same pictures every round, for judging colour in every weather and on every storey. About 40 seconds.
-//   node tools/colour.mjs <folder> [names]     names: classroom,school,outside,yard,street,crowd,lesson,snow,snowyard,evening,fireworks,storey2..storey5,roofs,things,thingsyard
+//   node tools/colour.mjs <folder> [names]     names: classroom,school,outside,yard,street,crowd,lesson,snow,snowyard,morning,evening,fireworks,storey2..storey5,roofs,things,thingsyard
 // <folder>/all.png shows them together. Under each: mean chroma, share of loud pixels, share of burnt whites.
 import puppeteer from 'puppeteer-core'; import { page as build } from '../build.mjs'; import { existsSync, writeFileSync, readFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'; import { join, resolve } from 'node:path'; import { tmpdir } from 'node:os'; import { pathToFileURL } from 'node:url';
 const [out = 'shots/colour', only = ''] = process.argv.slice(2), want = only.split(',').filter(Boolean), dir = mkdtempSync(join(tmpdir(), 'colour-')), file = join(dir, 'world.html'), w = t => new Promise(r => setTimeout(r, t)), notes = {}, t0 = Date.now(); mkdirSync(out, { recursive: true });
@@ -7,6 +7,7 @@ const [out = 'shots/colour', only = ''] = process.argv.slice(2), want = only.spl
 const JOBS = [
   { stage: 'full', at: 610, shots: [['classroom', 13, 8, 15, 0], ['school', 20, 13, 38, 0], ['outside', 20, 14, 34, 'out'], ['yard', 36, 9, 17, 0], ['street', 22, -4, 34, 0], ['crowd', 'kids', 0, 13, 0]] },
   { stage: 'full', at: 700, snow: 1, shots: [['lesson', 13, 8, 15, 0], ['snow', 20, 13, 38, 0], ['snowyard', 36, 9, 17, 0]] },
+  { stage: 'full', at: 462, shots: [['morning', 20, 16, 34, 0]] },
   { stage: 'full', at: 880, shots: [['evening', 20, 13, 38, 0], ['fireworks', 20, 14, 38, 'out', 110]] },
   { stage: 'five', shots: [['storey2', 20, 12, 27, 1], ['storey3', 20, 12, 27, 2], ['storey4', 20, 12, 27, 3], ['storey5', 20, 12, 27, 4], ['roofs', 20, 8, 52, 'out']] },
   { stage: 'gallery', shots: [['things', 18, 8, 20, 0], ['thingsyard', 36, 6, 16, 0]] },

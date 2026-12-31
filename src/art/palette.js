@@ -3,7 +3,7 @@
 export const C = {
   line: '#f1eee6', porcelain: '#faf8f4', skirting: '#f4efe9', grass: '#9bc286', grassDark: '#70a073', soil: '#9b785b', path: '#e6d5bb', asphalt: '#999491', pavement: '#d4cdc3',
   sand: '#efd8a4', sky: '#bee6f3', water: '#58bad6', falu: '#a9443c', faluDark: '#89312f', white: '#f6f3ee', yellow: '#f8c653', cream: '#f6e7bf', brick: '#ca7f68',
-  roof: '#877e7c', roofRed: '#b06c59', flagBlue: '#346aac', flagYellow: '#f9cf55', red: '#dc4d42', blue: '#3e80c8', teal: '#29868f', orange: '#f4924c', green: '#459f5d',
+  roof: '#877e7c', roofRed: '#b57362', flagBlue: '#346aac', flagYellow: '#f9cf55', red: '#dc4d42', blue: '#3e80c8', teal: '#29868f', orange: '#f4924c', green: '#459f5d',
   wood: '#d5ac7c', woodLight: '#ebd4af', woodDark: '#9b6b4d', metal: '#b2b7c3', metalDark: '#697284', dark: '#30374d', rubber: '#292c40', board: '#366652', glass: '#b1dff7',
   glassDark: '#536c82', leaf: '#609b53', leafLight: '#abbf68', pine: '#44795f', birch: '#f3eee6', rock: '#aaa9b3', floor: '#e8d8c2', wallIn: '#f6eee9', good: '#52ab69',
   bad: '#d9453e',
@@ -20,9 +20,9 @@ const COATS = ['#41597c', '#a7463e', '#cdab7b', '#5e7a61', '#786285', '#e8c773',
 const SHOES = [C.white, C.dark, C.red, C.blue];
 // Ground, air and lamps. power belongs to sun and fill to shade: change them together. shade is also the colour of every shadow.
 export const LOOK = {
-  lawn: ['#abd297', '#8fc08e', '#c7dd9c'], grass: ['#98be86', '#71a076', '#b6cd8d'], tuft: ['#c7de93', '#78ab72'], // main, hollow, sunny top
+  lawn: ['#aed28e', '#8bbe85', '#c9e294'], grass: ['#9bc080', '#6fa372', '#bbd289'], tuft: ['#c7de93', '#78ab72'], // main, hollow, sunny top
   facade: '#f6cf78', facade2: '#edc06b', plinth: '#b08779', glass2: '#94c9e8', waterLight: '#a8dbe6', stones: ['#e0d6c8', '#d7ccbf', '#e7e1d4', '#e0d1c7'],
-  back: '#bee6f3', fog: '#cbecf0', sun: '#fff0ac', sunEarly: '#fde8c6', sunLate: '#fdcda0', night: '#8b92e7', snow: '#ebf5fe', shade: '#e3e2ff', bounce: '#f3e1d0', power: 2.08, fill: 1.98,
+  back: '#bee6f3', fog: '#cbecf0', sun: '#fff0ac', sunEarly: '#ffe2a0', sunLate: '#ffc585', night: '#8b92e7', snow: '#eef7ff', shade: '#e3e2ff', bounce: '#f3e1d0', power: 2.08, fill: 1.98,
 };
 // The menus. Every key is a CSS variable in src/ui/ui.css. Chalk-coloured words only on board, yes, no and blue; ink on all the rest. -side: the lower edge.
 export const UI = {

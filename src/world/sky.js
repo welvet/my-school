@@ -13,7 +13,7 @@ export function createSky(scene) {
   }
   /* fireworks */
   const MAX = 2200, m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), MAX), bits = [], mat = new THREE.Matrix4(), col = new THREE.Color();
-  m.setColorAt(0, col); m.frustumCulled = false; m.count = 0; scene.add(m); const HUES = ['#ffd23e', '#ff4d3d', '#4fb4ff', '#6ff06a', '#ff7ac8', '#ffffff', '#ff9a2e']; let left = 0, next = 0, glow = 0;
+  m.setColorAt(0, col); m.frustumCulled = false; m.count = 0; scene.add(m); const HUES = ['#ffd97a', '#ff8d7a', '#93cdf2', '#a6dc92', '#f9a9c6', '#fff1d6', '#ffb873']; let left = 0, next = 0, glow = 0;
   function burst(x, y, z) { const a = HUES[Math.floor(R(0, 7))], b = HUES[Math.floor(R(0, 7))], ring = Math.random() < .2, n = ring ? 44 : 110, v0 = R(5, 7) * far;
     for (let i = 0; i < n; i++) { const u = ring ? 0 : R(-1, 1), w = i / n * TAU * (ring ? 1 : 7.3), q = Math.sqrt(1 - u * u), v = ring ? v0 : v0 * R(.75, 1); bits.push({ x, y, z, vx: Math.cos(w) * q * v, vy: ring ? Math.sin(w) * v : u * v, vz: ring ? 0 : Math.sin(w) * q * v, t: 0, life: R(1.1, 1.8), s: (ring ? .12 : .16) * far, c: i % 3 ? a : b }); } }
   let far = 1; function update(dt, x, y, z, d) { far = Math.max(.8, d / 36); // x y z: where the camera looks

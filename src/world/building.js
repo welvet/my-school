@@ -148,6 +148,8 @@ function deck(b, f) {
 export const SLOPE = .5, CAP = 7; const TIPPED = new THREE.Matrix4().makeRotationX(-.3), EAVE = .42, ROW = .92, LIFT = .2, TILT = new THREE.Matrix4(), LEAN = new THREE.Matrix4().makeRotationX(Math.atan(SLOPE));
 // Fat rows of tiles. d: how far in from the eaves. Every row begins with a round nose and grows thin towards the next one.
 const NOSE = [[0, 0, 1], [.03, LIFT * .55, .9], [.09, LIFT * .88, .6], [.18, LIFT, 0], [1, 0, 0]].map(([t, h, n]) => [t * ROW, h, n]); // [d in the row, height, how much it looks down the slope]
+// Clay tiles are never all alike: five shades, laid without a pattern
+const CLAY = [.94, .98, 1.01, 1.05].map(k => shade(C.tile, k)).concat(col(C.tile).clone().lerp(col(P.brick), .4)), clay = (row, u) => { const h = Math.abs(Math.sin(row * 12.99 + u * 37.7) * 43758.5) % 1; return CLAY[h < .3 ? row % 2 ? 3 : 0 : h < .55 ? 1 : h < .75 ? 2 : h < .88 ? 3 : 4]; };
 function roof(b, f, cap) {
   const y = (f + 1) * FH + .1, F = (x, z) => L.isFloor(f, x, z), open = (x, z) => F(x, z) && !L.isFloor(f + 1, x, z), R = Math.ceil(cap) + 1, memo = new Map();
   const dist = (px, pz) => { const id = px * 1000 + pz; if (memo.has(id)) return memo.get(id); let d = cap; for (let z = Math.floor(pz) - R; z <= pz + R; z++) for (let x = Math.floor(px) - R; x <= px + R; x++) if (!F(x, z)) d = Math.min(d, Math.max(x - px, px - x - 1, z - pz, pz - z - 1, 0)); memo.set(id, d); return d; };
@@ -156,17 +158,17 @@ function roof(b, f, cap) {
     let ox = 0, oz = 0; for (const [a, c] of [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]]) if (F(Math.floor(px + a), Math.floor(pz + c))) { ox -= a; oz -= c; }
     return [px + Math.sign(Math.round(ox * 8)) * EAVE, pz + Math.sign(Math.round(oz * 8)) * EAVE, -EAVE]; };
   // cuts a triangle along the rows and lifts it
-  const slate = (A, B, D) => { const det = (B[0] - A[0]) * (D[1] - A[1]) - (D[0] - A[0]) * (B[1] - A[1]); if (Math.abs(det) < 1e-6) return; const gx = ((B[2] - A[2]) * (D[1] - A[1]) - (D[2] - A[2]) * (B[1] - A[1])) / det, gz = ((D[2] - A[2]) * (B[0] - A[0]) - (B[2] - A[2]) * (D[0] - A[0])) / det, lo = Math.min(A[2], B[2], D[2]) + EAVE, hi = Math.max(A[2], B[2], D[2]) + EAVE, g = Math.hypot(gx, gz);
+  const slate = (A, B, D, cx, cz) => { const det = (B[0] - A[0]) * (D[1] - A[1]) - (D[0] - A[0]) * (B[1] - A[1]); if (Math.abs(det) < 1e-6) return; const gx = ((B[2] - A[2]) * (D[1] - A[1]) - (D[2] - A[2]) * (B[1] - A[1])) / det, gz = ((D[2] - A[2]) * (B[0] - A[0]) - (B[2] - A[2]) * (D[0] - A[0])) / det, lo = Math.min(A[2], B[2], D[2]) + EAVE, hi = Math.max(A[2], B[2], D[2]) + EAVE, g = Math.hypot(gx, gz);
     const half = (P, v, up) => { const out = []; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], a = (p[2] - v) * up, c = (q[2] - v) * up; if (a >= 0) out.push(p); if (a >= 0 !== c >= 0 && Math.abs(a - c) > 1e-9) { const t = a / (a - c); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, v]); } } return out; };
     if (hi - lo < 1e-4) { const c = col(C.tile), i = b.n; for (const p of [A, B, D]) b.vert(p[0], y + p[2] * SLOPE + .06, p[1], 0, 1, 0, c); det > 0 ? b.idx.push(i, i + 2, i + 1) : b.idx.push(i, i + 1, i + 2); return; }
-    for (let row = Math.floor(lo / ROW + 1e-4); row * ROW < hi - 1e-4; row++) { const c = col(shade(C.tile, row % 2 ? 1.05 : .93)), base = row * ROW - EAVE; for (let j = 0; j < 4; j++) { const [d0, h0, n0] = NOSE[j], [d1, h1, n1] = NOSE[j + 1], P = half(half([A, B, D], base + d0, 1), base + d1, -1); if (P.length < 3) continue; const i = b.n;
+    for (let row = Math.floor(lo / ROW + 1e-4); row * ROW < hi - 1e-4; row++) { const c = clay(row, Math.abs(gx) > Math.abs(gz) ? cz : cx + 99), base = row * ROW - EAVE; for (let j = 0; j < 4; j++) { const [d0, h0, n0] = NOSE[j], [d1, h1, n1] = NOSE[j + 1], P = half(half([A, B, D], base + d0, 1), base + d1, -1); if (P.length < 3) continue; const i = b.n;
       for (const p of P) { const t = Math.max(0, Math.min(1, (p[2] - base - d0) / (d1 - d0))), n = n0 + (n1 - n0) * t, down = (SLOPE - .08) * (1 - n) + n * 1.6, l = Math.hypot(down * g, 1); b.vert(p[0], y + p[2] * SLOPE + h0 + (h1 - h0) * t, p[1], -gx * down / l, 1 / l, -gz * down / l, c); }
       for (let k = 1; k < P.length - 1; k++) det > 0 ? b.idx.push(i, i + k + 1, i + k) : b.idx.push(i, i + k, i + k + 1); } } };
   let best = null; const m = middle(f), creases = []; b.piece('roof' + f, 0, y, 0, 0);
   const lie = (key, x, z, turn = 0) => b.geo(model(key), TILT.copy(at(x, y + dist(x, z) * SLOPE + .07, z, turn)).multiply(LEAN)); // on a slope that falls to the south, turned
   for (const k in L.s.floors[f].cells) { const [cx, cz] = split(k); if (!open(cx, cz)) continue;
     for (const [hx, hz] of [[0, 0], [.5, 0], [0, .5], [.5, .5]]) {
-      const x = cx + hx, z = cz + hz, p = [vert(x, z), vert(x + .5, z), vert(x + .5, z + .5), vert(x, z + .5)], main = Math.abs(p[0][2] - p[2][2]) >= Math.abs(p[1][2] - p[3][2]); if (main) { slate(p[0], p[3], p[2]); slate(p[0], p[2], p[1]); } else { slate(p[0], p[3], p[1]); slate(p[1], p[3], p[2]); }
+      const x = cx + hx, z = cz + hz, p = [vert(x, z), vert(x + .5, z), vert(x + .5, z + .5), vert(x, z + .5)], main = Math.abs(p[0][2] - p[2][2]) >= Math.abs(p[1][2] - p[3][2]); if (main) { slate(p[0], p[3], p[2], x, z); slate(p[0], p[2], p[1], x, z); } else { slate(p[0], p[3], p[1], x, z); slate(p[1], p[3], p[2], x, z); }
       if (p[1][2] + p[3][2] < p[0][2] + p[2][2] - .4) creases.push([p[0], p[2]]); else if (p[0][2] + p[2][2] < p[1][2] + p[3][2] - .4) creases.push([p[1], p[3]]); // hips
       const top = (a, c, s, t) => { const v = (a[2] + c[2]) / 2; if (dist(s[0], s[1]) < v - .2 && dist(t[0], t[1]) < v - .2) creases.push([a, c]); }; top(p[0], p[1], [x + .25, z - .5], [x + .25, z + .5]); top(p[0], p[3], [x - .5, z + .25], [x + .5, z + .25]); // the ridge
     }
