@@ -1,10 +1,10 @@
 // The mouse on the world: drawing, putting, erasing, clicking on people and rooms. And the arrow keys.
 import { ROOMS, ITEMS, OUT } from '../data.js';
-import { G, floorNow, paused, aim, lookAt, moved, zoomBy } from './game.js';
+import { G, floorNow, paused, aim, lookAt, moved, halt, zoomBy } from './game.js';
 import { el, coins, icon, put, btn } from './dom.js';
 import { play } from './sound.js';
 import { thumb } from './parts.js';
-import { act, toast, hush } from './actions.js';
+import { act, toast, hush, sure } from './actions.js';
 let cv, tag, hand, turner, m = { px: 0, py: 0, over: false }, drag = null, pan = null, plan = null, key = '', keys = new Set(), idle = 0, shake = -9, painted = '', rest = null, quiet = '', carry = null;
 const L = G.L;
 
@@ -99,6 +99,7 @@ function commit(g) {
   if (tool === 'hang') done(L.addWallThing(k, f, p.px, p.pz), 'put');
   if (tool === 'out' && done(L.addOut(k, p.x, p.z, p.rot), 'put') && ((G.sel = n), true) && !OUT[k].decor && OUT[k].place !== 'yard' && k !== 'path') drop(true);
   if (p.lost) return done(p);
+  if (tool === 'erase' && L.asksFirst(p)) { const list = drag?.what && drag.list, what = drag?.what; return sure(p, () => { const r = list ? L.eraseMany(f, list, what) : L.erase(f, p.x, p.z); if (r.ok) { play('erase'); G.dirty = true; oops(); } }); }
   if (tool === 'item' || tool === 'hang') G.near = L.roomAt(f, p.x, p.z)?.id || G.near;
   if (p.what === 'litter') return pickLitter(p.id);
   if (p.what === 'shrink') return done(L.shrinkRoom(p.r.id, p.area.x, p.area.z, p.area.w, p.area.h), 'erase') && oops();
@@ -120,6 +121,7 @@ function letGo(ok) { // over a bad place the thing stays in the hand; the next c
 
 export function initTools(canvas) {
   cv = canvas; tag = el('tag'); hand = el('hand'); hand.innerHTML = icon.hand; turner = el('turner');
+  addEventListener('mousedown', halt, true); addEventListener('wheel', halt, { capture: true, passive: true });
   const at = e => { m.px = e.clientX; m.py = e.clientY; m.over = e.target === cv; };
   addEventListener('mousemove', e => {
     at(e); if (drag?.list) rub(); if (!pan) return; if (!pan.moved && Math.hypot(e.clientX - pan.x0, e.clientY - pan.y0) > 6 && lift(e)) return;
@@ -160,9 +162,20 @@ function rub() {
   const g = G.world.ground(m.px, m.py); if (!g) return; const id = touched(), last = drag.list.at(-1); if (last && last[0] === g.x && last[1] === g.z && last[2] === id) return;
   if (!drag.what) { drag.list = []; const p = L.erasePlan(floorNow(), g.x, g.z, id); drag.what = p.what; } drag.list.push([g.x, g.z, id]);
 }
+// Things of the yard and the road answer when they are clicked: a sound, a sign above them and, when the world can, a hop.
+const SIGN = { dog: '🐾', hedgehog: '🐾', moose: '🌿', birdbath: '🐦', beehotel: '🐝', tree: '🍃', flowers: '🦋', pond: '🦆', fountain: '💧', truck: '📦', cars: '🚗', busstop: '🚌', icecream: '🍦', snowlantern: '✨', gnome: '👋', flagpole: '👋', vegbed: '🥕', obin: '✨', seat: '🙂', postbox: '💌' };
+function answer(id) {
+  const o = L.s.out.find(q => q.id === id); if (!o) return; const [w, d] = L.dims(o.t, o.rot); play('hop'); G.world.hop?.(id); G.world.fx(SIGN[o.t] || (OUT[o.t].play ? '😄' : '✨'), o.x + w / 2, 1.4, o.z + d / 2);
+}
+function honk() {
+  if (floorNow() && G.world.view !== 'out') return false;
+  const v = G.sim.vehicles.filter(v => !v.hidden && !v.gone).map(v => { const p = G.world.toScreen(v.x, .5, v.z), q = G.world.toScreen(v.x + 1, .5, v.z); return { v, d: Math.hypot(p.px - m.px, p.py - m.py) / (q.px - p.px) }; }).sort((a, b) => a.d - b.d)[0];
+  if (!v || v.d > (/bus|truck/.test(v.v.kind) ? 1.9 : 1.2)) return false;
+  play('hop', [[330, 0, .14, .07, 'triangle'], [330, .2, .2, .07, 'triangle']]); G.world.hop?.(v.v.id); G.world.fx('🎵', v.v.x, 1.6, v.v.z); return true;
+}
 function look() { // a click without a tool
-  if (G.world.poke(m.px, m.py)) return;
-  const h = G.world.hit(m.px, m.py); if (!h?.kind) { G.sel = null; return G.panel && act.close(); }
+  if (G.world.poke(m.px, m.py) || honk()) return;
+  const h = G.world.hit(m.px, m.py); if (h?.kind === 'out') answer(h.id); if (!h?.kind) { G.sel = null; return G.panel && act.close(); }
   if (h.kind === 'agent') { play('hop'); G.sim.hop(h.id); act.think(h.id); }
   else if (h.kind === 'litter') pickLitter(h.id);
   else { G.sel = h.kind === 'item' || h.kind === 'out' ? h.id : null; const id = h.room?.id ?? h.room ?? (h.kind === 'room' ? h.id : null), r = L.s.rooms.find(q => q.id === id); if (r && r.type !== 'stairs') { play('click'); act.room(r.id); } else if (G.panel) act.close(); }

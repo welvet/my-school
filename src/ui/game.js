@@ -38,8 +38,11 @@ export function showSchool(least = 26, lost) {
   const p = G.world.toScreen((q.a + q.b) / 2, floorNow() * 2.2, (q.n + q.m) / 2), x = p.px / innerWidth, y = p.py / innerHeight; if (lost && x > .2 && x < .8 && y > .2 && y < .7) return;
   G.lift = null; const e = frame(q, least); lookAt(e.x, e.z, e.d);
 }
+// The morning walk ends where the camera is now, at the first touch of the child.
+// Stopped over the empty lawn by a mere click, it goes to the school when the mouse has rested for three seconds.
+export function halt() { const now = performance.now(); if (G.lost) G.lost = now + 3000; if (!G.follow) return; moved(); const c = camera(); lookAt(c.x, c.z, c.d); G.lost = now + 3000; }
 // The child moved the camera: it stays there.
-export const moved = () => { G.follow = G.lift = null; };
+export const moved = () => { G.follow = G.lift = null; G.lost = 0; };
 // Where the camera looks: the point of the screen's middle on two heights gives the slope, and so the point on the floor.
 function camera() {
   const W = innerWidth / 2, H = innerHeight / 2, at = G.world.toScreen, near = G.world.ground(W, H).wz, on = y => { let a = near - 8, b = near + 8; for (let i = 0; i < 30; i++) { const z = (a + b) / 2; at(0, y, z).py < H ? a = z : b = z; } return a; };
@@ -53,7 +56,10 @@ export function working() {
 // An open tray must not hide the school, and a room that is being furnished comes near. When the tray closes the camera goes back.
 let trayWas = '', trayTop = 0, home = null, homeUntil = 0;
 export function clearTray(tray) {
-  const w = G.world, out = w.view === 'out', key = G.tray && !out ? [G.tray, w.view, G.group].join() : '', top = key ? tray.offsetTop : 0, now = performance.now(); if (G.follow || !key && !trayWas || key === trayWas && top >= trayTop - 4) return;
+  if (G.tray || G.panel || G.follow) G.lost = 0; else if (G.lost && performance.now() > G.lost) { G.lost = 0; showSchool(26, true); }
+  const w = G.world, out = w.view === 'out'; if (G.tray && G.eye) G.eye = G.lift = null; // from the board of a room to a shelf: stay with that room
+  const fresh = G.fresh; G.fresh = false; // the board of a room was open: look at the room anew, also on the same shelf
+  const key = G.tray && !out ? [G.tray, w.view, G.group].join() : '', top = key ? tray.offsetTop : 0, now = performance.now(); if (G.follow || !key && !trayWas || !fresh && key === trayWas && top >= trayTop - 4) return;
   trayWas = key; trayTop = top;
   if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; if (G.panel === 'room') return G.eye = { wx: h.x, wz: h.z, d: h.d }; home = h; homeUntil = now + 900; return lookAt(h.x, h.z, h.d); }
   // A small school is shown whole, with its entrance; only in a large one the camera goes to the room.
@@ -91,6 +97,7 @@ export function aim() {
   if (p[0] === 'rooms' && L.cells(f) && !L.wallsDone(f)) return ['build', 'wall'];
   if (p[0] === 'rooms' && L.cells(0) && !s.doors.length) return ['build', 'door'];
   if (p[0] === 'items') { const r = s.rooms.find(r => !L.furnished(r)); return r ? furnishing(r) : p; }
+  if (p[0] === 'plan' && !p[1] && s.classes.length && s.classes.every(c => c.plan.every(Boolean))) return []; // nothing is empty there
   if (p[0] === 'build' && p[1] === 'floor' && s.stairs) {
     for (let f = 0; f < L.MAXF; f++) { const big = L.cells(f) > 20; if (big && L.wallsDone(f)) continue; return floorNow() !== f || !s.floors[f] ? ['view', f] : ['build', big ? 'wall' : 'floor']; }
     return p;
@@ -105,5 +112,5 @@ export function aim() {
   return p;
 }
 export const noDoor = r => r.type !== 'stairs' && !L.doorsOf(r).length;
-const furnishing = r => { if (r.f !== floorNow()) return ['view', r.f]; if (noDoor(r)) return ['walls', 'door']; const m = Object.entries(ROOMS[r.type].need).find(([k, n]) => L.have(r, k) < n); return m ? ['items', m[0]] : []; };
+const furnishing = r => { if (r.f !== floorNow()) return ['view', r.f]; if (noDoor(r)) return ['walls', 'door']; const m = Object.entries(ROOMS[r.type].need).find(([k, n]) => L.have(r, k) < n); return m ? ['items', m[0], r.type] : []; };
 const roomAim = k => { const r = L.s.rooms.find(r => r.type === k && (!L.furnished(r) || noDoor(r))); return r ? furnishing(r) : ['rooms', k]; };

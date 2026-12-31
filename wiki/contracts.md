@@ -230,3 +230,9 @@ World, round three: neighbours (dog walker, cyclist, gardener, sweeper) live in 
 - Under any cap, scarf or helmet the hair is pressed down (`flat` in people.js); a new hairstyle must stay below 1.17 of the head, or the caps must grow.
 - Face: `agent.say` in `MERRY` (lunch, play, thing, tag, ball, snow, party) and the roundabout always look happy. Elsewhere, also in the queue for a chair, the face follows `agent.mood`.
 - `litter()` lands on free floor, .4 from walls and furniture. Front door: `bookDoor` returns the speed for this step, `agent.turn` is the booked moment; at most two in the opening.
+
+World: when the interface shows .dusk.on the world goes to dusk by itself (lamps lit indoors, warm windows). Signs fade while somebody stands at them, SKOLA never.
+<!-- world -->
+
+World: world.hop(id) makes a placed thing (items, out) or a vehicle duck and jump (.34 s), true when found, no sound. world.poke(px, py) also finds neighbours, the walked dog and parked cars of the town; it sends 'hop' to onSound, as for surprises.
+<!-- world -->

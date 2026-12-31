@@ -1,5 +1,5 @@
 // Pictures for the shelf and the board: the game's own models and people. An emoji of the rules becomes a thing of the school.
-import { thumb, face, workerFace } from './parts.js';
+import { thumb, face } from './parts.js';
 import { G } from './game.js';
 import { icon } from './dom.js';
 const gap = {}; // how much air is under a picture, so that every thing really stands on the shelf
@@ -10,7 +10,8 @@ export async function measure(urls) {
 }
 export const who = (look, mood = 80) => `<span class="face">${face(look, mood)}</span>`;
 export const adult = (t, mood = 80) => `<span class="face">${face(t.look, mood, t.role || 'teacher')}</span>`; // a teacher or a helper of this school
-export const helper = role => `<span class="face">${workerFace(role)}</span>`; // before one is hired: always the same face for the same work
+// A helper by the work: the one who is hired, else the one who would come. coming: the one who would come, also when there is one already.
+export const helper = (role, coming) => adult(!coming && G.L.s.workers.find(w => w.role === role) || G.L.nextWorker(role));
 const plate = s => `<svg class="food" viewBox="0 0 64 48"><ellipse cx="32" cy="35" rx="29" ry="11" fill="#cdb688"/><ellipse cx="32" cy="32" rx="29" ry="11" fill="#fffaf0"/><ellipse cx="32" cy="31" rx="21" ry="7" fill="#ecdcb9"/>${s}</svg>`;
 export const DISH = {
   soup: `<svg class="food" viewBox="0 0 64 48"><path d="M6 20h52c0 14-9 24-26 24S6 34 6 20z" fill="#4f8a86"/><path d="M8 27h48" stroke="#fbf4e4" stroke-width="3"/><ellipse cx="32" cy="20" rx="26" ry="8.500" fill="#3f716e"/><ellipse cx="32" cy="20.500" rx="22" ry="6.300" fill="#dd9a4a"/><g fill="#6f9e58"><circle cx="24" cy="20" r="2"/><circle cx="42" cy="22" r="2"/><circle cx="34" cy="17.500" r="1.700"/></g><g fill="#c9594a"><circle cx="29" cy="23" r="2.300"/><circle cx="38" cy="19" r="2.300"/></g></svg>`,

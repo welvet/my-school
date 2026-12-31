@@ -29,6 +29,11 @@ Added after the third judge (31 December):
 - Money in the evening is a true sum: было 18 342 + 400 − 160 = стало 18 582, a coin at each number.
 - **Evening**: if there is advice to follow, it is the yellow button and "Дальше" is cream beside it. Without advice "Дальше" is yellow. The veil is blue above and warm grey below, so floors stay cream.
 - **Tabs stand over their own shelf only.** The shelf of the eraser is smaller than the shelf of goods.
+- **Ask before much goes.** The eraser on a room with things or a class asks first; the big yellow answer keeps it. An empty room goes at once.
+- **The arrow is one press**: it puts away what is in the hand and goes back. A quick second press in the same place does nothing.
+- **A card opens the right tab**: the one of that room, with the thing on it. A dot on a tab counts only what its own rooms miss.
+- **The child leads the camera**: the first touch ends the morning walk. Left over an empty lawn, it goes to the school after three quiet seconds.
+- **A picture is a promise**: the helper on the card is the one who comes. No flags in signs, Windows draws letters instead.
 - A board is as wide as what is on it.
 
 ## Colour: decided

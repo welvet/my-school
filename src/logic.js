@@ -272,6 +272,12 @@ export function roomPlan(type, f, x, z, w, h) {
   const [mw, mh] = ROOMS.class.min, m = broke(cost, type === 'class' && !count('class') ? mw * mh * PRICE.room + 300 : 0); if (m) return bad(m);
   return { ok: true, msg: '', ...plan };
 }
+// Is there a place for a new room of this kind? Coins, walls and the entrance do not count: they are not a lack of floor.
+export function roomFits(type, f) {
+  const [p, q] = type === 'stairs' ? [2, 3] : ROOMS[type].min, room = /^(Строй внутри|Место занято|Тут уже|Нужно место|Сначала убери вещи|Не загораживай|Перед лестницей|Рисуй одним|Другой комнате)/;
+  for (const k in s.floors[f]?.cells) { const [x, z] = split(k); for (const [w, h] of p === q || type === 'stairs' ? [[p, q]] : [[p, q], [q, p]]) { const r = roomPlan(type, f, x, z, w, h); if (r.ok ? !r.grow : !room.test(r.msg)) return true; } }
+  return false;
+}
 export function addRoom(type, f, x, z, w, h) {
   const p = roomPlan(type, f, x, z, w, h); if (!p.ok) return p; let id = p.grow; const keys = p.list.map(e => keyOf(...e));
   const c = commit(p.cost, () => {
@@ -555,6 +561,8 @@ export function eraseManyPlan(f, list, what) {
   const go = trail.filter(([a, b]) => isFloor(f, a, b) && !roomAt(f, a, b) && !thingAt(f, a, b) && !isFloor(f + 1, a, b) && !stairFoot(f, a, b) && !(f === 0 && s.doors.some(d => d.x === a && d.z === b)));
   return go.length ? floorOff(f, go.map(c => keyOf(...c))) : nothing;
 }
+// Does so much go with it that the child should be asked first? A room with things or a class in it, not an empty one.
+export const asksFirst = p => !!(p.ok && !p.shrink && p.rooms?.length && (p.classes?.length || p.rooms.some(r => itemsIn(r).length || wallIn(r).some(w => !ITEMS[w.t].through))));
 export function eraseMany(f, list, what) { const p = eraseManyPlan(f, list, what); return !p.ok ? p : p.shrink ? cutCells(p) : take(p); }
 export function erase(f, x, z, id) { const p = erasePlan(f, x, z, id); return p.ok ? take(p) : p; }
 function take(p) {
@@ -592,10 +600,15 @@ function morningCands() { // one or two new ones; when the room is full, the one
 }
 export function hire(id) { const t = s.cands.find(c => c.id === id); if (!t) return no(''); s.cands = s.cands.filter(c => c !== t); s.teachers.push(t); enough(); return { ok: true, id }; }
 export const canHireWorker = role => s.workers.filter(w => w.role === role).length < WORKERS[role].max;
+// Who would come: the card shows this very person. Kept until hired.
+export function nextWorker(role) {
+  const all = s.next ||= {}; if (all[role]) return all[role];
+  const w = Math.random() < .5, l = look(w); l.shirt = { washer: '#8ecfe9', cook: '#f9f6f2', cleaner: '#f8a05b', rektor: '#41598d' }[role]; l.skirt = 0; if (role === 'cook') l.hat = 1;
+  return all[role] = { role, name: pick(w ? NAMES.woman : NAMES.man), look: l };
+}
 export function hireWorker(role) {
   if (!canHireWorker(role)) return no('Больше не нужно');
-  const w = Math.random() < .5, l = look(w), id = s.id++; l.shirt = { washer: '#8ecfe9', cook: '#f9f6f2', cleaner: '#f8a05b', rektor: '#41598d' }[role]; l.skirt = 0; if (role === 'cook') l.hat = 1;
-  s.workers.push({ id, role, name: pick(w ? NAMES.woman : NAMES.man), look: l }); return { ok: true, id };
+  const id = s.id++; s.workers.push({ id, ...nextWorker(role) }); delete s.next[role]; return { ok: true, id };
 }
 export function fire(id) {
   s.teachers = s.teachers.filter(t => t.id !== id); s.workers = s.workers.filter(t => t.id !== id);
@@ -803,6 +816,8 @@ export function answerEvent(i) {
 }
 
 /* ---------- tasks ---------- */
+// The morning lets a class go when its day has no empty place and at least two lessons.
+export const planReady = c => c.plan.every(Boolean) && lessonsOf(c).length > 1;
 const self = { cells, wallsDone, count, ready, outs, avgMark, kids, stars, avgStars, avgHappyStars, advice, linked, decorIn };
 export const task = () => TASKS[s.task];
 export function progress() { const t = task(); if (!t) return null; const [a, b] = t.check(s, self); return { a: Math.min(a, b), b, done: a >= b }; }

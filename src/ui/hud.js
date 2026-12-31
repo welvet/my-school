@@ -3,7 +3,7 @@ import { ROOMS, ITEMS, OUT, PRICE, SUBJ, ACT, WORKERS } from '../data.js';
 import { G, aim, floorNow, paused, noDoor, clearTray, showSchool, rem } from './game.js';
 import { el, put, btn, coins, num, icon } from './dom.js';
 import { pic, adult, planPic, undoPic, subj, ACT_PIC } from './pictures.js';
-import { canTurn } from './tools.js';
+import { canTurn } from './tools.js'; import { tabOf } from './tabs.js';
 const L = G.L; let top, right, tray, floors, marks, gift, money = null, shelfKey = '', freshT;
 export function initHud() { [marks, top, right, floors, tray, gift] = ['marks', 'stats', 'right', 'floors', 'tray', 'gift'].map(c => el(c)); }
 const CATS = [['build', 'Стройка', 'tool:wall'], ['rooms', 'Комнаты', 'room:class'], ['walls', 'На стены', 'window'], ['items', 'Мебель', 'desk'], ['out', 'Улица', 'swing'], ['people', 'Люди'], ['plan', 'План']];
@@ -15,8 +15,8 @@ const inTray = {
   build: () => [['floor', 'floor', 'Пол', 'tool:floor', PRICE.floor], ['wall', 'wall', 'Стены', 'tool:wall', PRICE.wall], ['door', 'door', 'Дверь', 'tool:door', PRICE.door], ['room', 'stairs', ROOMS.stairs.name, 'room:stairs', PRICE.stairs]],
   rooms: () => Object.keys(ROOMS).filter(k => k !== 'stairs').map(k => ['room', k, ROOMS[k].name, 'room:' + k, PRICE.room * ROOMS[k].min[0] * ROOMS[k].min[1]]),
   walls: () => { const l = Object.entries(ITEMS).filter(([, D]) => D.place === 'wall').map(([k, D]) => ['hang', k, D.name, k, D.cost, k === 'door' ? L.s.rooms.filter(r => r.f === floorNow() && noDoor(r)).length : 0]); return groups([['Окна и двери', l.filter(t => ITEMS[t[1]].through), null, 'window'], ['Украшения', l.filter(t => !ITEMS[t[1]].through), null, 'poster']]); },
-  items: () => { const have = new Set(L.s.rooms.filter(r => r.f === floorNow()).map(r => r.type)); const l = Object.entries(ITEMS).filter(([, D]) => D.place !== 'wall' && (!D.rooms || D.rooms.some(r => have.has(r)))).map(([k, D]) => ['item', k, D.name, k, D.cost, L.s.rooms.filter(r => r.f === floorNow()).reduce((n, r) => n + Math.max(0, (ROOMS[r.type].need[k] || 0) - L.have(r, k)), 0)]);
-    return groups([...[...have].filter(t => t !== 'stairs').map(t => [ROOMS[t].name, l.filter(i => ITEMS[i[1]].rooms?.includes(t)), t, 'room:' + t]), ['Везде', l.filter(i => !ITEMS[i[1]].rooms), null, 'plant']]); },
+  items: () => { const have = new Set(L.s.rooms.filter(r => r.f === floorNow()).map(r => r.type)); const l = Object.entries(ITEMS).filter(([, D]) => D.place !== 'wall' && (!D.rooms || D.rooms.some(r => have.has(r)))).map(([k, D]) => ['item', k, D.name, k, D.cost, 0]), lack = (i, t) => { const n = [...i]; n[5] = L.s.rooms.filter(r => r.f === floorNow() && (!t || r.type === t)).reduce((n, r) => n + Math.max(0, (ROOMS[r.type].need[i[1]] || 0) - L.have(r, i[1])), 0); return n; };
+    return groups([...[...have].filter(t => t !== 'stairs').map(t => [ROOMS[t].name, l.filter(i => ITEMS[i[1]].rooms?.includes(t)).map(i => lack(i, t)), t, 'room:' + t]), ['Везде', l.filter(i => !ITEMS[i[1]].rooms).map(i => lack(i)), null, 'plant']]); },
   out: () => { const l = Object.entries(OUT).map(([k, D]) => ['out', k, D.name, k, D.cost]), kind = k => YARD.find(q => q[2].split(' ').includes(k))?.[0] || (OUT[k].road ? 'Дороги' : OUT[k].play ? 'Игры' : 'Сад'); return groups(YARD.map(([n, th]) => [n, l.filter(t => kind(t[1]) === n), null, th])); },
 };
 const open = ([tool, k]) => tool === 'hang' && k === 'door' || L.unlocked(k);
@@ -43,11 +43,11 @@ function drawShelf(a, T) {
   else if (p === 'people') h = row([...s.teachers.map(t => [t, SUBJ[t.subj].name]), ...s.workers.map(w => [w, WORKERS[w.role].name])].map(([t, sub]) => { const w = Math.max(8, wide(t.name, sub)); return { w, html: thing('ask:fire:' + t.id, '', adult(t), t.name, sub, '', w) }; }), 0), low = 'two';
   else if (G.tray) {
     let names = 0, l = inTray[G.tray](); const has = t => t[1] === a[1] && (G.tray === a[0] || !a[0] || t[0] === 'item' || t[0] === 'hang');
-    if (l.l) { const g = l.l, hot = g.findIndex(q => q[1].some(has)), here = s.rooms.find(r => r.id === G.near)?.type; if (G.group == null || !g[G.group]) G.group = hot >= 0 ? hot : Math.max(0, here ? g.findIndex(q => q[2] === here) : g.findIndex(q => q[1].some(t => t[5])));
+    if (l.l) { const g = l.l, here = s.rooms.find(r => r.id === G.near)?.type, hot = a[1] && g.some(q => q[1].some(has)) ? tabOf(g, a[1], a[2]) : -1; if (G.want) { const i = tabOf(g, G.want, here); G.want = null; if (i >= 0) G.group = i; } if (G.group == null || !g[G.group]) G.group = hot >= 0 ? hot : Math.max(0, here ? g.findIndex(q => q[2] === here) : g.findIndex(q => q[1].some(t => t[5])));
       names = g.reduce((n, q) => n + q[0].length * .8 + 5.6, 0); ears = `<div class="ears">${g.map(([n, t, , th], i) => `<button class="ear ${i === G.group ? 'on' : ''} ${i !== G.group && (i === hot && !T && !g[G.group][1].some(has) || t.some(q => q[5])) ? 'hot' : ''}" data-do="group:${i}">${pic(th)}<b>${n}</b></button>`).join('')}</div>`; G.kind = g[G.group][2]; l = g[G.group][1]; }
     else { G.kind = null; l = l.filter(open); }
     const away = a[0] && a[0] !== G.tray && a[0] !== 'view' && !T;
-    h = btn('back', 'round back ' + (away ? 'hot' : ''), icon.left) + row(l.map(t => { const [tool, k, name, th, cost, miss] = t, on = T?.key === k && T.tool === tool, w = wide(name); return { w, at: !T && has(t), html: thing(`pick:${tool}:${k}`, on ? 'on' : cost > s.money ? 'off' : has(t) && !T ? 'hot' : '', pic(th), name, cost ? coins(cost) : 'даром', miss ? badge(miss) : '', w) }; }), 20.5) + tools(T);
+    h = btn('leave', 'round back ' + (away ? 'hot' : ''), icon.left) + row(l.map(t => { const [tool, k, name, th, cost, miss] = t, on = T?.key === k && T.tool === tool, w = wide(name); return { w, at: !T && has(t), html: thing(`pick:${tool}:${k}`, on ? 'on' : cost > s.money ? 'off' : has(t) && !T ? 'hot' : '', pic(th), name, cost ? coins(cost) : 'даром', miss ? badge(miss) : '', w) }; }), 20.5) + tools(T);
     if (names > innerWidth / rem() - 24 - (T ? 12 : 0)) ears = ears.replace('"ears"', '"ears short"'); // not wider than the shelf: only the open tab keeps its word
     if (T && (T.tool === 'item' || T.tool === 'out') && canTurn(T.key)) ears = (ears || '<div class="ears"></div>').replace(/<\/div>$/, `<button class="ear spin" data-do="turn">${icon.turn}Повернуть</button></div>`);
     low = 'two';
@@ -58,7 +58,7 @@ function drawShelf(a, T) {
   }
   const lost = p && !['plan', 'people', 'room'].includes(p) || !h; tray.className = `tray ${low} ${lost ? 'away' : ''} ${tray.classList.contains('fresh') ? 'fresh' : ''}`;
   if (key + G.page !== shelfKey) { shelfKey = key + G.page; tray.classList.remove('fresh'); void tray.offsetWidth; tray.classList.add('fresh'); clearTimeout(freshT); freshT = setTimeout(() => tray.classList.remove('fresh'), 700); }
-  if (h) put(tray, `<div class="planks"><div class="goods">${ears}<div class="plank">${h}</div>${/plank kit/.test(h) ? '' : '</div>'}</div>`);
+  G.want = null; if (h) put(tray, `<div class="planks"><div class="goods">${ears}<div class="plank">${h}</div>${/plank kit/.test(h) ? '' : '</div>'}</div>`);
 }
 const planTeachers = () => { const c = L.s.classes.find(k => k.id === G.cls) || L.s.classes[0]; return L.s.teachers.map(t => [t, L.canTeach(c, G.slot, t)]).sort((a, b) => !!b[1].ok - !!a[1].ok).map(([t, ok]) => { const S = SUBJ[t.subj], sub = ok.ok ? t.name : ok.msg, w = Math.max(9.4, wide(S.name, sub)); return { w, html: thing('card:lesson:' + t.id, 'duo ' + (ok.ok ? '' : 'off'), adult(t) + subj(t.subj), S.name, sub, '', w) }; }); };
 

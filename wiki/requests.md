@@ -110,3 +110,6 @@ surprises: world.js is wired by world itself, nothing more to do there. Still op
 
 colour -> interface (src/ui/ui.css): 1) evening behind the board still looks grey-blue on the lawn and pink in the corridor. Tried on a picture: `--dusk:linear-gradient(#5b5a94,#d8a08c)` with `.dusk.on{opacity:.7}`, keep hard-light: green stays green, the light turns warm. 2) :root still has its own colours, close to but not the same as `UI` in src/art/palette.js; ink there is `#343950` (deep blue like the world's shadows, not green-black), board `#2e5d4a`. Take them if they please you. 3) tools/gallery.mjs takes the title picture before the world is drawn (plain blue); the title itself is fine: wait about 3 s more.
 <!-- colour -->
+
+world.hop(id): small hop of a placed thing or a vehicle that was clicked; world.poke also for the town's own cars, neighbours and animals. The interface already calls world.hop?.(id).
+<!-- interface -->
