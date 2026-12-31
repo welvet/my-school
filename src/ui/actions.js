@@ -1,6 +1,6 @@
 // Everything a click can do. Buttons carry data-do="name:a:b".
 import { ROOMS, WORKERS, ACT } from '../data.js';
-import { G, save, saved, savedUndo, floorNow, paused, showSchool } from './game.js';
+import { G, save, saved, savedUndo, floorNow, paused, showSchool, photo } from './game.js';
 import { el, put, nudge } from './dom.js';
 import { art, adult, known } from './pictures.js';
 import { play, setSounds, setMusic, startMusic } from './sound.js';
@@ -38,13 +38,13 @@ export const act = {
   shrink(id) { play('click'); G.panel = null; pickTool('shrink'); G.teach = +id; }, bigger(k, id) { G.panel = null; G.tray = 'rooms'; G.group = G.page = null; act.pick('room', k); G.teach = +id; },
   pick(tool, k) { play('click'); G.panel = null; G.hint = null; G.follow = null; G.tray ||= { item: 'items', hang: 'walls', out: 'out', room: k === 'stairs' ? 'build' : 'rooms' }[tool] || 'build'; pickTool(tool, k); },
   back() { if (!G.started) { if (G.panel === 'ask') return act.no(); if (G.panel === 'options') act.start(); return; } if (G.panel === 'ask') return act.no(); if (G.panel === 'evening' || G.panel === 'event' || G.panel === 'trophy') return; if (G.panel) return act.close(); if (G.tool) return drop(); G.tray = null; },
-  finale() { show('trophy'); G.world.setView('out'); G.refit = true; G.sim.party?.(); G.world.fireworks?.(25); play('party'); },
+  finale() { photo(G.sim); show('trophy'); G.world.setView('out'); G.refit = true; G.sim.party?.(); G.world.fireworks?.(25); play('party'); },
   close() { play('click'); G.panel = null; G.hint = null; },
   undo() { if (G.sim && L.undo()) { play('erase'); G.oops = 0; G.sel = null; G.sim.sync(); G.dirty = true; if (floorNow() >= L.s.floors.length) G.world.setView(L.s.floors.length - 1); } else play('no'); },
   view(v) { play('click'); drop(); G.follow = null; if (v === 'out') return G.world.setView('out'); v = +v; if (G.hint?.[0] === 'view') G.hint = null; const far = G.world.view === 'out'; if (!L.s.floors[v]) { if (!L.canFloor(v)) return toast('Сначала подними все стены'); L.openFloor(v); G.dirty = true; play('build'); } G.world.setView(v); far ? showSchool() : showSchool(26, true); },
   sounds(n) { setSounds(+n); play('coin'); }, music(n) { setMusic(+n); play('click'); }, // the coin lets you hear how loud it is
   menu() { play('click'); save(); show('menu'); },
-  reward() { const n = L.claim(); if (!n) return; play('win'); setTimeout(() => play('coin'), 700); G.dirty = true; G.gift = { n, t: performance.now() }; if (G.panel !== 'evening') G.panel = null; drop(); G.tray = G.hint = null; if (L.finale?.()) act.finale(); },
+  reward() { const n = L.claim(); if (!n) return; play('win'); setTimeout(() => play('coin'), 700); G.dirty = true; G.gift = { n, t: performance.now() }; if (G.panel !== 'evening') G.panel = null; drop(); G.tray = G.hint = null; if (L.finale?.()) { G.gift = null; act.finale(); } },
   // A tip leads to the button that helps: point = [category, key].
   lead(k, v) {
     if (k === 'day' || !k) return act.close(); play('click'); G.hint = v ? [k, v] : [k];

@@ -101,6 +101,7 @@ const shell = then => (s, L) => !L.cells(0) ? ['build', 'floor'] : !L.wallsDone(
 // start(s) runs when the task appears. point may be a function (s, L).
 // check(s, L) returns [done, wanted]. unlock happens when the task appears.
 // point: which buttons blink, so a child sees where to click. Text: at most 6 words.
+// was: the text in older saves (they remember the task by its text)
 export const TASKS = [
   { text: 'Нарисуй пол школы', check: (s, L) => [L.cells(0), 60], pay: 50, unlock: ['c:build', 'floor'], point: ['build', 'floor'] },
   { text: 'Подними все стены', check: (s, L) => has(L.wallsDone(0)), pay: 50, unlock: ['wall'], point: shell(['build', 'wall']) },
@@ -110,7 +111,7 @@ export const TASKS = [
   { text: 'Повесь 2 окна', check: s => [s.wall.filter(w => w.t === 'window').length, 2], pay: 50, unlock: [], point: ['walls', 'window'] },
   { text: 'Поставь доску, стол и 4 парты', check: (s, L) => has(L.ready('class')), pay: 100, unlock: ['c:items', 'desk', 'board', 'tdesk', 'shelf', 'plant'], point: ['items', 'desk'] },
   { text: 'Найми двух учителей', check: s => [s.teachers.length, 2], pay: 100, unlock: ['c:people'], staff: 2, point: ['people'] },
-  { text: 'Нажми на класс. Открой 1A', check: s => [n(s), 1], pay: 100, staff: 2, unlock: ['open'] },
+  { text: 'Открой класс 1A', was: 'Нажми на класс. Открой 1A', check: s => [n(s), 1], pay: 100, staff: 2, unlock: ['open'] },
   { text: 'План: 3 урока и игры', check: s => [Math.max(0, ...s.classes.map(lessonsAndPlay)), 4], pay: 100, staff: 2, unlock: ['c:plan'], point: ['plan'] },
   { text: 'Начни первый день', check: s => has(s.day > 1 || s.min != null), pay: 150, unlock: ['day', 'bin', 'cleaner'], point: ['day'] },
   { text: 'Укрась класс: 3 вещи', check: (s, L) => [Math.max(0, ...s.classes.map(c => L.decorIn(c))), 3], pay: 100, unlock: [], point: ['walls', 'poster'] },
@@ -121,13 +122,13 @@ export const TASKS = [
   { text: 'Построй учительскую', check: (s, L) => has(L.ready('staff')), pay: 150, unlock: ['staff', 'sofa'], point: ['rooms', 'staff'] },
   { text: 'Открой ещё один класс', check: s => [n(s), 2], pay: 250, unlock: ['g2'], point: ['rooms', 'class'] },
   { text: 'Построй парковку для грузовика', check: (s, L) => [L.outs(o => o.t === 'truck'), 1], pay: 150, unlock: ['truck'], point: ['out', 'truck'] },
-  { text: 'Столовая, маленькая кухня и мойщик', check: (s, L) => [(L.ready('canteen') ? 1 : 0) + (L.ready('dish') || L.ready('kitchen') ? 1 : 0) + (s.workers.some(w => w.role !== 'cleaner') ? 1 : 0), 3], pay: 300, unlock: ['canteen', 'dish', 'table', 'counter', 'washer'], point: ['rooms', 'canteen'] },
+  { text: 'Нужны столовая, кухня и мойщик', was: 'Столовая, маленькая кухня и мойщик', check: (s, L) => [(L.ready('canteen') ? 1 : 0) + (L.ready('dish') || L.ready('kitchen') ? 1 : 0) + (s.workers.some(w => w.role !== 'cleaner') ? 1 : 0), 3], pay: 300, unlock: ['canteen', 'dish', 'table', 'counter', 'washer'], point: ['rooms', 'canteen'] },
   { text: 'Коммуна просит: 5 звёзд за учёбу', check: (s, L) => [L.avgStars(), 5], pay: 250, unlock: ['g3', 'carousel'], point: ['plan'] },
   { text: 'Построй лестницу', check: s => has(s.stairs), pay: 150, unlock: ['stairs'], point: ['build', 'stairs'] },
   { text: 'Построй второй этаж', check: (s, L) => has(L.cells(1) > 20 && L.wallsDone(1)), pay: 300, unlock: [], point: ['build', 'floor'] },
   { text: 'Пусть будет 3 класса', check: s => [n(s), 3], pay: 300, unlock: ['g4', 'fountain'], point: ['rooms', 'class'] },
   { text: 'Построй парковку для машин', check: (s, L) => [L.outs(o => o.t === 'cars'), 1], pay: 200, unlock: ['cars'], point: ['out', 'cars'] },
-  { text: 'Коммуна просит: настроение 5 звёзд', check: (s, L) => [L.avgHappyStars(), 5], pay: 300, unlock: [], point: ['out'] },
+  { text: 'Подними радость до 5 звёзд', was: 'Коммуна просит: настроение 5 звёзд', check: (s, L) => [L.avgHappyStars(), 5], pay: 300, unlock: [], point: ['out'] },
   { text: 'Построй спортзал', check: (s, L) => has(L.ready('gym')), pay: 350, unlock: ['gym', 'hoop', 'mat'], point: ['rooms', 'gym'] },
   { text: 'Открой класс 5A', check: s => [Math.min(1, n(s, c => c.grade >= 5)), 1], pay: 400, unlock: ['g5'], point: ['rooms', 'class'] },
   { text: 'Большая кухня и повар', check: (s, L) => [(L.ready('kitchen') ? 1 : 0) + worker(s, 'cook'), 2], pay: 350, unlock: ['kitchen', 'stove', 'fridge', 'cook'], point: ['rooms', 'kitchen'] },

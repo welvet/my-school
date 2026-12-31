@@ -23,7 +23,8 @@ const S = {
   star() { [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, i * .09, i === 3 ? .5 : .18, .1)); },
   hop() { tone(420, 0, .16, .1, 'sine', 900); }, pick() { tone(700, 0, .08, .09, 'sine', 1100); knock(.02, .3, 2400); },
 };
-export function play(name) { if (name === 'star') tune?.star().catch(() => {}); if (!loud.sounds) return; try { if (!ac) { ac = new AudioContext(); out = ac.createGain(); out.gain.value = LOUD[loud.sounds]; out.connect(ac.destination); } if (ac.state === 'suspended') ac.resume(); S[name]?.(); } catch {} }
+export function play(name, notes) { // notes: a melody of its own, [[freq, at, length, loudness, type, to freq], ...]
+  if (name === 'star') tune?.star().catch(() => {}); if (!loud.sounds) return; try { if (!ac) { ac = new AudioContext(); out = ac.createGain(); out.gain.value = LOUD[loud.sounds]; out.connect(ac.destination); } if (ac.state === 'suspended') ac.resume(); notes ? notes.forEach(n => tone(...n)) : S[name]?.(); } catch {} }
 /* ---------- music: src/music/player.js, its own loudness, apart from the sounds ---------- */
 // The stems (window.STEMS) arrive in a script block after the game; a page without them is silent and shows no music row.
 let tune, mood = 'building'; const SOFT = [0, .16, .28, .45];

@@ -210,3 +210,8 @@ art: src/art/hidden.js is written by node tools/hide.mjs (13 seconds). It lists 
 
 world, round 2: world.surprises, poke(px, py), onSound(f). Things get their id as variant: model(key, null, id). Weak graphics are recognised by name: they start with at most 2.4 million pixels and draw shadows every second picture; the pixel ratio later only goes down. Undo is seen by the world from the length of L.undoData.
 <!-- world -->
+
+## Added by people: round 2
+- people.js now reads `agent.gaze` (added to the head yaw, eased) and has the pose `bow` (1 second from the moment `anim` becomes `bow`).
+- People have two sets of shapes: when the camera is higher than 24 above the ground (`DISTANT`) everybody is drawn with about 40% fewer triangles. It switches by itself.
+<!-- people -->

@@ -25,9 +25,11 @@ async function boot() {
   sim.on('bell', () => play('bell')); sim.on('fx', e => world.fx(e.icon, e.x, e.y, e.z, e.f));
   sim.on('dayEnd', r => { drop(); G.tray = null; G.panel = 'evening'; G.arg = r; G.dirty = true; if (G.follow) showSchool(); G.follow = null; save(); });
   addEventListener('click', startMusic); addEventListener('resize', () => world.resize()); addEventListener('pagehide', save); setInterval(() => G.dirty && save(), 1000);
+  world.onSound(play); const { wait } = world.surprises.director; // seconds until the next small and the next large surprise
   window.school = { L, sim, world, G };
   let last = performance.now(), shotOf = 0;
   const frame = now => { requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(0, now - last) / 1000); last = now;
+    if (!G.started) { wait[0] = Math.max(wait[0], 12); wait[1] = Math.max(wait[1], 100); } // none behind the title
     if (!paused() || G.panel === 'trophy') sim.step(dt); follow(dt); updateTools(dt); if (sim.clock.on ? shotOf !== L.s.day && sim.clock.slot > 1 && !G.tool : G.panel === 'evening' && shotOf !== L.s.day - 1) { shotOf = sim.clock.on ? L.s.day : L.s.day - 1; photo(sim); if (!sim.clock.on) showSchool(); }
     world.render(dt, sim); updateHud(dt); updatePanels(); setMood(G.panel === 'evening' ? 'evening' : sim.clock.on ? 'day' : 'building'); if (G.eye && G.panel !== 'room') { lookAt(G.eye.wx, G.eye.wz, G.eye.d); G.eye = null; } updateBubble(dt); };
   requestAnimationFrame(frame);

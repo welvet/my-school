@@ -20,7 +20,7 @@ export function newState(opts = {}) {
 // undo: what undoData() gave when this very state was saved.
 export function load(state, undo) {
   s = state; undoStack = Array.isArray(undo) && s.v === 2 ? undo : []; lifted = 0; s.ev ||= { now: null, day: 0, seen: [] }; s.today ??= null; s.min ??= null; if ((s.v || 1) < 2) fromV1(); for (const d of s.doors) d.id ||= s.id++;
-  if (s.at && TASKS[s.task]?.text !== s.at) { const i = TASKS.findIndex(t => t.text === s.at); if (i >= 0) s.task = i; } // tasks may be added in the middle later
+  if (s.at && TASKS[s.task]?.text !== s.at) { const i = TASKS.findIndex(t => t.text === s.at || t.was === s.at); if (i >= 0) s.task = i; } // tasks may be added in the middle later
   // A task added to the game later may unlock things an old save has not seen.
   for (let i = 0; i <= Math.min(s.task, TASKS.length - 1); i++) TASKS[i].unlock.forEach(k => s.un[k] = 1);
   s.at = task()?.text; if (!s.cands.length && s.day === 1 && !s.teachers.length) for (let i = 0; i < 3; i++) applicant(); enough();

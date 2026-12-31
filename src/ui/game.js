@@ -70,8 +70,10 @@ export function zoomBy(k) {
   if (p && p.px > 0 && p.px < innerWidth && p.py > 0 && p.py < innerHeight) { const e = frame(around(r), 13, near); return lookAt(e.x, e.z, e.d); }
   G.world.zoom(k, innerWidth / 2, (f.t + f.b) / 2 * innerHeight);
 }
-// A room that was clicked must be seen under its board. main.js brings the camera back when the board closes.
-export function showRoom(r) { if (!r || G.world.view === 'out' || seen(around(r))) return; const c = camera(), e = frame(around(r), Math.max(21, Math.min(34, c.d))); G.eye ||= { wx: c.x, wz: c.z, d: c.d }; lookAt(e.x, e.z, e.d); }
+// The place of a room on the screen, in pixels.
+export function roomBox(r) { const y = floorNow() * 2.2, at = G.world.toScreen, p = [[r.x, 0, r.z + r.h + .6], [r.x + r.w, 0, r.z + r.h + .6], [r.x, 1.95, r.z], [r.x + r.w, 1.95, r.z]].map(([X, Y, Z]) => at(X, y + Y, Z)), X = p.map(q => q.px), Y = p.map(q => q.py); return { l: Math.min(...X), r: Math.max(...X), t: Math.min(...Y), b: Math.max(...Y) }; }
+// A room that was clicked must be seen under its board, with as little going sideways as possible. main.js brings the camera back when the board closes.
+export function showRoom(r) { if (!r || G.world.view === 'out' || seen(around(r))) return; const c = camera(), e = frame(around(r), Math.max(21, Math.min(34, c.d))), free = Math.max(0, .36 * e.d * Math.tan(Math.PI / 12) * 2 * innerWidth / innerHeight - r.w / 2), mid = r.x + r.w / 2; e.x = Math.max(mid - free, Math.min(mid + free, c.x)); G.eye ||= { wx: c.x, wz: c.z, d: c.d }; lookAt(e.x, e.z, e.d); }
 // A real picture of the school for the evening. Call it before the frame is drawn: the camera goes there and back unseen.
 export function photo(sim) {
   const w = G.world, q = w.view !== 'out' && school(), v = document.querySelector('#view'), W = v.width, H = Math.min(v.height, W / 1.62), cut = H / v.height; if (q) { const c = camera(), e = frame(q, 16, 0, { l: .04, r: .96, t: (1 - cut) / 2 + .05 * cut, b: (1 + cut) / 2 - .05 * cut }); w.look(e.x, e.z, e.d); w.render(0, sim); q.back = c; } else w.render(0, sim);

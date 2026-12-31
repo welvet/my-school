@@ -161,6 +161,7 @@ function rub() {
   if (!drag.what) { drag.list = []; const p = L.erasePlan(floorNow(), g.x, g.z, id); drag.what = p.what; } drag.list.push([g.x, g.z, id]);
 }
 function look() { // a click without a tool
+  if (G.world.poke(m.px, m.py)) return;
   const h = G.world.hit(m.px, m.py); if (!h?.kind) { G.sel = null; return G.panel && act.close(); }
   if (h.kind === 'agent') { play('hop'); G.sim.hop(h.id); act.think(h.id); }
   else if (h.kind === 'litter') pickLitter(h.id);
@@ -219,7 +220,7 @@ export function updateTools(dt) {
   if (carry) { const p = carryPlan(); cv.style.cursor = 'grabbing'; hand.style.display = 'none'; G.world.ghost({ tool: 'move', key: carry.t.t || 'door', id: carry.t.id, plan: p, f: carry.t.f || 0 });
     tag.style.display = p.ok || !p.msg ? 'none' : 'flex'; tag.classList.add('bad'); put(tag, `<b>${p.msg || ''}</b>`); tag.style.transform = `translate(${Math.min(innerWidth - tag.offsetWidth - 8, m.px + 22)}px,${Math.max(8, m.py - 58)}px)`; key = ''; return; }
   if (!G.tool || paused() || !m.over && !drag) { tag.style.display = 'none'; if (key !== 'none') { key = 'none'; G.world.ghost(null); }
-    let up = null; if (!G.tool && m.over && !paused() && !pan && G.world.view !== 'out') { const h = G.world.hit(m.px, m.py); if (h?.kind === 'item' || h?.kind === 'out') up = h; if (h?.kind === 'agent' || h?.kind === 'litter' || h?.room && h.room.type !== 'stairs') cv.style.cursor = 'pointer'; } G.world.hover?.(up); return; }
+    let up = null; if (!G.tool && m.over && !paused() && !pan && G.world.view !== 'out') { const h = G.world.hit(m.px, m.py); if (h?.kind === 'item' || h?.kind === 'out') up = h; if (G.world.surprises.over(m.px, m.py) || h?.kind === 'agent' || h?.kind === 'litter' || h?.room && h.room.type !== 'stairs') cv.style.cursor = 'pointer'; } G.world.hover?.(up); return; }
   G.world.hover?.(null);
   const g = G.world.ground(m.px, m.py); if (!g) return;
   const T = G.tool, fine = ['wall', 'door', 'hang'].includes(T.tool) ? 4 : 2, k = [T.tool, T.key, Math.floor(g.wx * fine), Math.floor(g.wz * fine), drag?.x, drag?.z, drag?.list?.length, T.tool === 'erase' && !drag && touched(), L.s.money, G.world.view, G.rot].join() + '|';

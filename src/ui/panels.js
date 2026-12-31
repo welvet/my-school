@@ -1,6 +1,6 @@
 // The board: everything the school says hangs on it. Small it shows the task; it grows for the plan, hiring, a room, the evening.
 import { ROOMS, ITEMS, SUBJ, ACT, FOOD, WORKERS } from '../data.js';
-import { G, saved, aim, noDoor, showRoom, rem } from './game.js';
+import { G, saved, aim, noDoor, showRoom, roomBox, rem } from './game.js';
 import { el, put, btn, coins, num, icon, stars, mark, $ } from './dom.js';
 import { pic, who, adult, helper, art, planPic, DISH, subj, ACT_PIC } from './pictures.js';
 import { setup, asking } from './actions.js';
@@ -9,6 +9,7 @@ const L = G.L; let board, inner, hang, dusk, shot, was = null, size = '';
 export const initPanels = () => { dusk = el('dusk'); board = el('board'); board.innerHTML = '<div class="hold"><div class="in"></div></div><div class="hang"></div>'; inner = board.querySelector('.in'); hang = board.querySelector('.hang'); };
 const close = btn('close', 'round', icon.close), head = (t, more = '') => `<header><h2>${t}</h2><span class="room"></span>${more}${close}</header>`;
 const louds = (k, t, now) => `<h3>${t}</h3>${['Нет', 'Тихо', 'Средне', 'Громко'].map((q, i) => btn(k + ':' + i, 'tab ' + (now === i ? 'on' : ''), q)).join('')}`;
+const picture = day => `<div class="photo"><i class="magnet"></i><img src="${G.photo || ''}" alt=""><b>День ${day}</b></div>`;
 const leadTo = t => 'lead:' + (t.room ? 'room:' + t.room : t.cls ? 'plan:' + t.cls : t.point.join(':'));
 const prize = () => btn('reward', 'main big', 'Забрать' + coins(L.task().pay)), won = () => L.progress()?.done && G.had !== L.s.task ? prize() : '';
 // How far the task is: up to eight small squares, else a bar.
@@ -60,7 +61,7 @@ const sheets = {
     return { h: `<div class="mid"><span class="scene">${art(e.icon)}</span><h2>${e.text}</h2></div><div class="cards">${e.choices.map((c, i) => card('answer:' + i, 'wide ' + (c.ok ? '' : 'off'), art(c.icon), c.text, `<span class="count">${c.money ? (c.money > 0 ? '+ ' : '') + coins(Math.abs(c.money)) : 'даром'}</span>`)).join('')}</div>` };
   },
   warn() { const w = G.arg; return { h: `<div class="mid"><span class="scene">${art(w.icon)}</span><h2>${w.text}</h2></div><div class="mid">${btn('start_day', '', 'Всё равно начать')}</div>`, go: btn(leadTo(w), 'main big', 'Исправить') }; },
-  trophy: () => ({ h: `<div class="mid">${icon.cup}<h2>Школа готова</h2></div><div class="signs">${L.s.classes.map(c => `<span>${L.className(c)}${stars(L.stars(c))}</span>`).join('')}</div><p>День ${L.s.day}. Учатся ${L.kids()}</p>`, go: btn('close', 'main big', 'Играть дальше') }),
+  trophy: () => ({ h: `<div class="eve">${picture(L.s.day)}<div class="told"><div class="won">${icon.cup}<h2>Школа готова!</h2></div><div class="signs">${L.s.classes.map(c => `<span>${L.className(c)}${L.s.classes.length > 6 ? icon.star + L.stars(c) : stars(L.stars(c))}</span>`).join('')}</div><p>Детей в школе: ${L.kids()}</p></div></div>`, go: btn('close', 'main big', 'Играть дальше') }),
   // A photo of the school that day, how the classes are, the money, one advice.
   evening() {
     const e = G.arg, rows = [...e.rows], name = q => `<b class="name">${L.className(q.c)}</b>`, sum = (a, t) => `<div><b>${a}</b><span>${t}</span></div>`;
@@ -69,7 +70,7 @@ const sheets = {
     else { const best = [...rows].sort((a, b) => L.stars(b.c) - L.stars(a.c)), show = [...new Set([rows.find(q => q.more > 0), best.at(-1), best[0], ...best])].filter(Boolean).slice(0, 3), rest = rows.filter(q => !show.includes(q)); h = show.map(q => `<div class="cls small ${q.more > 0 ? 'up' : ''}">${line(q)}${why(q, 1)}</div>`).join('') + (rest.length ? `<div class="signs">${rest.map(q => `<span>${L.className(q.c)}${icon.star}${L.stars(q.c)}</span>`).join('')}</div>` : ''); }
     const step = L.nextStep(), tip = (L.advice?.() || [])[0], n = tip && /door|lessons/.test(tip.key) ? tip : step && !step.soon ? step : tip?.point?.[0] !== 'day' && tip || step, can = n?.point && !n.soon;
     const note = n ? `<${can ? 'button' : 'div'} class="note ${can ? '' : 'flat'}" ${can ? `data-do="${leadTo(n)}"` : ''}><span class="art">${art(n.icon)}</span><b>${n.key === 'lessons' ? 'Добавь уроки: ' + n.text.split(': ')[1] : n.text}</b>${can ? icon.right : ''}</${can ? 'button' : 'div'}>` : '';
-    return { h: `<div class="eve"><div class="photo"><i class="magnet"></i><img src="${G.photo || ''}" alt=""><b>День ${L.s.day - 1}</b></div><div class="told">${rows.length ? h : '<h2>Пока нет классов</h2>'}<div class="sums">${sum(num(e.state + e.bonus), 'дала коммуна')}${sum(num(e.pay + e.food), 'ушло')}${sum(coins(L.s.money), 'стало')}</div>${note}</div></div>`, go: btn('next', 'main big', 'Дальше') };
+    return { h: `<div class="eve">${picture(L.s.day - 1)}<div class="told">${rows.length ? h : '<h2>Пока нет классов</h2>'}<div class="sums">${sum(num(e.state + e.bonus), 'дала коммуна')}${sum(num(e.pay + e.food), 'ушло')}${sum(coins(L.s.money), 'стало')}</div>${note}</div></div>`, go: btn('next', 'main big', 'Дальше') };
   },
 };
 export function updatePanels() {
@@ -77,13 +78,19 @@ export function updatePanels() {
   const fresh = p !== was; if (fresh) { was = p; board.className = 'board p-' + p; size = ''; if (p === 'evening') { board.classList.add('later'); setTimeout(() => { board.classList.remove('later'); if (G.arg?.rows.some(q => q.more > 0)) play('star'); }, 750); } }
   dusk.classList.toggle('on', p === 'evening');
   const a = put(inner, h), b = put(hang, go); if (fresh) { inner.classList.remove('in2'); void inner.offsetWidth; inner.classList.add('in2'); }
-  fit(p, a || b || fresh); if (p === 'room' && G.seek) { G.seek = false; showRoom(L.s.rooms.find(r => r.id === G.arg)); }
+  fit(p, a || b || fresh); if (p === 'room' && G.seek) { G.seek = false; if (!where) showRoom(L.s.rooms.find(r => r.id === G.arg)); }
+}
+// The board of a room hangs where it leaves the room free: in the middle, on the right or on the left. '' = nowhere, the camera has to move.
+let where = '';
+function beside(w, h, x0, x1) {
+  const r = L.s.rooms.find(r => r.id === G.arg), b = r && G.world.view !== 'out' && roomBox(r), gap = rem(), low = $('.tray').offsetTop; if (!b || b.l < 0 || b.r > innerWidth || b.t < 0 || b.b > low + gap) return '';
+  return b.t > h + gap ? 'mid' : b.r + gap < x1 - w ? 'right' : x0 + w + gap < b.l ? 'left' : '';
 }
 // The board is as big as what is written on it. The task keeps clear of the purse and of the day.
 function fit(p, changed) {
-  const W = innerWidth, l = $('.stats')?.offsetWidth || 0, r = $('.right')?.offsetWidth || 0, sig = [W, innerHeight, l, r, inner.offsetWidth, inner.offsetHeight].join(); if (!changed && sig === size) return; size = sig;
-  const u = rem(), edge = 1.6 * u; let x0 = u, x1 = W - u; if (p === 'task') { x0 += l + u; x1 -= r + u; } inner.style.maxWidth = Math.min(x1 - x0 - edge, (p === 'task' ? 44 : 74) * u) + 'px';
-  const w = inner.offsetWidth + edge, h = inner.offsetHeight + .8 * u, c = Math.max(x0 + w / 2, Math.min(W / 2, x1 - w / 2)); board.style.cssText = `width:${w}px;height:${h}px;left:${c - w / 2}px`; G.top = h;
+  const W = innerWidth, l = $('.stats')?.offsetWidth || 0, r = $('.right')?.offsetWidth || 0, sig = [W, innerHeight, l, r, inner.offsetWidth, inner.offsetHeight].join(); if (!changed && !G.seek && sig === size) return; size = sig;
+  const u = rem(), edge = 1.6 * u; let x0 = u, x1 = W - u - (p === 'room' && L.s.stairs ? 5.6 * u : 0); if (p === 'task') { x0 += l + u; x1 -= r + u; } inner.style.maxWidth = Math.min(x1 - x0 - edge, (p === 'task' ? 44 : 74) * u) + 'px';
+  const w = inner.offsetWidth + edge, h = inner.offsetHeight + .8 * u, c = Math.max(x0 + w / 2, Math.min(W / 2, x1 - w / 2)); if (p !== 'room') where = ''; else if (G.seek) where = beside(w, h, x0, x1); const left = where === 'left' ? x0 : where === 'right' ? x1 - w : c - w / 2; board.style.cssText = `width:${w}px;height:${h}px;left:${left}px`; G.top = where === 'left' || where === 'right' ? u : h;
 }
 // A card flies from the shelf to its place in the plan and lands flat.
 export function fly(from, i) { requestAnimationFrame(() => { const e = board.querySelectorAll('.slot')[i]?.querySelector('.lesson'); if (!from || !e?.animate) return; const t = e.getBoundingClientRect(); e.animate([{ transform: `translate(${from.left + from.width / 2 - t.left - t.width / 2}px,${from.top + from.height / 2 - t.top - t.height / 2}px) scale(.7) rotate(-6deg)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' }); }); }

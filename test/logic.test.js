@@ -116,14 +116,14 @@ const DO = {
   'Укрась класс: 3 вещи': () => { if (!L.s.classes.length) open(1); const r = L.s.rooms.find(q => q.id === L.s.classes[0].room); for (const k in r.cells) for (const [dx, dz] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) if (!isDone()) { const [x, z] = k.split(',').map(Number); buy(() => L.addWallThing('poster', r.f, x + .5 + dx * .35, z + .5 + dz * .35)); } return isDone(); },
   'Построй учительскую': () => have('staff'), 'Сделай кабинет и найми директора': () => { L.hireWorker('rektor'); return have('rektor'); },
   'Поставь доску, стол и 4 парты': () => have('class'), 'Найми двух учителей': () => { while (L.s.teachers.length < 2) L.hire(L.s.cands[0].id); return true; },
-  'Нажми на класс. Открой 1A': () => open(1), 'План: 3 урока и игры': () => { if (!L.s.classes.length) open(1); plans(); return true; }, 'Начни первый день': () => { L.endDay(); return true; },
+  'Открой класс 1A': () => open(1), 'План: 3 урока и игры': () => { if (!L.s.classes.length) open(1); plans(); return true; }, 'Начни первый день': () => { L.endDay(); return true; },
   'Поставь 2 игры во дворе': () => until(() => out(L.s.out.some(o => o.t === 'swing') ? 'slide' : 'swing')), 'Построй остановку для автобуса': () => out('busstop'), 'Сделай туалет с раковиной': () => have('wc'),
   'Открой ещё один класс': () => until(open), 'Построй парковку для грузовика': () => out('truck'),
-  'Столовая, маленькая кухня и мойщик': () => { L.hireWorker('washer'); return have('canteen') && have('dish'); }, 'Найми уборщика и поставь урну': () => { L.hireWorker('cleaner'); return out('obin'); },
+  'Нужны столовая, кухня и мойщик': () => { L.hireWorker('washer'); return have('canteen') && have('dish'); }, 'Найми уборщика и поставь урну': () => { L.hireWorker('cleaner'); return out('obin'); },
   'Коммуна просит: 5 звёзд за учёбу': () => repair() && days(15, isDone), 'Построй лестницу': () => !!room('stairs'),
   'Построй второй этаж': () => upper(1),
   'Пусть будет 3 класса': () => until(open), 'Построй парковку для машин': () => out('cars'),
-  'Коммуна просит: настроение 5 звёзд': () => { repair(); L.s.food = 'pizza'; while (L.outs(o => OUT[o.t].play) < 4) if (!out('sandbox')) return false; for (let i = 0; i < 10; i++) out('flowers'); return days(15, isDone); },
+  'Подними радость до 5 звёзд': () => { repair(); L.s.food = 'pizza'; while (L.outs(o => OUT[o.t].play) < 4) if (!out('sandbox')) return false; for (let i = 0; i < 10; i++) out('flowers'); return days(15, isDone); },
   'Построй спортзал': () => have('gym'), 'Открой класс 5A': () => open(5), 'Большая кухня и повар': () => { L.hireWorker('cook'); return have('kitchen'); }, 'Коммуна просит: 2 чистых дня': () => { L.s.litter = []; return days(3, isDone); },
   'Построй кабинет музыки': () => have('music'), 'Построй мастерскую': () => have('work'), 'Построй стадион': () => out('stadium'), 'Пусть учатся 50 детей': () => until(open),
   'Коммуна просит: всем 4 звезды': () => repair() && days(20, isDone), 'Открой класс 9A': () => open(9),
@@ -305,7 +305,7 @@ test('the evening: what is new, and a true way to the next star', () => {
 test('an old save keeps its fountain', () => { const v = JSON.parse(fs.readFileSync(new URL('./v1-save.json', import.meta.url), 'utf8')); v.out = v.out.filter(o => o.t !== 'fountain' && !(o.x < 4 && o.z >= 13 && o.z < 18)); v.out.push({ id: v.id++, t: 'fountain', x: 0, z: 14 }); L.load(v); const o = L.s.out.find(o => o.t === 'fountain'); assert.deepEqual([L.dims('fountain'), OUT.fountain.solid, OUT.fountain.cost], [[3, 3], 1, 400]); assert.equal(L.thingAt(0, 1, 15), o); assert.equal(-L.erasePlan(0, 1, 15).cost, 400); legal(); });
 test('an old save keeps looking and working as it did', () => {
   L.load(JSON.parse(fs.readFileSync(new URL('./v1-save.json', import.meta.url), 'utf8'))); assert.equal(L.s.v, 2); legal(); for (const r of L.s.rooms) assert.ok(L.linked(r) && L.furnished(r), r.type); assert.ok(L.s.wall.some(w => w.t === 'window'));
-  assert.equal(L.task().text, 'Коммуна просит: настроение 5 звёзд'); assert.equal(L.s.classes.length, 3); const m = L.s.money; L.endDay(); assert.ok(L.s.money > m); L.load(JSON.parse(JSON.stringify(L.s))); solve(); while (L.claim() && L.task()) solve(); assert.equal(L.s.task, TASKS.length);
+  assert.equal(L.task().text, 'Подними радость до 5 звёзд'); assert.equal(L.s.classes.length, 3); const m = L.s.money; L.endDay(); assert.ok(L.s.money > m); L.load(JSON.parse(JSON.stringify(L.s))); solve(); while (L.claim() && L.task()) solve(); assert.equal(L.s.task, TASKS.length);
 });
 test('refusals say where; the finger finds good places', () => {
   school({ all: true }); const r = build('class', 0, 8, 6, 5, 6);
@@ -321,4 +321,8 @@ test('texts are short', () => {
   TASKS.forEach(t => max(t.text, 6)); for (const o of [ROOMS, ITEMS, OUT, SUBJ, ACT, FOOD, WORKERS]) for (const k in o) { max(o[k].name, 2); if (o[k].about) max(o[k].about, 8); }
   EVENTS.forEach(e => { max(e.text, 5); e.choices.forEach(c => { max(c.text, 2); max(c.after, 5); }); });
   const src = fs.readFileSync(new URL('../src/logic.js', import.meta.url), 'utf8'); for (const [, t] of src.matchAll(/['`]([^'`\n]*[а-яё][^'`\n]*)['`]/gi)) max(t, 5);
+});
+
+test('a save remembers its task by an older text', () => {
+  for (const t of TASKS.filter(t => t.was)) { L.load(L.newState()); const s = JSON.parse(JSON.stringify(L.s)); s.task = 3; s.at = t.was; L.load(s); assert.equal(L.task().text, t.text); assert.equal(L.s.at, t.text); }
 });
