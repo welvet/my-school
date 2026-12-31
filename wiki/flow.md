@@ -51,6 +51,8 @@ Each can be checked by a test or by reading one file.
 7. **On the shelf stands what you can take, on the board is where it goes.** «План» already works so; «Дети» works the same. «Взрослые» stays as it is: candidates need large cards.
 8. **Back is always one step towards the school:** draft, then hand, then shelf or board, then nothing. Escape, right click, arrow and cross all do this. Back never leads into another menu.
 
+- **The view** is pulled with the middle button, or moved with the arrows and WASD, in every situation and with anything in the hand. It never does anything else.
+
 ## 3. The new map
 
 ```mermaid

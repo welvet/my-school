@@ -9,7 +9,7 @@ import { act, toast, hush, sure, again, fix } from './actions.js';
 import * as D from './draft.js';
 // Everything of the yard is put here, a path cell by cell too.
 const putOut = (k, p) => done(L.addOut(k, p.x, p.z, p.rot), 'put');
-let cv, tag, hand, turner, m = { px: 0, py: 0, over: false }, drag = null, pan = null, plan = null, key = '', keys = new Set(), idle = 0, shake = -9, painted = '', rest = null, quiet = '', carry = null, press = null, grips = [], soundAt = 0;
+let cv, tag, hand, turner, m = { px: 0, py: 0, over: false }, drag = null, pan = null, plan = null, key = '', keys = new Set(), idle = 0, shake = -9, painted = '', rest = null, quiet = '', carry = null, press = null, mid = null, grips = [], soundAt = 0;
 const L = G.L;
 
 const oops = () => { G.oops = performance.now() + 9000; G.sim.sync(); }; // a lot went away at once: Undo blinks
@@ -69,7 +69,7 @@ function inFront(x, z, w, d) {
   let up = z; for (let a = x; a < x + w; a++) for (const b of backs[a] || []) if (b >= z + d && !backs[a].has(b - 1)) up = Math.min(up, b - 2 - d); return Math.max(0, up < z - 2 ? z : up);
 }
 let k0 = -1, backs = {};
-export const busy = () => !!(G.tool || G.draft || G.tray || G.panel || carry || drag || press || pan);
+export const busy = () => !!(G.tool || G.draft || G.tray || G.panel || carry || drag || press || pan || mid);
 function makePlan(g) {
   const { tool, key: k } = G.tool, f = floorNow();
   if (tool === 'wall') return L.wallPlan(f, g.wx, g.wz);
@@ -125,7 +125,7 @@ function follow() { // the draft is where the mouse is, at once
   else if (press.pulled || (g.x !== press.a.x || g.z !== press.a.z) && Math.hypot(m.px - press.x0, m.py - press.y0) > 8) { press.pulled = true; const at = g.x + ',' + g.z; if (press.at !== at && G.tool.key !== 'stairs') setDraft(D.pull(typeOf(G.tool), floorNow(), press.a, g)); else if (press.at !== at) { const c = D.click('stairs', floorNow(), g.x, g.z); if (c.plan) setDraft(c); } press.at = at; }
 }
 // A corner under the board cannot be taken: the camera goes up a little.
-const wholeDraft = () => { const d = G.draft; if (d && !press && !G.world.moving && cornerAt(-1, -1).py < (G.top || 0) + 26) showSpot(d.x + d.w / 2, d.z + d.h / 2, d.w, d.h); };
+const wholeDraft = () => { const d = G.draft; if (d && !press && !mid && !G.world.moving && cornerAt(-1, -1).py < (G.top || 0) + 26) showSpot(d.x + d.w / 2, d.z + d.h / 2, d.w, d.h); };
 function letDraft() { // the mouse goes up: the draft stays
   follow(); const p = press; press = null; setTimeout(wholeDraft, 150); if (p.what !== 'new' || p.pulled) return;
   const d = D.click(typeOf(G.tool), floorNow(), p.a.x, p.a.z); if (d.plan) setDraft(d); else if (!p.was) { play('no'); toast(d.msg); }
@@ -165,24 +165,42 @@ function letGo(ok) { // over a bad place the thing stays in the hand; the next c
 // The entrance was carried aside: back to the floor that was being drawn.
 function goOn() { const e = G.move, d = e && L.s.doors.find(q => q.id === e.id); if (!d || d.x === e.x && d.z === e.z && d.dx === e.dx && d.dz === e.dz) return; G.move = null; G.tray = 'build'; G.group = G.page = G.sel = null; pickTool('floor', 'floor'); setDraft(D.ask({ ...e.draft })); }
 
+// The middle button drags the view and does nothing else. What the left hand holds waits for it, and goes on from the mouse afterwards.
+const held = () => [[pan, 'x0', 'y0'], [press, 'x0', 'y0'], [drag?.at, 'px', 'py']].filter(([o, x]) => o?.[x] != null);
+const onScreen = g => G.world.toScreen(g.wx, floorNow() * 2.2, g.wz);
+function takeView() { mid = { px: m.px, py: m.py, on: held().map(([o, x, y]) => { const g = G.world.ground(o[x], o[y]), q = onScreen(g); return { o, x, y, g, dx: o[x] - q.px, dy: o[y] - q.py }; }) }; }
+function pullView() {
+  if (!mid.moved && Math.hypot(m.px - mid.px, m.py - mid.py) < 4) return; mid.moved = true; moved();
+  const a = G.world.ground(mid.px, mid.py), b = G.world.ground(m.px, m.py); G.world.pan(a.wx - b.wx, a.wz - b.wz); mid.px = m.px; mid.py = m.py;
+}
+function leaveView() {
+  const { moved: far, on } = mid; mid = null; key = ''; idle = 0; if (pan) { pan.px = m.px; pan.py = m.py; } if (!far || !(pan || press || drag || carry)) return;
+  G.world.jump(); for (const { o, x, y, g, dx, dy } of on) { const q = onScreen(g); o[x] = q.px + dx; o[y] = q.py + dy; } // the camera stands still at once, and a press stays on the ground where it was made
+}
 export function initTools(canvas) {
   cv = canvas; tag = el('tag'); hand = el('hand'); hand.innerHTML = icon.hand; turner = el('turner');
   const at = e => { m.px = e.clientX; m.py = e.clientY; m.over = e.target === cv; };
+  addEventListener('mousedown', e => {
+    if (e.button !== 1) return mid && (e.preventDefault(), e.stopImmediatePropagation()); if (!e.target.closest?.('#view,.mark,.turner')) return;
+    e.preventDefault(); /* no scrolling circle */ at(e); if (G.started) takeView();
+  }, true);
+  addEventListener('auxclick', e => e.button === 1 && e.preventDefault());
   addEventListener('mousemove', e => {
-    at(e); if (drag?.list) rub(); if (!pan) return; const far = Math.hypot(e.clientX - pan.x0, e.clientY - pan.y0) > (pan.sick ? 16 : 6); if (!pan.moved && !G.tool && !pan.sign && far && lift(e)) return; // a press on something broken may tremble
+    at(e); if (mid) { if (e.buttons & 4) return pullView(); leaveView(); } if (drag?.list) rub(); if (!pan) return; const far = Math.hypot(e.clientX - pan.x0, e.clientY - pan.y0) > (pan.sick ? 16 : 6); if (!pan.moved && !G.tool && !pan.sign && far && lift(e)) return; // a press on something broken may tremble
     const a = G.world.ground(pan.px, pan.py), b = G.world.ground(e.clientX, e.clientY); if (far) pan.moved = true;
     if (a && b && pan.moved) moved(), G.world.pan(a.wx - b.wx, a.wz - b.wz); pan.px = e.clientX; pan.py = e.clientY;
   });
   // A mark above a room lets a drag through to what is under it; a plain click still presses the mark.
   addEventListener('mousedown', e => { if (!e.button && !G.tool && e.target.closest?.('.mark')) { at(e); pan = { px: m.px, py: m.py, x0: m.px, y0: m.py }; } });
   cv.addEventListener('mousedown', e => {
-    at(e); if (e.button === 0 && again(e)) return; if (paused()) { if (G.started) act.back(); return; } if (carry && !e.button) return; if (e.button === 2) return carry ? letGo(false) : cancelPull() ? 0 : drag ? (drag = null, key = '') : act.back();
+    if (e.button === 1) return; at(e); if (e.button === 0 && again(e)) return; if (paused()) { if (G.started) act.back(); return; } if (carry && !e.button) return; if (e.button === 2) return carry ? letGo(false) : cancelPull() ? 0 : drag ? (drag = null, key = '') : act.back();
     if (e.button) return; const g = G.world.ground(m.px, m.py), ill = sick(); if (ill && G.tool) { drag = null; return fix(ill.id); }
     if (!G.tool) return pan = { px: m.px, py: m.py, x0: m.px, y0: m.py, sick: ill?.id, sign: ill?.sign }; if (!g) return; if (drawn(G.tool)) return takeUp(g);
     const erase = G.tool.tool === 'erase'; if (erase && rest && performance.now() < rest.t && Math.hypot(m.px - rest.px, m.py - rest.py) < 14) return; // a second click in the same place would take what lies behind
     drag = { x: g.x, z: g.z }; if (!erase && G.tool.key !== 'path') { quiet = ''; drag.at = { px: m.px, py: m.py, g, plan: makePlan(g) }; } if (erase) { drag.list = []; rub(); } hush(); key = ''; painted = '';
   });
   addEventListener('mouseup', e => {
+    if (mid) { at(e); if (e.button === 1) leaveView(); else if (!e.button) { pan = press = drag = null; key = ''; } return; } // the left button let go meanwhile: nothing is built, what is carried stays in the hand
     if (e.button) return; at(e); if (carry) return letGo(m.over); if (press) return letDraft();
     if (pan) { const p = pan; pan = null; if (!p.moved && p.sick != null) return fix(p.sick); if (!p.moved && m.over && !drawn(G.tool)) look(); return; }
     if (!drag || !G.tool) return; const g = G.world.ground(m.px, m.py);
@@ -201,7 +219,7 @@ export function initTools(canvas) {
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && G.sim.clock.on && !paused()) act.pause(); return; }
     if (/^(Arrow|Key[WASD]$)/.test(e.code)) { e.preventDefault(); keys.add(e.code); }
   });
-  addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); letGo(false); cancelPull(); drag = pan = null; });
+  addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (mid) leaveView(); letGo(false); cancelPull(); drag = pan = null; });
 }
 // The eraser takes along what the mouse touches. The first thing says of which kind.
 function rub() {
@@ -302,8 +320,9 @@ function showHand(dt) {
 }
 
 export function updateTools(dt) {
-  drawRing(); document.body.classList.toggle('drawing', !!drag || !!press); document.body.classList.toggle('carrying', !!carry || !!pan?.moved); const v = 15 * dt, on = (...c) => c.some(k => keys.has(k)), dx = on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'), dz = on('ArrowDown', 'KeyS') - on('ArrowUp', 'KeyW');
+  drawRing(); document.body.classList.toggle('drawing', !!drag || !!press); document.body.classList.toggle('carrying', !!carry || !!pan?.moved || !!mid?.moved); document.body.classList.toggle('panning', !!mid); const v = 15 * dt, on = (...c) => c.some(k => keys.has(k)), dx = on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'), dz = on('ArrowDown', 'KeyS') - on('ArrowUp', 'KeyW');
   if ((dx || dz) && G.started) moved(), G.world.pan(dx * v, dz * v);
+  if (mid) { hand.style.display = tag.style.display = 'none'; if (copy) copy.style.display = 'none'; drawTurner(); drawGrips(!!G.draft && G.world.view !== 'out'); return; }
   showHand(dt); drawTurner(); shake -= dt; cv.style.cursor = G.tool ? 'crosshair' : pan?.moved ? 'grabbing' : 'default';
   if (carry) { const p = carryPlan(); cv.style.cursor = 'grabbing'; hand.style.display = 'none'; G.world.ghost({ tool: 'move', key: carry.t.t || 'door', id: carry.t.id, plan: p, f: carry.t.f || 0 });
     tag.style.display = p.ok || !p.msg ? 'none' : 'flex'; tag.classList.add('bad'); put(tag, `<b>${p.msg || ''}</b>`); tag.style.transform = `translate(${Math.min(innerWidth - tag.offsetWidth - 8, m.px + 22)}px,${Math.max(8, m.py - 58)}px)`; key = ''; return; }

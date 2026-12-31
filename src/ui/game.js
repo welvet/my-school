@@ -40,7 +40,7 @@ export function showSchool(least = 26, lost) {
   G.lift = null; const e = frame(q, least); lookAt(e.x, e.z, e.d);
 }
 // The child moved the camera: it stays there. What the interface moves is only for the moment: afterwards the camera goes back to the child's own place, or to the school.
-export const moved = () => { G.lift = null; G.own = true; };
+export const moved = () => { G.lift = null; G.own = true; G.aimed = false; };
 // Where the camera looks: the point of the screen's middle on two heights gives the slope, and so the point on the floor.
 function camera() {
   const W = innerWidth / 2, H = innerHeight / 2, at = G.world.toScreen, near = G.world.ground(W, H).wz, on = y => { let a = near - 8, b = near + 8; for (let i = 0; i < 30; i++) { const z = (a + b) / 2; at(0, y, z).py < H ? a = z : b = z; } return a; };
