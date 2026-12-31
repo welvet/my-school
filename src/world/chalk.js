@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as L from '../logic.js';
 import { drawing, W, H } from '../chalk.js';
-import { TURN } from './hang.js';
+import { TURN } from './hang.js'; import { ail } from './broken.js';
 import { FH, TOP, stand } from './building.js';
 import { BOARD } from '../art/models.js';                    // where the green is, just in front of it
 const INK = { w: '#fbf7ec', y: '#f6d982', r: '#f9bfb2', g: '#c2e4ac', b: '#b8dcf2' };
@@ -30,7 +30,7 @@ export function createBoards(scene) {
       const now = new Set();
       if (view !== 'out' && boards?.size) for (const i of L.s.items) if (i.t === 'board' && i.f === view && i.id !== lifted) {
         const B = boards.get(L.roomAt(i.f, i.x, i.z)?.id); if (!B) continue; now.add(i.id); let m = live.get(i.id); if (!m) { m = spare.pop() || sheet(); m.visible = true; live.set(i.id, m); }
-        const [x, z] = stand(i), u = m.userData, s = sign(B); m.position.set(x, i.f * FH + TOP + .01, z); m.rotation.y = (i.rot || 0) * TURN;
+        const [x, z] = stand(i), u = m.userData, s = sign(B); m.position.set(x, i.f * FH + TOP + .01, z); m.rotation.set(0, (i.rot || 0) * TURN, 0); m.scale.setScalar(1); const s0 = ail.of(i.id); if (s0) m.applyMatrix4(s0.A);
         if (u.sig !== s) { u.sig = s; paint(u.g, B); u.t.needsUpdate = true; this.painted++; }
       }
       for (const [id, m] of live) if (!now.has(id)) { m.visible = false; live.delete(id); spare.push(m); }

@@ -114,7 +114,7 @@ test('building, erasing and firing in the middle of the day, 12 random days', ()
       else if (k === 17) { const p = L.s.rooms[R(0, L.s.rooms.length)]; if (p) L.shrinkRoom(p.id, p.x + R(0, p.w), p.z + R(0, p.h), 1, 2); } else if (k === 18) { const p = L.s.rooms[R(0, L.s.rooms.length)]; if (p) L.addRoom(p.type, p.f, p.x + R(-1, p.w), p.z + R(-1, p.h), 2, 2); }
       else if (k === 19) { const p = L.s.rooms.find(p => !L.linked(p)); if (p) giveDoor(p); const q = L.readyRooms('class').find(p => !L.classOf(p)); if (q) L.openClass(q, R(1, 4)); }
       else L.s.classes.forEach(autoPlan);
-      if (r() < .1) { const a = sim.agents[R(0, sim.agents.length)]; if (a) sim.hop(a.id); } if (n % 2) { const q = seeded(edits); if (q() < .15) sim.lure(q() * 44, q() * 36, 5 + q() * 9, 8); if (q() < .2) sim.lookAt(q() * 44, q() * 36, 2); } sim.step(0); for (const a of sim.agents) if (a.f === undefined) assert.fail();
+      if (n % 3 && seeded(edits + 77)() < .2) { const l = breakable().filter(o => !L.isBroken(o)), o = l[Math.floor(seeded(edits + 78)() * l.length)]; if (o && L.broken().length < 3) { snapIt(o); if (edits % 2) L.callFix(o.id); } } if (r() < .1) { const a = sim.agents[R(0, sim.agents.length)]; if (a) sim.hop(a.id); } if (n % 2) { const q = seeded(edits); if (q() < .15) sim.lure(q() * 44, q() * 36, 5 + q() * 9, 8); if (q() < .2) sim.lookAt(q() * 44, q() * 36, 2); } sim.step(0); for (const a of sim.agents) if (a.f === undefined) assert.fail();
     } }); jumps += w.jumps; assert.deepEqual(w.bad.slice(0, 9), [], 'day ' + n);
     // the same battered school, saved and loaded at some minute of the next day
     L.load(JSON.parse(JSON.stringify(L.s))); L.s.today = [null, 'snow', 'moose'][n % 3]; const min = 450 + r() * 395, two = createSim({ rnd: sown(n + 9000) }), v = watcher(two); two.on('bell', b => assert.ok(480 + b.slot * 60 >= min - 1)); two.step(.03);
@@ -167,19 +167,20 @@ test('clean hands before lunch: wash, food, table; nobody goes hungry because of
 test('pressed at every step: everybody still gets where they were going, in the normal time', () => {
   // seconds each way takes, by its kind: from setting off to being there
   const ways = press => {
-    const T = {}, sum = { kids: 0, ate: 0, wc: 0, lunch: 0, stops: 0 }; for (const n of [1, 2, 3]) {
-      school({ classes: 4 }); for (const c of L.s.classes) if (n === 2) c.plan[1] = { k: 'free' }; const sim = createSim({ rnd: sown(200 + n) }), w = watcher(sim), on = new Map(), ate = new Set(), dt = 1 / 30; let ended = null; sim.on('dayEnd', () => ended = { ...sim.washed });
+    const T = {}, sum = { kids: 0, ate: 0, wc: 0, lunch: 0, stops: 0, t: 0, m: 0 }; for (const n of [1, 2, 3]) {
+      school({ classes: 4 }); for (const c of L.s.classes) if (n === 2) c.plan[1] = { k: 'free' }; const sim = createSim({ rnd: sown(200 + n) }), w = watcher(sim), on = new Map(), ate = new Set(), dt = 1 / 30, last = new Map(); let ended = null; sim.on('dayEnd', () => ended = { ...sim.washed });
       const there = (a, k, yes) => { const key = a.id + k; if (yes) { if (on.has(key)) { (T[k] ||= []).push(on.get(key)); on.delete(key); } } else on.set(key, (on.get(key) || 0) + dt); };
       day(sim, { w, each: () => { if (press) for (const a of sim.agents) sim.hop(a.id); const { slot } = sim.clock; for (const a of sim.agents) if (!a.hidden) {
         const goal = a.wait?.goal; if (goal && a.over && !a.over.go && !a.on) sum.stops++;
         if (a.kind === 'teacher' && a.say === 'teach') there(a, 'teacher', !goal && a.cell !== undefined); if (a.kind !== 'kid') continue; const k = a.c.plan[a.early ?? slot]?.k;
-        if (a.say === 'wc') there(a, 'toilet', a.covered); if (a.say === 'hands') there(a, 'washing', a.anim === 'wash'); if (k === 'lunch' && slot >= 0) { const eats = a.sit && a.place?.thing.t === 'table'; if (!ate.has(a.id)) there(a, 'food', eats); if (eats) ate.add(a.id); } if (k === 'lesson' && a.say === 'lesson' && goal) there(a, 'lesson', false); else if (a.say === 'lesson' && a.sit) there(a, 'lesson', true); if (slot === 6) there(a, 'home', false);
+        if (a.say === 'wc') { there(a, 'toilet', a.covered); const was = last.get(a.id); if (goal && was) { sum.t += dt; sum.m += Math.hypot(a.x - was[0], a.z - was[1]); } last.set(a.id, goal ? [a.x, a.z] : null); } else last.delete(a.id); if (a.say === 'hands') there(a, 'washing', a.anim === 'wash'); if (k === 'lunch' && slot >= 0) { const eats = a.sit && a.place?.thing.t === 'table'; if (!ate.has(a.id)) there(a, 'food', eats); if (eats) ate.add(a.id); } if (k === 'lesson' && a.say === 'lesson' && goal) there(a, 'lesson', false); else if (a.say === 'lesson' && a.sit) there(a, 'lesson', true); if (slot === 6) there(a, 'home', false);
       } } });
       for (const [k, v] of on) if (/home$/.test(k)) (T.home ||= []).push(v); assert.deepEqual(w.bad.slice(0, 5), []); sum.kids += L.kids(); sum.ate += ate.size; sum.wc += ended.wc; sum.lunch += ended.lunch;
     } return { sum, mean: Object.fromEntries(Object.entries(T).map(([k, l]) => [k, l.reduce((a, b) => a + b, 0) / l.length])) };
   }, calm = ways(false), wild = ways(true), show = q => Object.entries(q.mean).map(([k, v]) => k + ' ' + v.toFixed(1)).join(', ');
   console.log('ways in seconds:', show(calm), JSON.stringify(calm.sum), '| pressed:', show(wild), JSON.stringify(wild.sum)); assert.equal(wild.sum.stops, 0, 'stopped while walking'); assert.equal(wild.sum.ate, wild.sum.kids); assert.ok(wild.sum.wc > 0); assert.ok(wild.sum.lunch > calm.sum.lunch * .85);
-  for (const k of ['toilet', 'washing', 'food', 'lesson', 'teacher', 'home']) assert.ok(wild.mean[k] < calm.mean[k] * 1.25 + .5, `${k}: ${calm.mean[k]} pressed ${wild.mean[k]}`);
+  assert.ok(wild.sum.t / wild.sum.m < calm.sum.t / calm.sum.m * 1.1, `to the toilet, seconds a metre: ${calm.sum.t / calm.sum.m} pressed ${wild.sum.t / wild.sum.m}`); // the whole time hangs on how long the line was: some thirty visits only
+  for (const k of ['washing', 'food', 'lesson', 'teacher', 'home']) assert.ok(wild.mean[k] < calm.mean[k] * 1.25 + .5, `${k}: ${calm.mean[k]} pressed ${wild.mean[k]}`);
 });
 test('an old canteen without a basin: lunch as ever, a free sink on the way will do', () => {
   let sinks = 0; for (const seed of [1, 2, 3]) { const q = lunchDay({ kids: 24, basins: 0, seed }); assert.deepEqual(q.order, []); assert.deepEqual(q.bad, []); assert.equal(q.ate, 1); assert.ok(q.full > .94); assert.equal(q.count, q.washed.size); sinks += q.washed.size; } console.log('washed at a sink', sinks, 'of 72');
@@ -382,4 +383,57 @@ test('toilet: erased, undone and loaded in the middle of a visit', () => {
       w.look(); } });
     assert.deepEqual([...w.bad], [], 'day ' + n); assert.ok(cut, 'cut short'); assert.ok(w.was.size === 0);
   }
+});
+
+/* ---------- things that break, and the caretaker ---------- */
+import { BREAKS } from '../src/data.js';
+const snapIt = (o, more = {}) => { L.s.mend.now.push({ id: o.id, t: o.t, day: L.s.day, min: L.s.min, ...more }); return o.id; };
+const breakable = () => [...L.s.items, ...L.s.wall, ...L.s.out].filter(o => BREAKS[o.t]);
+// Watches one or more days: how a repair goes, and that nothing hangs. No reading of the inside of a job.
+function mends(sim) {
+  const fed = new Set(), bad = new Set(), n = { broke: 0, mended: 0, claps: 0, watch: 0, most: 0, coins: 0 }, at = new Map(), took = [], start = new Map(); let now = 0;
+  sim.on('broke', e => { n.broke++; start.set(e.id, now); if (!e.kind || !e.how) bad.add('event'); }); sim.on('mended', e => { n.mended++; n.coins += e.coins; took.push(now - (start.get(e.id) ?? now)); if (L.isBroken(e.id)) bad.add('still broken'); const t = at.get(e.by); if (!(t >= 3.8)) bad.add('too short ' + t); });
+  return { bad, n, took, look(dt) {
+    now += dt; const jobs = new Set(); let w = 0; for (const a of sim.agents) {
+      if (a.kind !== 'worker' || a.ref.role !== 'cleaner') { if (a.kind !== 'kid') continue; const k = a.c.plan[a.early ?? sim.clock.slot]?.k; if (k !== 'lunch') fed.delete(a.id); else if (a.anim === 'eat') fed.add(a.id); if (a.say === 'watch') { w++; n.watch++; if (a.anim === 'clap') n.claps++; if (k === 'lesson' || k === 'lunch' && !fed.has(a.id)) bad.add('watches instead of ' + k); } continue; }
+      if (a.anim === 'repair') { at.set(a.id, (at.get(a.id) || 0) + dt); const b = L.broken().find(b => b.id === a.job4); if (b) { if (a.f !== b.f) bad.add('wrong storey'); if (Math.hypot(b.it.x + .5 - a.x, b.it.z + .5 - a.z) > 4.6) bad.add('far from ' + b.t); if (a.fix?.y !== b.y || a.fix.tool !== b.tool) bad.add('fix ' + b.t); if (a.hand !== 'toolbox') bad.add('no toolbox'); if (jobs.has(b.id)) bad.add('two at one thing'); jobs.add(b.id); } } else if (a.anim !== 'fixed') at.set(a.id, 0);
+      if (!a.job4 && (a.hand === 'toolbox' || a.fix)) bad.add('toolbox in hand without a job'); if (a.say === 'fix' && a.still > 2.4) bad.add('stuck');
+    } n.most = Math.max(n.most, w);
+  } };
+}
+test('things break in the day and the caretaker comes; the day goes on as ever', () => {
+  const all = { broke: 0, mended: 0, watch: 0, claps: 0 }, slow = []; for (const seed of [1, 2, 3]) {
+    school({ classes: 6 }); L.s.mend.from = 0; const sim = createSim({ rnd: sown(300 + seed) }), m = mends(sim), w = watcher(sim);
+    for (let d = 0; d < 4; d++) { const ate = new Set(); day(sim, { w, each: () => { m.look(1 / 30); for (const a of sim.agents) if (a.kind === 'kid' && a.sit && a.place?.thing.t === 'table') ate.add(a.id); } }); assert.equal(ate.size, L.kids(), 'all have eaten'); }
+    assert.deepEqual([...m.bad], []); assert.deepEqual(w.bad.slice(0, 5), []); assert.ok(m.n.mended >= m.n.broke - 1); for (const k in all) all[k] += m.n[k]; slow.push(...m.took); assert.ok(m.n.most <= 6);
+  } console.log('broken', all.broke, 'mended', all.mended, 'seconds until whole', (slow.reduce((a, b) => a + b, 0) / slow.length).toFixed(1), 'most', Math.max(...slow).toFixed(1)); assert.ok(all.broke > 6);
+});
+test('every kind of thing is mended: on walls, in the yard, upstairs, in a full classroom', () => {
+  school({ classes: 6, tiny: 1 }); for (const k in BREAKS) if (!breakable().some(o => o.t === k)) { let r; for (let i = 0; i < 900 && !r?.ok; i++) { const X = (i * 7) % 43, Z = (i * 3) % 29, f = i % 2; for (const put of [() => L.addWallThing(k, f, X + .5 + [0, .4, 0, -.4][i % 4], Z + .5 + [.4, 0, -.4, 0][i % 4]), () => L.addItem(k, f, X, Z, i % 4), () => L.addOut(k, X, Z, i % 4)]) if (!r?.ok) try { r = put(); } catch { /* another sort of thing */ } } }
+  L.s.mend.from = 1e9; const sim = createSim({ rnd: sown(320) }), m = mends(sim), w = watcher(sim), kinds = [...new Set(breakable().map(o => o.t))], upstairs = breakable().filter(o => o.f), todo = [...kinds.map(k => breakable().find(o => o.t === k)), ...upstairs.slice(0, 5)], none = Object.keys(BREAKS).filter(k => !kinds.includes(k)); let i = 0, left = 0;
+  for (let d = 0; d < 6 && (i < todo.length || L.broken().length); d++) day(sim, { w, each: () => { m.look(1 / 30); if (sim.clock.slot >= 0 && sim.clock.slot < 6 && !L.broken().length && i < todo.length) snapIt(todo[i++]); } }); left = L.broken().map(b => b.t);
+  console.log('mended kinds', kinds.length, 'not placed:', none.join(' '), 'longest', Math.max(...m.took).toFixed(1)); assert.deepEqual(left, []); assert.deepEqual([...m.bad], []); assert.deepEqual(w.bad.slice(0, 5), []); assert.equal(m.n.mended, todo.length); assert.ok(Math.max(...m.took) < 75); assert.ok(m.n.claps > 0, 'somebody claps');
+});
+test('called: he comes at once and running, two never go to the same thing', () => {
+  for (const seed of [1, 2, 3]) {
+    school({ classes: 4 }); helper('cleaner'); L.s.mend.from = 1e9; const sim = createSim({ rnd: sown(330 + seed) }), m = mends(sim); let id = 0, t = 0, ran = 0, went = 0, coins = 0, second = 0; sim.on('mended', e => { if (e.id === id) { coins = e.coins; went = t; } });
+    day(sim, { each: () => { m.look(1 / 30); if (sim.clock.slot === 1 && !id) { const [x, y] = [breakable().find(o => o.t === 'swing'), breakable().find(o => o.t === 'desk' && o.f === 0)]; id = snapIt(x); second = snapIt(y); assert.ok(L.callFix(id).ok); } if (id && !went) { t += 1 / 30; for (const a of sim.agents) if (a.job4 === id && a.anim === 'run') ran++; } } });
+    assert.ok(went && went < 30, 'came after ' + went); assert.ok(ran > 5); assert.equal(coins, 5); assert.ok(!L.isBroken(second)); assert.deepEqual([...m.bad], []);
+  }
+});
+test('a repair cut short: sold, moved, undone, loaded, evening, sent home', () => {
+  for (const what of ['sell', 'undo', 'move', 'load', 'evening', 'go', 'wall']) for (const when of ['way', 'work']) {
+    school({ classes: 4 }); L.s.mend.from = 1e9; let sim = createSim({ rnd: sown(340) }), m = mends(sim); const o = breakable().find(o => o.t === (what === 'wall' ? 'board' : 'swing')), late = what === 'evening', at = what + ' ' + when; let id = 0, cut = false, end = false; const run = s => { for (let i = 0; i < s * 30; i++) { sim.step(1 / 30); m.look(1 / 30); } }; sim.on('dayEnd', () => end = true);
+    sim.startDay({ min: late ? 838 : 560 }); run(2); id = snapIt(o); if (when === 'way' && late) L.callFix(id);
+    for (let i = 0; i < 90 * 30 && !cut; i++) { sim.step(1 / 30); m.look(1 / 30); const a = sim.agents.find(a => a.job4 === id); if (!a || when === 'work' && a.anim !== 'repair') continue; cut = true;
+      if (what === 'sell' || what === 'wall') ok(L.erase(o.f || 0, o.x, o.z)); if (what === 'undo') { ok(L.erase(0, o.x, o.z)); L.undo(); } if (what === 'move') { let r; for (let k = 0; k < 400 && !r?.ok; k++) r = L.moveThing(id, 0, k * 7 % 40, 18 + k % 9); ok(r); } if (what === 'load') { L.load(JSON.parse(JSON.stringify(L.s))); assert.ok(L.isBroken(id)); sim.sync(); sim.startDay({ min: 600 }); assert.ok(L.isBroken(id), 'the way back mends nothing'); } if (what === 'go') { const w = L.s.workers.find(w => w.role === 'cleaner'); L.s.workers = L.s.workers.filter(q => q !== w); helper('cleaner'); } }
+    assert.ok(cut, at); run(80); if (what !== 'sell' && what !== 'wall' && what !== 'undo') assert.ok(!L.isBroken(id), at + ' stays broken'); assert.deepEqual([...m.bad].join(), '', at); for (const a of sim.agents) if (a.kind === 'worker') assert.ok(!a.job4 && !a.fix && a.hand !== 'toolbox' && a.anim !== 'repair', at + ' hangs: ' + a.say);
+  }
+});
+test('a broken thing is left alone while another is free, and used when there is no other', () => {
+  const clean = []; for (const broken of [false, true]) {
+    school({ classes: 2 }); L.s.workers = L.s.workers.filter(w => w.role !== 'cleaner'); L.s.mend.from = 1e9; L.s.classes.forEach(c => { c.plan[2] = c.plan[3] = { k: 'play' }; c.kids.forEach(k => { k.like = 'swing'; }); }); { let r; for (let i = 0; i < 400 && !r?.ok; i++) r = L.addOut('swing', i * 7 % 40, 18 + i % 9); ok(r); } const swings = L.s.out.filter(o => o.t === 'swing'), t = L.s.items.filter(o => o.t === 'table'), basin = L.s.items.find(o => o.t === 'basin'); assert.equal(swings.length, 2); if (broken) [swings[0], t[0], basin].forEach(o => snapIt(o));
+    const used = {}, sim = createSim({ rnd: sown(350) }), ate = new Set(); let had = null; sim.on('dayEnd', () => had = { ...sim.washed }); day(sim, { each: () => { for (const a of sim.agents) if (a.kind === 'kid' && a.place && !a.wait?.goal) { const o = a.place.thing.id; used[o] = (used[o] || 0) + 1; if (a.place.thing.t === 'table') ate.add(a.id); } } });
+    clean.push(had.lunch); assert.equal(ate.size, L.kids()); if (broken) { assert.equal(used[swings[0].id], undefined); assert.ok(used[swings[1].id]); assert.equal(used[t[0].id], undefined, 'other tables are free'); assert.ok(used[basin.id]); }
+  } console.log('washed at a whole basin', clean[0], 'at a broken one', clean[1]); assert.ok(clean[1] >= clean[0] * .7);
 });

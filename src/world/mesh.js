@@ -10,10 +10,11 @@ export const col = c => { if (c.isColor) return c; let v = cache.get(c); if (!v)
 export const shade = (c, k) => new THREE.Color(calm(c)).multiplyScalar(k);
 
 // The same movements as in touch.js, on the graphics card. A thing that has landed (STAND) still answers: it hops, rises under the mouse, blushes.
-const HEAD = `attribute vec3 aPiv; attribute vec2 aPop; uniform float uTime; uniform vec4 uHop[4]; uniform float uRed; uniform vec4 uHover, uBlush, uFall, uMove, uJump; varying float vBlush;
+const HEAD = `attribute vec3 aPiv; attribute vec2 aPop; uniform float uTime; uniform vec4 uHop[4]; uniform float uRed; uniform vec4 uHover, uBlush, uFall, uMove, uJump, uSick[3], uSlip[3]; uniform mat4 uAil[3]; uniform vec3 uSide[3], uSag[3]; varying float vBlush;
 float backOut(float t){ t=clamp(t,0.,1.)-1.; return 1.+t*t*(2.7*t+1.7); }
 bool same(vec2 p){ return abs(aPiv.x-p.x)+abs(aPiv.z-p.y)<.03; }
 vec3 popIt(vec3 p){
+  if(aPop.y>.5) for(int i=0;i<3;i++) if(uSick[i].w>.5&&same(uSick[i].xz)&&abs(aPiv.y-uSick[i].y)<.7&&dot(p.xz,uSide[i].xy)+uSide[i].z>-.01){ float w=dot(p.xz,uSag[i].xy)+uSag[i].z; if(uSlip[i].w>1.5) p.y=uSlip[i].z+(p.y-uSlip[i].z)*(1.-max(0.,w)); else if(uSlip[i].w>.5&&w>0.&&(p.y>uSlip[i].z||p.y>uSlip[i].z-.012&&distance(p.xz,aPiv.xz)<uSlip[i].w-.5)) p.xz+=uSlip[i].xy; p=(uAil[i]*vec4(p,1.)).xyz; break; }
   float k=aPop.y, e=uTime-aPop.x, up=0.; vec3 s=vec3(1.), go=vec3(0.), q=p-aPiv; vBlush=0.;
   if(k<.5) return p;
   if(k>4.5&&k<5.5){ float t=clamp(e/.26,0.,1.); t*=t; vBlush=clamp(e/.07,0.,1.)*.75*uRed; s=t>=1.?vec3(0.):vec3(1.+.22*t,1.-.97*t,1.+.22*t); }

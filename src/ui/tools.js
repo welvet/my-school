@@ -1,11 +1,11 @@
 // The mouse on the world: drawing, putting, erasing, clicking on people and rooms. And the arrow keys.
-import { missing, blocked, way as wayOf, stairsDoor, handsTip } from './go.js';
+import { missing, blocked, way as wayOf, stairsDoor, handsTip, firstBroken } from './go.js';
 import { ROOMS, ITEMS, OUT } from '../data.js';
-import { G, floorNow, paused, aim, moved, zoomBy, homeRoom, showSpot } from './game.js'; import { drawRing } from './ring.js';
+import { G, spotOf, floorNow, paused, aim, moved, zoomBy, homeRoom, showSpot } from './game.js'; import { drawRing } from './ring.js';
 import { el, coins, icon, put, btn } from './dom.js';
 import { play } from './sound.js';
 import { thumb } from './parts.js';
-import { act, toast, hush, sure, again } from './actions.js';
+import { act, toast, hush, sure, again, fix } from './actions.js';
 import * as D from './draft.js';
 // Everything of the yard is put here, a path cell by cell too.
 const putOut = (k, p) => done(L.addOut(k, p.x, p.z, p.rot), 'put');
@@ -150,6 +150,8 @@ function updateDraft() {
 
 const pickLitter = id => { play('pick'); G.sim.pickLitter(id); L.s.seenLitter = 1; G.dirty = true; };
 // Without a tool a pressed and dragged thing comes along with the mouse.
+// Something broken under the mouse. With a tool in the hand only its sign counts: the thing itself can still be erased or drawn over.
+const sick = () => { const h = G.started && L.broken().length && G.world.hit(m.px, m.py); return h?.broken && (!G.tool || h.sign) ? h : null; };
 function lift(e) {
   const w = wallHit(pan.x0, pan.y0), d = !w && doorHit(pan.x0, pan.y0); if (d) { carry = { t: d, entrance: true }; pan = null; G.panel = G.sel = null; L.s.seenDrag = 1; hush(); return true; }
   const h = w ? { kind: 'hang', id: w.id } : G.world.hit(pan.x0, pan.y0), t = L.movePlan && ['item', 'out', 'hang'].includes(h?.kind) && [...L.s.items, ...L.s.out, ...(L.s.wall || [])].find(q => q.id === h.id); if (!t) return false;
@@ -159,28 +161,30 @@ const carryPlan = () => { if (carry.entrance) { const g = G.world.ground(m.px, m
 // The cell under the hand, else a free one within half a cell of it.
 function near(x, z) { const l = []; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const X = Math.round(x) + a, Z = Math.round(z) + b, d = Math.max(Math.abs(X - x), Math.abs(Z - z)); if (d < .85) l.push([a || b ? d : 0, X, Z]); } let one; for (const [, X, Z] of l.sort((p, q) => p[0] - q[0])) { const p = L.movePlan(carry.t.id, carry.t.f || 0, X, Z, carry.rot); one ||= p; if (p.ok) return { ...p }; } return { ...one }; }
 function letGo(ok) { // over a bad place the thing stays in the hand; the next click tries again, Escape brings it back
-  if (!carry) return; const p = ok && carryPlan(); if (p) { const id = carry.t.id, was = JSON.stringify(carry.t), r = p.px != null ? L.moveThing(id, floorNow(), p.px, p.pz) : L.moveThing(id, carry.t.f || 0, p.x ?? carry.t.x, p.z ?? carry.t.z, p.rot ?? carry.rot); if (!r?.ok) { play('no'); shake = .35; G.world.nope?.(); if (r?.msg) toast(r.msg); return; } if (was !== JSON.stringify([...L.s.items, ...L.s.out, ...L.s.wall, ...L.s.doors].find(q => q.id === id))) done(r, 'put'); G.sel = id; } carry = null; quiet = ''; key = ''; G.world.ghost(null); }
+  if (!carry) return; const p = ok && carryPlan(); if (p) { const id = carry.t.id, was = JSON.stringify(carry.t), r = p.px != null ? L.moveThing(id, floorNow(), p.px, p.pz) : L.moveThing(id, carry.t.f || 0, p.x ?? carry.t.x, p.z ?? carry.t.z, p.rot ?? carry.rot); if (!r?.ok) { play('no'); shake = .35; G.world.nope?.(); if (r?.msg) toast(r.msg); return; } if (was !== JSON.stringify([...L.s.items, ...L.s.out, ...L.s.wall, ...L.s.doors].find(q => q.id === id))) done(r, 'put'); G.sel = id; } carry = null; quiet = ''; key = ''; G.world.ghost(null); goOn(); }
+// The entrance was carried aside: back to the floor that was being drawn.
+function goOn() { const e = G.move, d = e && L.s.doors.find(q => q.id === e.id); if (!d || d.x === e.x && d.z === e.z && d.dx === e.dx && d.dz === e.dz) return; G.move = null; G.tray = 'build'; G.group = G.page = G.sel = null; pickTool('floor', 'floor'); setDraft(D.ask({ ...e.draft })); }
 
 export function initTools(canvas) {
   cv = canvas; tag = el('tag'); hand = el('hand'); hand.innerHTML = icon.hand; turner = el('turner');
   const at = e => { m.px = e.clientX; m.py = e.clientY; m.over = e.target === cv; };
   addEventListener('mousemove', e => {
-    at(e); if (drag?.list) rub(); if (!pan) return; if (!pan.moved && !G.tool && Math.hypot(e.clientX - pan.x0, e.clientY - pan.y0) > 6 && lift(e)) return;
-    const a = G.world.ground(pan.px, pan.py), b = G.world.ground(e.clientX, e.clientY); if (Math.hypot(e.clientX - pan.x0, e.clientY - pan.y0) > 6) pan.moved = true;
+    at(e); if (drag?.list) rub(); if (!pan) return; const far = Math.hypot(e.clientX - pan.x0, e.clientY - pan.y0) > (pan.sick ? 16 : 6); if (!pan.moved && !G.tool && !pan.sign && far && lift(e)) return; // a press on something broken may tremble
+    const a = G.world.ground(pan.px, pan.py), b = G.world.ground(e.clientX, e.clientY); if (far) pan.moved = true;
     if (a && b && pan.moved) moved(), G.world.pan(a.wx - b.wx, a.wz - b.wz); pan.px = e.clientX; pan.py = e.clientY;
   });
   // A mark above a room lets a drag through to what is under it; a plain click still presses the mark.
   addEventListener('mousedown', e => { if (!e.button && !G.tool && e.target.closest?.('.mark')) { at(e); pan = { px: m.px, py: m.py, x0: m.px, y0: m.py }; } });
   cv.addEventListener('mousedown', e => {
     at(e); if (e.button === 0 && again(e)) return; if (paused()) { if (G.started) act.back(); return; } if (carry && !e.button) return; if (e.button === 2) return carry ? letGo(false) : cancelPull() ? 0 : drag ? (drag = null, key = '') : act.back();
-    if (e.button) return; const g = G.world.ground(m.px, m.py);
-    if (!G.tool) return pan = { px: m.px, py: m.py, x0: m.px, y0: m.py }; if (!g) return; if (drawn(G.tool)) return takeUp(g);
+    if (e.button) return; const g = G.world.ground(m.px, m.py), ill = sick(); if (ill && G.tool) { drag = null; return fix(ill.id); }
+    if (!G.tool) return pan = { px: m.px, py: m.py, x0: m.px, y0: m.py, sick: ill?.id, sign: ill?.sign }; if (!g) return; if (drawn(G.tool)) return takeUp(g);
     const erase = G.tool.tool === 'erase'; if (erase && rest && performance.now() < rest.t && Math.hypot(m.px - rest.px, m.py - rest.py) < 14) return; // a second click in the same place would take what lies behind
     drag = { x: g.x, z: g.z }; if (!erase && G.tool.key !== 'path') { quiet = ''; drag.at = { px: m.px, py: m.py, g, plan: makePlan(g) }; } if (erase) { drag.list = []; rub(); } hush(); key = ''; painted = '';
   });
   addEventListener('mouseup', e => {
     if (e.button) return; at(e); if (carry) return letGo(m.over); if (press) return letDraft();
-    if (pan) { const p = pan; pan = null; if (!p.moved && m.over && !drawn(G.tool)) look(); return; }
+    if (pan) { const p = pan; pan = null; if (!p.moved && p.sick != null) return fix(p.sick); if (!p.moved && m.over && !drawn(G.tool)) look(); return; }
     if (!drag || !G.tool) return; const g = G.world.ground(m.px, m.py);
     if (g && (m.over || G.tool.tool === 'erase')) { const at = drag.at, here = at && Math.hypot(m.px - at.px, m.py - at.py) < 9; plan = here ? at.plan : makePlan(g); if (G.tool.key !== 'path') commit(here ? at.g : g); } // a press counts where it was made, also when the camera moves meanwhile
     drag = null; key = '';
@@ -266,15 +270,23 @@ function search() { // a place where the chosen thing fits
 // Once, when some things stand: a hand takes one, carries it a little and lets go.
 let demo = 0, copy;
 function showDrag(dt) {
-  copy ||= el('copy'); const f = floorNow(), free = !G.tool && !pan && !carry && !paused() && !G.follow && !G.tray && G.world.view !== 'out' && !L.s.seenDrag && idle > 2 && aim()[0] !== 'day' && !L.progress()?.done && L.s.items.length > 3, i = free && L.s.items.findLast(i => i.f === f && !ITEMS[i.t].back);
+  copy ||= el('copy'); const f = floorNow(), free = !G.tool && !pan && !carry && !paused() && !G.follow && !G.tray && G.world.view !== 'out' && !L.s.seenDrag && idle > 2 && !L.task()?.say && aim()[0] !== 'day' && !L.progress()?.done && L.s.items.length > 3, i = free && L.s.items.findLast(i => i.f === f && !ITEMS[i.t].back);
   if (!i) { copy.style.display = 'none'; return false; } if ((demo += dt) > 10) { L.s.seenDrag = 1; G.dirty = true; }
   const t = (demo % 3.3) / 3.3, u = Math.max(0, Math.min(1, (t - .25) / .45)), e = u * u * (3 - 2 * u), [w, d] = L.dims(i.t, i.rot), q = G.world.toScreen(i.x + w / 2, f * 2.2 + .3, i.z + d / 2), n = G.world.toScreen(i.x + w / 2 + 2.5, f * 2.2 + .3, i.z + d / 2), x = q.px + (n.px - q.px) * e, held = t > .16 && t < .82, size = (n.px - q.px) * .62;
   hand.style.cssText = `display:block;opacity:${t > .92 || t < .04 ? 0 : 1};transform:translate(${x - 20}px,${q.py - 4}px) scale(${held ? .86 : 1})`; hand.classList.toggle('press', held);
   put(copy, `<img src="${thumb(i.t)}" alt="">`); copy.style.cssText = `display:${held ? 'block' : 'none'};width:${size}px;transform:translate(${x - size / 2}px,${q.py - size * .7}px)`; return true;
 }
+// The first broken thing: the hand taps on it. An entrance that is in the way: the hand carries it aside.
+function showPress() {
+  if (G.tool || pan || carry || paused() || G.world.view === 'out' || G.world.moving || idle < 1.2) return false; const b = firstBroken();
+  if (G.move) { const e = G.move, d = e.draft, at = q => ({ x: q.x + .5 + q.dx * .55, z: q.z + .5 + q.dz * .55 }), a = at(e);
+    if (e.ver !== L.version) { e.ver = L.version; const shut = q => { const x = q.x + q.dx, z = q.z + q.dz; return x >= d.x - 1 && x <= d.x + d.w && z >= d.z - 1 && z <= d.z + d.h; }; e.to = L.perimeter(0).filter(q => !shut(q)).map(at).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z)).find(q => L.movePlan(e.id, 0, q.x, q.z).ok) || a; }
+    const t = (idle % 2.6) / 2.6, u = Math.max(0, Math.min(1, (t - .2) / .5)), k = u * u * (3 - 2 * u), s = G.world.toScreen(a.x + (e.to.x - a.x) * k, .7, a.z + (e.to.z - a.z) * k); hand.style.cssText = `display:block;opacity:${t > .9 || t < .04 ? 0 : 1};transform:translate(${s.px - 20}px,${s.py - 4}px) scale(${t > .14 && t < .8 ? .86 : 1})`; return true; }
+  if (!b || b.called || b.f !== floorNow()) return false; const q = spotOf(b.id), s = G.world.toScreen(q.x, b.f * 2.2 + Math.min(1, b.y), q.z); hand.style.cssText = `display:block;transform:translate(${s.px - 20}px,${s.py - 4}px) scale(${idle % 1.4 > .9 ? .86 : 1})`; return true;
+}
 let hidden = false, layout = '';
 function showHand(dt) {
-  idle += dt; if (G.aimed === true) G.aimed = 1; /* first the shelf gets its size */ else if (G.aimed && !G.panel) { G.aimed = false; const T = G.tool; if (T && ['out', 'floor', 'room', 'wall', 'door'].includes(T.tool) && (T.tool !== 'floor' || L.cells(floorNow()))) { spotKey = ''; const s = search(), t = s?.to; if (s) showSpot(t ? (s.x + t.x) / 2 : s.x, t ? (s.z + t.z) / 2 : s.z, t ? t.x - s.x : s.w, t ? t.z - s.z : s.h); } } if (G.point) { G.point = false; idle = 1.2; } if (showDrag(dt)) return; const a = aim(), T = G.tool, dirt = !T && !pan && !carry && !paused() && !G.follow && G.world.view !== 'out' && !L.s.seenLitter && L.s.litter.find(l => (l.f || 0) === floorNow());
+  idle += dt; if (G.aimed === true) G.aimed = 1; /* first the shelf gets its size */ else if (G.aimed && !G.panel) { G.aimed = false; const T = G.tool; if (T && ['out', 'floor', 'room', 'wall', 'door'].includes(T.tool) && (T.tool !== 'floor' || L.cells(floorNow()))) { spotKey = ''; const s = search(), t = s?.to; if (s) showSpot(t ? (s.x + t.x) / 2 : s.x, t ? (s.z + t.z) / 2 : s.z, t ? t.x - s.x : s.w, t ? t.z - s.z : s.h); } } if (G.point) { G.point = false; idle = 1.2; } if (showPress() || showDrag(dt)) return; const a = aim(), T = G.tool, dirt = !T && !pan && !carry && !paused() && !G.follow && G.world.view !== 'out' && !L.s.seenLitter && L.s.litter.find(l => (l.f || 0) === floorNow());
   if (dirt) { const p = G.world.toScreen(dirt.x, floorNow() * 2.2, dirt.z), on = idle % 1.4 > .9; hand.style.cssText = `display:block;transform:translate(${p.px - 20}px,${p.py - 4}px) scale(${on ? .86 : 1})`; return; }
   const tap = G.tab === 'items' && handsTip(homeRoom()), at = !T && !carry && !paused() && (blocked(homeRoom()) || tap)?.at; if (at && idle > 1.2 && !G.world.moving) { const p = G.world.toScreen(at.x + .5, at.f * 2.2 + .4, at.z + .5); hand.style.cssText = `display:block;transform:translate(${p.px - 20}px,${p.py - 4}px) scale(${idle % 1.4 > .9 ? .86 : 1})`; return; } // this thing stands where the door must go, or before the basin
   const fits = T && !drag && !paused() && !G.draft && (a[1] === (T.key || T.tool) || T.tool === 'wall' && L.missingWalls(floorNow()).length || homeRoom() && missing(homeRoom())?.[1] === T.key || T.key === 'basin' && handsTip(homeRoom())?.key === 'basin');
@@ -295,9 +307,10 @@ export function updateTools(dt) {
   showHand(dt); drawTurner(); shake -= dt; cv.style.cursor = G.tool ? 'crosshair' : pan?.moved ? 'grabbing' : 'default';
   if (carry) { const p = carryPlan(); cv.style.cursor = 'grabbing'; hand.style.display = 'none'; G.world.ghost({ tool: 'move', key: carry.t.t || 'door', id: carry.t.id, plan: p, f: carry.t.f || 0 });
     tag.style.display = p.ok || !p.msg ? 'none' : 'flex'; tag.classList.add('bad'); put(tag, `<b>${p.msg || ''}</b>`); tag.style.transform = `translate(${Math.min(innerWidth - tag.offsetWidth - 8, m.px + 22)}px,${Math.max(8, m.py - 58)}px)`; key = ''; return; }
+  const ill = !paused() && m.over && !pan && !drag && !press && sick(); if (ill && G.tool) { if (drawn(G.tool)) updateDraft(); else G.world.ghost(null); tag.style.display = 'none'; key = ''; cv.style.cursor = 'pointer'; return; }
   if (drawn(G.tool) && !paused()) return updateDraft(); drawGrips(false);
   if (!G.tool || paused() || !m.over && !drag) { tag.style.display = 'none'; if (key !== 'none') { key = 'none'; G.world.ghost(null); }
-    let up = null; if (!G.tool && m.over && !paused() && !pan && G.world.view !== 'out') { const h = G.world.hit(m.px, m.py); if (h?.kind === 'item' || h?.kind === 'out') up = h; if (G.world.surprises.over(m.px, m.py) || h?.kind === 'agent' || h?.kind === 'litter' || h?.room && h.room.type !== 'stairs') cv.style.cursor = 'pointer'; } G.world.hover?.(up); return; }
+    let up = null; if (!G.tool && m.over && !paused() && !pan && ill) cv.style.cursor = 'pointer', up = ill.kind === 'hang' || G.world.view === 'out' ? null : ill; else if (!G.tool && m.over && !paused() && !pan && G.world.view !== 'out') { const h = G.world.hit(m.px, m.py); if (h?.kind === 'item' || h?.kind === 'out') up = h; if (G.world.surprises.over(m.px, m.py) || h?.kind === 'agent' || h?.kind === 'litter' || h?.room && h.room.type !== 'stairs') cv.style.cursor = 'pointer'; } G.world.hover?.(up); return; }
   G.world.hover?.(null);
   const g = G.world.ground(m.px, m.py); if (!g) return;
   const T = G.tool, fine = ['wall', 'door', 'hang'].includes(T.tool) ? 4 : 2, k = [T.tool, T.key, Math.floor(g.wx * fine), Math.floor(g.wz * fine), drag?.x, drag?.z, drag?.list?.length, T.tool === 'erase' && !drag && touched(), L.s.money, G.world.view, G.rot].join() + '|';

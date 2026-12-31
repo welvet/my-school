@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import * as L from '../src/logic.js'; import { TASKS, ROOMS, ITEMS, WORKERS } from '../src/data.js'; import { where, wanted, missing, wantsHere, lacks, noDoor, blocked, stairsDoor, handsTip } from '../src/ui/go.js'; import { SHELF, roomTabs, kindOf } from '../src/ui/tabs.js';
+import * as L from '../src/logic.js'; import { TASKS, ROOMS, ITEMS, WORKERS } from '../src/data.js'; import { where, wanted, missing, wantsHere, lacks, noDoor, blocked, stairsDoor, handsTip, firstBroken } from '../src/ui/go.js'; import { SHELF, roomTabs, kindOf } from '../src/ui/tabs.js';
 const saves = Object.values(JSON.parse(readFileSync(new URL('./old-saves.json', import.meta.url)))), copy = o => JSON.parse(JSON.stringify(o));
 // Is the thing that the door names really there?
 function there(t, f = 0) {
@@ -7,7 +7,7 @@ function there(t, f = 0) {
   if (w.home === 'shelf') { assert.ok(SHELF[w.tray], say); if (w.take) assert.ok(has(SHELF[w.tray], w.take), say + ' is not on ' + w.tray); if (w.take?.[0] === 'out') assert.ok(kindOf(w.take[1])); }
   else if (w.home === 'room') { const r = L.s.rooms.find(r => r.id === w.room); assert.ok(r || !w.room, say); const tabs = roomTabs(r); assert.ok(tabs[w.tab], say + ' has no tab ' + w.tab); if (w.take) assert.ok(has(tabs[w.tab], w.take), say + ' is not on ' + w.tab + ' of ' + r?.type); }
   else if (w.home === 'people') assert.ok(!t.point[1] || WORKERS[t.point[1]], say);
-  else if (w.home === 'plan') assert.ok(!w.cls || L.s.classes.some(c => c.id === w.cls), say); else assert.ok(['day', 'view', 'size'].includes(w.home), say);
+  else if (w.home === 'plan') assert.ok(!w.cls || L.s.classes.some(c => c.id === w.cls), say); else assert.ok(['day', 'view', 'size', 'thing'].includes(w.home), say);
   return w;
 }
 const states = () => [L.newState({ all: true }), ...saves.map(copy)];
@@ -74,4 +74,10 @@ test('the basin of an old canteen: on the furniture tab when it is not needed th
   // a thing before a basin: the furniture of that canteen, nothing in the hand, and the place to point at
   L.s.items = []; L.s.dry = []; L.load(JSON.parse(JSON.stringify(L.s))); const q = L.s.rooms.find(q => q.id === id); L.addItem('basin', 0, 12, 6); const b = L.s.items[0], [dx, dz] = L.FRONT[b.rot]; for (let z = 9; z < 11; z++) for (let x = 12; x < 17; x++) L.addItem('table', 0, x, z);
   assert.equal(missing(q), null); assert.equal(handsTip(q), undefined); assert.ok(L.addItem('plant', 0, b.x + dx, b.z + dz).ok); assert.equal(handsTip(q).key, 'tap'); assert.ok(handsTip(q).at); assert.deepEqual(where(handsTip(q)), { home: 'room', f: 0, room: id, tab: 'items', take: null });
+});
+test('the broken thing of the task: first the hiring, then the thing; not when it was called or is whole', () => {
+  L.load(copy(saves.at(-1))); L.s.opts.all = true; L.s.workers = L.s.workers.filter(w => w.role !== 'cleaner'); L.s.task = TASKS.findIndex(t => t.say); L.breakFirst(); const id = L.s.mend.first.id; assert.ok(L.isBroken(id));
+  assert.deepEqual(wanted(0).point, ['people', 'cleaner']); assert.equal(firstBroken(), null); assert.equal(L.callFix(id).point[1], 'cleaner');
+  L.s.mend.now[0].called = false; assert.ok(L.hireWorker('cleaner').ok); assert.deepEqual(wanted(0).point, ['thing', id]); const w = where(wanted(0)); assert.deepEqual([w.home, w.id], ['thing', id]); assert.ok(L.callFix(id).first); assert.equal(firstBroken().called, true);
+  L.fixed(id); assert.equal(firstBroken(), null); assert.equal(wanted(0), null); assert.equal(where({ point: ['thing', id] }), null);
 });

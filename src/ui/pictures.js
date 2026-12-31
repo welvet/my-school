@@ -29,15 +29,17 @@ export const shade = i => `<svg class="shade" viewBox="0 0 60 72"><g fill="var(-
 // Numbers have no thing of their own: a small board with a sum.
 const sum = `<svg class="sum" viewBox="0 0 84 60"><rect x="2" y="5" width="80" height="54" rx="9" fill="var(--frame-side)"/><rect x="2" y="1" width="80" height="54" rx="9" fill="var(--frame)"/><rect x="8" y="7" width="68" height="42" rx="5" fill="var(--board)"/><text x="42" y="37" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="25" fill="var(--chalk)">2+3</text></svg>`;
 export const subj = k => k === 'math' ? sum : pic(SUBJ_PIC[k]);
+// The same sign as over a broken thing in the world.
+export const spanner = '<svg class="spanner" viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="var(--frame)"/><circle cx="24" cy="24" r="18" fill="var(--paper)"/><g transform="rotate(45 24 24)"><path d="M24 14v20" stroke="#3876be" stroke-width="5.500"/><circle cx="24" cy="14.500" r="6" fill="#3876be"/><circle cx="24" cy="33.500" r="6" fill="#3876be"/><path d="M24 7v7" stroke="var(--paper)" stroke-width="4.600"/><circle cx="24" cy="33.500" r="2.500" fill="var(--paper)"/></g></svg>';
 const MEANS = { '🛝': 'slide', '🎠': 'carousel', '🍽️': 'table', '🥪': 'picnic', '🪑': 'chair', '📚': 'pic:book', '🥱': 'sofa', '😌': 'sofa', '🚽': 'toilet', '🌷': 'flowers', '🖼️': 'drawings', '🪟': 'window', '🗑️': 'obin', '🚪': 'door', '🚚': 'truck', '🏫': 'room:class', '🧸': 'room:fklass',
   '📖': 'pic:book', '🌱': 'volcano', '🎨': 'pic:paints', '💬': 'worldmap', '🎵': 'piano', '⚽': 'hoop', '🔨': 'bench', '🍳': 'room:kitchen', '☕': 'room:staff', '🏀': 'room:gym', '🪜': 'room:stairs',
   '🌨️': 'snowman', '⛄': 'snowman', '📦': 'lostbox', '🧁': 'picnic', '😋': 'picnic', '🐕': 'dog', '🎾': 'balls', '🏠': 'dog', '🫎': 'elk', '👀': 'elk', '✏️': 'pic:paints', '🕯️': 'lucia', '🎶': 'lucia' };
 const FOODS = { '🍲': 'soup', '🍝': 'pasta', '🐟': 'fish', '🥞': 'pancake', '🌮': 'pizza' }, PEOPLE = { '🧹': 'cleaner', '🧼': 'washer', '👨‍🍳': 'cook', '👔': 'rektor' };
-export const known = i => !!(MEANS[i] || FOODS[i] || PEOPLE[i]);
+export const known = i => !!(i === '🔧' || MEANS[i] || FOODS[i] || PEOPLE[i]);
 // Any picture sign of the rules, drawn with our own things.
 export function art(i, key) {
   if (key === 'basin') return pic('basin'); // 🧼 alone is the one who washes the dishes
   if (MEANS[i]) return pic(MEANS[i]); if (FOODS[i]) return DISH[FOODS[i]]; if (PEOPLE[i]) return helper(PEOPLE[i]);
-  if (i === '📅') return planPic; if (i === '➕') return sum; if (i === '🪙') return icon.coin; if (i === '🧑‍🏫') { const t = G.L.s.cands[0] || G.L.s.teachers[0]; return t ? adult(t) : helper('rektor'); }
+  if (i === '🔧') return spanner; if (i === '📅') return planPic; if (i === '➕') return sum; if (i === '🪙') return icon.coin; if (i === '🧑‍🏫') { const t = G.L.s.cands[0] || G.L.s.teachers[0]; return t ? adult(t) : helper('rektor'); }
   return icon.star;
 }

@@ -74,7 +74,7 @@ shape.md is accepted, strength **comical**, with these choices:
 kit.js, models.js, thumbs.js, town.js: art. src/things: decorations. people.js, face.js: people. src/world.js, src/world/, ground.js: world. src/ui, main.js: interface. sim.js, chalk.js: sim. palette.js and the colours in data.js, logic.js and sim.js: colour. Colours always through the palette names in palette.js, never a new hex in a model: the palette is replaced later tonight.
 
 ## Order of work this night
-The limit: **at most two subagents at a time.** Judges count too.
+How many subagents at a time: no fixed number, the lead decides from the plan limits and checks again at least every 20 minutes (rule in the `AGENTS.md` of the folder above this repo). Judges count too.
 1. now: world (#28), interface (#24)
 2. next, one by one as places get free: art (#25, thumbnails and town half done), sim (small jobs after #23: winter, stand(i), faces, lure, lookAt; blank boards seen in the middle of a lesson, find out why), surprises (#30, cat and triangles left), colour (#29, checks on the real build)
 3. then judges on pairs of pictures, repairs, a playtest from bare ground, release 5.

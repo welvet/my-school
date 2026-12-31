@@ -87,7 +87,10 @@ export function photo(sim) {
   const w = G.world, q = w.view !== 'out' && school(), v = document.querySelector('#view'), W = v.width, H = Math.min(v.height, W / 1.62), cut = H / v.height; if (q) { const c = camera(), e = frame(q, 16, 0, { l: .04, r: .96, t: (1 - cut) / 2 + .05 * cut, b: (1 + cut) / 2 - .05 * cut }); w.look(e.x, e.z, e.d); w.render(0, sim); q.back = c; } else w.render(0, sim);
   const p = document.createElement('canvas'); p.width = 900; p.height = Math.round(900 / 1.62); p.getContext('2d').drawImage(v, 0, (v.height - H) / 2, W, H, 0, 0, p.width, p.height); G.photo = p.toDataURL('image/jpeg', .9); if (q) w.look(q.back.x, q.back.z, q.back.d);
 }
+// Where something stands or hangs: its middle and its storey.
+export function spotOf(id) { const w = L.s.wall.find(q => q.id === id); if (w) return { ...L.wallMiddle(w), f: w.f }; const o = [...L.s.items, ...L.s.out].find(q => q.id === id); if (!o) return null; const [a, b] = L.dims(o.t, o.rot); return { x: o.x + a / 2, z: o.z + b / 2, f: o.f || 0 }; }
 export const paused = () => !G.started || !!G.panel;
 // What a tip or the task points at now: [kind, key] or ['view', storey]. A tip from the evening or the morning wins over the task.
-export const goal = () => G.hint ? { point: G.hint } : wanted(floorNow());
+// G.move: the entrance is in the way of new floor and shall be carried aside; over when something else is taken.
+export const goal = () => G.move && (G.tool || G.tray || G.panel) ? (G.move = null, goal()) : G.move ? { point: ['entrance', G.move.id] } : G.hint ? { point: G.hint } : wanted(floorNow());
 export function aim() { const w = goal(); return !w || w.point[0] === 'room' ? [] : w.f != null && w.f !== floorNow() ? ['view', w.f] : w.point; }

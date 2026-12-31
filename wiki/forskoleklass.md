@@ -18,7 +18,7 @@ In Sweden this is the year before grade 1, six-year-olds, in the same school bui
 ## Must stay true
 Old saves (versions 1 to 5) open unchanged. `grade` 0 is a real value: look for every `grade ||`, `if (c.grade)`, `grade - 1`, `Math.max(1, grade)`. Nothing is filled in for the child. Few words, nothing read aloud. Speed as in version 5.
 
-## Who does what (two agents at a time)
+## Who does what (the lead decides how many at a time)
 1. rules: data.js, logic.js, tests. decorations: the new things in src/things/ (one file each).
 2. sim and people: ring on the rug, low tables, toys, board texts. interface: opening the class, plan, pictures.
 3. lead: pictures, a play-through, tests, release 6.

@@ -5,7 +5,7 @@ import { createSim, createWorld, makeThumbs } from './ui/parts.js';
 import { initHud, updateHud } from './ui/hud.js';
 import { initPanels, updatePanels } from './ui/panels.js';
 import { initTools, updateTools, busy } from './ui/tools.js';
-import { act, updateBubble } from './ui/actions.js';
+import { act, hush, updateBubble } from './ui/actions.js';
 import { play, startMusic, setMood } from './ui/sound.js';
 import { promise, live } from './ui/promise.js';
 import { measure } from './ui/pictures.js';
@@ -20,6 +20,7 @@ async function boot() {
   const cv = document.querySelector('#view'), sim = G.sim = createSim(), world = G.world = createWorld(cv);
   initHud(); initPanels(); initTools(cv); sim.sync(); G.panel = 'start'; if (demo) live(sim); title(world);
   sim.on('bell', () => play('bell')); sim.on('fx', e => world.fx(e.icon, e.x, e.y, e.z, e.f));
+  sim.on('mended', e => { if (e.coins) { hush(); G.thanks = { n: e.coins, id: e.id }; play('star'); } G.dirty = true; });
   sim.on('dayEnd', r => { G.eve = r; G.dirty = true; save(); play('bell'); });
   addEventListener('click', startMusic); addEventListener('resize', () => world.resize()); addEventListener('pagehide', save); setInterval(() => G.dirty && save(), 1000);
   world.onSound(play); const { wait } = world.surprises.director; // seconds until the next small and the next large surprise

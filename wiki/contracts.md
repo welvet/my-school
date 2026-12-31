@@ -366,3 +366,51 @@ Hands and toilet (version 10).
 - Anim `hurry`: runs at full speed, one hand on the cap that nearly flies off. `run` together with `hand: 'toolbox'` looks the same, so sim may keep using `run`.
 - Tidying: `sweep` as before. Children near by: `clap` was there already, standing and sitting.
 <!-- people -->
+
+### Version 11, rules: what breaks, when, and who mends it (design: wiki/repairs.md)
+
+**The table.** `BREAKS` in src/data.js: thing key -> `{ how, y, tool, text, broke }`. how: `spray`, `tilt`, `wobble`, `tumble`, `stuck`, `squeak`, `note`. y and tool go straight into `agent.fix`. text: «Кран брызгает»; broke: «Сломался кран», for task and evening. A thing in src/things may say it itself in one line: `breaks: { how: 'tilt', y: 1.1, tool: 'hammer', text: 'Карта криво', broke: 'Карта криво' }`.
+
+**For sim**
+- `L.breakNow(min, free?)` during the day, every few game minutes or oftener, never in the evening: the thing that breaks at this very minute (a job, see below) or null. The lots are drawn, saved and thrown in logic: one a day on average, 9:00 to 13:00, 150 minutes apart, never more than two broken. `free(thing)` false: not this one now, for example because a child is on it; the next one is taken, or it asks again for 20 minutes.
+- The first thing breaks without breakNow, when its task begins (also in the evening or on pause): so look at `L.broken()`, not only at the answer of breakNow.
+- **A job:** `{ id, t, it, f, room, how, y, tool, text, broke, day, min, called, by }`. it: the thing itself, room: id or 0 (corridor, yard). `L.broken()`: all jobs, oldest first; what was sold is not in it. Moving keeps it broken.
+- `L.isBroken(thing or id)`. Broken means only: not used, while something else is free. It never changes `furnished`, `ready`, `needs`, seats or lunch. When there is no other (the only desk, table, sink), children use it all the same or go on without. A door that squeaks can always be walked through.
+- `L.takeJob(workerId, dist?)`: the job of this caretaker or null. dist(job): how far, Infinity when there is no way. Called ones first, then the nearest; each has one; he keeps it until it is done, but leaves an uncalled one for a called one. `by` is saved. Ask again when a job is called or gone. Jobs go before litter, also outside the day.
+- `L.fixed(id)` when it is whole again: `{ ok, id, coins, star }`; coins 5 and star 1 when the child had called, else 0. ok false: it is gone, no stars.
+
+**For the interface**
+- A press on a broken thing: `L.callFix(id)` -> `{ ok, first, msg }`, «Мастер уже бежит»; without a caretaker ok false, «Найми мастера», point ['people', 'cleaner']. Pressing again changes nothing, the thanks come once, from `fixed`.
+- `L.task()` may now give a copy with its own text: the new task says «Сломался кран! Найми мастера», then «…! Позови мастера». Compare tasks by `L.s.task`, not by object or text.
+- `endDay()` has `mended`: `{ n, icon: '🔧', text: 'Починили: 2' }` or null (every class +2 joy), and `broken`: null or the advice «Сломался кран. Нужен мастер» (key `fix`, point ['people', 'cleaner'], thing). It is in `advice()` too, and `nextStep()` says it first for one evening a thing.
+- `helpersWanted('cleaner')`: 1, from 4 classes 2, from 8 classes 3; with «мусор: нет» 0 until the first thing broke. Else hiring says «Пока всё цело».
+
+**When.** The task stands after the canteen task. In a school with everything open, and in a save that is past the task, the lots begin two days later. After two in one day comes a quiet day, never two quiet days. Saved in `s.mend`. A day with a broken basin is not judged for clean hands.
+<!-- rules -->
+<!-- rules -->
+
+### Version 11, sim: breaking and mending, for world and interface
+
+- What is broken now is `L.broken()`; the events only say when to play something. Draw the state from `L.broken()` / `L.isBroken(id)`, so that a loaded day looks right.
+- Event `broke { id, kind, how }`: this moment it broke (kind: the thing key). Also sent for the first thing (the task). Not after loading a save.
+- Event `mended { id, kind, how, coins, star, by }`: whole again, sent at the end of the repair, together with the start of anim `fixed`. by: agent id of the caretaker. coins 5 and star 1 when the child had called.
+- Caretaker on a job: `agent.say` 'fix', `agent.job4` = id of the thing (0 otherwise), `agent.hand` 'toolbox', anim `run` when called, else `walk`; at the thing `repair` with `agent.fix = { y, tool }`, 4 s per loop, started new at the thing; then `fixed`.
+- Children who watch: `agent.say` 'watch', then `clap`.
+<!-- sim -->
+
+## Version 11, world: broken things
+
+src/world/broken.js draws every frame what L.broken() says; no events needed, a loaded day shows it at once. world.hit(px, py) answers as before (kind item, out or hang, id, room) plus `broken: true` when the thing is broken, the same whether the thing or its spanner sign is under the mouse. In the view 'out' the signs of things inside are shown and can be pressed too. The pointed sign hops while world.hit is asked for the mouse. A new way to break: one function in WAYS (a matrix in the thing's own frame, from time, amount k and the model's box).
+<!-- world -->
+
+world.hit also says `sign: true` when the spanner sign itself is under the mouse, not the thing: with a tool in the hand only the sign calls the caretaker.
+<!-- world -->
+
+### Version 11, sim: what it does
+
+- Whether a thing breaks is asked three times a second of game time, only for things the caretaker can get to and nobody is riding on. Children busy at it step back and laugh; in a lesson, at food or at a tap they laugh and go on.
+- Called: the caretaker drops the broom or an uncalled way at once and runs. A repair in hand is finished first. Not called: he walks when the piece of litter is done. If the thing is sold or moved meanwhile, he starts anew. While a saved day is resumed nothing breaks and nothing is mended.
+- He stands about .45 from the edge of the thing, in front if there is room; if it is built in, at the nearest free cell. No way at all: it stays broken, he goes on tidying.
+- A broken thing comes last wherever somebody chooses a place. Toys and things to look at are left out while broken, a ride only if there is another. A child with a broken desk takes a spare one, if the class has one.
+- Up to six children at leisure within 7 m come to watch and clap; never from a lesson, before food, or shortly before the bell.
+<!-- sim -->

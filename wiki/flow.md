@@ -154,7 +154,7 @@ After «Построить» the shelf stays open under the school.
 
 | Helper | Wanted |
 |---|---|
-| Уборщик | none when the game was started without litter; 1 up to 3 classes, 2 from 4, 3 from 8 |
+| Мастер | with «мусор: нет» none until the first thing breaks; 1 up to 3 classes, 2 from 4, 3 from 8 |
 | Мойщик посуды | 0 without a small kitchen, 1 with it, 2 from 5 classes |
 | Повар | 0 without a big kitchen, 1 with it, 2 from 5 classes |
 | Директор | 0 without his office, then 1 |
@@ -309,3 +309,12 @@ Counted with a real mouse at 1366x768 and 1024x768: bare ground to 1A with four 
 - **The basin (version 10):** in an old canteen the advice leads to its furniture tab with the basin in the hand. When the canteen is too full, it leads to «Размер»; after «Готово» the basin is in the hand. The evening shows «Чистые руки» with a star under the photo, only when somebody washed. A child in or beside the toilet cloud does not answer a press, and a bubble opened on the way ends there.
 - **The canteen speaks for itself:** advice about basins stands on the board of the canteen with «Показать», also when the evening says something else. A thing before a basin: the hand points at it.
 - **The hand points only where a press surely works,** also when it lands a little beside. It waits until board and shelf have their new size before it moves the camera.
+
+## Broken things (version 11)
+
+- **One press, one meaning.** A press on a broken thing or its spanner sign calls the Мастер, everywhere: on a wall, in the yard, seen from outside. It never opens the room or picks the thing up; a real pull still carries the thing. With a tool in the hand only the sign counts, so the thing can still be erased or drawn over.
+- First press: «Мастер бежит!». Again: only a sound. Nobody hired: «Нужен мастер» with «Нанять», which opens the hiring.
+- After a called repair five coins and a star fly from the thing to the purse; from another storey they come out of its button. That button carries the same small sign while something is broken there.
+- The task leads to the hiring first, then to the thing (`home: 'thing'` in go.js: only looked at and pressed, nothing goes into the hand).
+- Evening: «Починили: 2» stands under the photo. A broken thing without a Мастер is the loud button, before lessons, after a missing door.
+- **An entrance in the way of new floor:** the board says «Тут вход. Передвинь его», «Показать» lets the hand show the pull, and after it the same drawing is back.

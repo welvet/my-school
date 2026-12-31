@@ -16,11 +16,13 @@ export function createClouds(scene, floorAt) {
   const mesh = (g, m, n, shadow) => { const q = new THREE.InstancedMesh(g, soften(new THREE.MeshLambertMaterial(m), LIGHT), n); q.count = 0; q.visible = q.frustumCulled = false; q.castShadow = q.receiveShadow = !!shadow; scene.add(q); return q; };
   const ball = new THREE.IcosahedronGeometry(1, 3), all = [mesh(cloudShape(), { color: C.cream }, MAX, true), mesh(ball, { color: C.cream }, MAX * 3), mesh(starShape(), { color: C.yellow }, MAX * 3), mesh(ball, { color: C.glass, transparent: true, opacity: .62, depthWrite: false }, MAX * 8)];
   const [body, bits, stars, bubbles] = all; body.material.color.lerp(new THREE.Color(C.porcelain), .85); bits.material.color.copy(body.material.color);
-  const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), pokes = new Map(); let joys = [], now = [];
+  const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), pokes = new Map(); let joys = [], bursts = [], now = [];
   const put = (m, x, y, z, sx, sy = sx, rx = 0, ry = 0, rz = 0) => { if (sx > .002 && m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), S.set(sx, sy, sx))); };
   return {
     all,
     clean(e, sim) { const a = sim.agents.find(a => a.id === e.id); if (a) joys.push({ a, t: 0 }); },
+    // whole again: stars fly out in a ring
+    burst(x, y, z) { bursts.push({ x, y, z, t: 0 }); },
     // the cloud under the mouse; size: how many pixels a cell is
     over(px, py, project, size) { let b = null, bd = 1; for (const c of now) { const p = project(...c.mid), d = Math.hypot((px - p.px) / .62, (py - p.py) / .78) / size; if (d < bd) { bd = d; b = c; } } return b; },
     poke(c) { pokes.set(c.id, time.value); touch.puffs(c.mid[0], c.mid[1] + .1, c.mid[2], .6); },
@@ -40,6 +42,7 @@ export function createClouds(scene, floorAt) {
         const up = back(t / .22), off = clamp((1.05 - t) / .24), y = a.y + personHeight(a) + .42 + t * .1; put(stars, a.x, y, a.z, .25 * up * off, .25 * up * off, -.75, 0, Math.sin(t * 7) * .16 * (1 - t));
         for (let i = 0; i < 5; i++) { const q = i * TAU / 5 + a.phase * 6, u = clamp((t - i * .05) / .85); if (u > 0) put(bubbles, a.x + Math.sin(q) * (.2 + .26 * u), y - .3 + u * .5 + (i % 2) * .1, a.z + Math.cos(q) * .16, (.05 + .02 * (i % 3)) * Math.sin(u * Math.PI) ** .5); }
       }
+      bursts = bursts.filter(o => (o.t += dt) < .95); for (const { x, y, z, t } of bursts) for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + .4, u = 1 - (1 - clamp(t / .9)) ** 3, r = .25 + u * .62; put(stars, x + Math.cos(a) * r, y + .15 + Math.sin(a) * r * .75 + u * .25, z + .35, (i % 2 ? .13 : .19) * back(t / .18) * (1 - clamp((t - .55) / .4)), undefined, -.75, 0, a + t * 3); }
       for (const m of all) { m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; }
     },
   };

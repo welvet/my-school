@@ -13,7 +13,7 @@ import { touch, jump, T as TOUCH, createBits } from './world/touch.js'; import {
 import { createSky } from './world/sky.js';
 import { guests } from './world/guests.js';
 import { emojiMat } from './world/signs.js';
-import { createBoards } from './world/chalk.js'; import { createClouds } from './world/clouds.js'; import { createHand } from './world/hand.js'; import { onWall, TURN, inside, low as sliced } from './world/hang.js';
+import { createBoards } from './world/chalk.js'; import { createClouds } from './world/clouds.js'; import { createBroken } from './world/broken.js'; import { createHand } from './world/hand.js'; import { onWall, TURN, inside, low as sliced } from './world/hang.js';
 
 const PITCH = 52 * Math.PI / 180, MIN = 13, MAX = 74, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 export function createWorld(canvas) {
@@ -21,7 +21,7 @@ export function createWorld(canvas) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(LOOK.back); scene.fog = new THREE.Fog(LOOK.fog, 90, 190);
   const cam = new THREE.PerspectiveCamera(30, 1, 1, 260); cam.rotation.x = -PITCH;
   const sun = new THREE.DirectionalLight('#fff', LOOK.power), sky = new THREE.HemisphereLight(LOOK.shade, LOOK.bounce, LOOK.fill); sun.castShadow = true; sun.shadow.mapSize.set(LIGHT.shadow, LIGHT.shadow); sun.shadow.radius = LIGHT.blur; sun.shadow.intensity = LIGHT.dark; sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; scene.add(sun, sun.target, sky);
-  const place = createPlace(scene), building = createBuilding(scene), yard = new Layer(scene, popOutMat), sky2 = createSky(scene), people = new People(scene, 176), chalk = createBoards(scene), clouds = createClouds(scene, f => f * FH + TOP);
+  const place = createPlace(scene), building = createBuilding(scene), yard = new Layer(scene, popOutMat), sky2 = createSky(scene), people = new People(scene, 176), chalk = createBoards(scene), clouds = createClouds(scene, f => f * FH + TOP), broken = createBroken(scene);
   const now = { x: 22, z: 17, y: 0, d: 34 }, goal = { ...now }; let evening = 0, W = 1, H = 1, view = 0, seen = -1, state = null, simNow = null, min = 585, T = 0, lifted = null, liftNow = null, today = null, back = null, yardSig = '', landSig = '', last = { x: 0, z: 0 };
 
   /* ---------- camera ---------- */
@@ -65,7 +65,19 @@ export function createWorld(canvas) {
       if (px > q[0] - 3 && px < q[1] + 3 && py > q[2] - 3 && py < q[3] + 3) best = w;
     } return best;
   }
+  // broken things say so, whether the thing or its sign is under the mouse
   function hit(px, py) {
+    const id = broken.over(px, py, project, H / (2 * Math.tan(Math.PI / 12) * now.d)), o = id != null && placed(id), h = o ? { kind: o.dx != null ? 'hang' : L.s.out.includes(o) ? 'out' : 'item', id, room: L.roomAt(o.f || 0, o.x, o.z) || null } : touched(px, py);
+    if (['item', 'out', 'hang'].includes(h.kind) && L.isBroken(h.id)) h.broken = true; if (o) h.sign = true; broken.point(h.broken ? h.id : null); return h;
+  }
+  const placed = id => L.s.items.find(o => o.id === id) || L.s.out.find(o => o.id === id) || L.s.wall.find(o => o.id === id);
+  // where a thing is drawn: its matrix, the pivot of its piece (see building.js, buildYard) and on which side of the wall it hangs
+  function drawnAt(o) {
+    if (o.id === lifted) return null; const f = o.f || 0; if (o.dx != null) { const c = L.wallMiddle(o), y = f * FH, inner = inside(o), n = [-o.dx, -o.dz], lies = o.dz > 0 || o.t === 'door'; return { W: onWall(o, y, inner, inner ? IN : FRONT), x: c.x, y: y + .5, z: c.z, f, out: false, side: lies ? [0, 0, 1] : [n[0], n[1], -(c.x * n[0] + c.z * n[1])] }; }
+    if (L.s.out.includes(o)) { const [x, z] = mid(o), y = height(x, z) + .012; return { W: at(x, y, z, (o.rot || 0) * TURN).clone(), x, y, z, f, out: true }; }
+    const [x, z] = stand(o), y = f * FH + TOP + .01; return { W: at(x, y, z, (o.rot || 0) * TURN).clone(), x, y, z, f, out: false };
+  }
+  function touched(px, py) {
     const no = { kind: null, id: null, room: null }; let best = null, bd = 1e9; const u = H / (2 * Math.tan(Math.PI / 12) * now.d), c = clouds.over(px, py, project, u); if (c) return { ...no, kind: 'cloud', id: c.id, room: L.roomAt(c.f, Math.floor(c.x), Math.floor(c.z)) || null };
     for (const a of simNow?.agents || []) if (visible(a)) { const h = personHeight(a), y = feet(a), p = project(a.x, y, a.z), q = project(a.x, y + h, a.z), t = clamp((py - p.py) / (q.py - p.py || 1), 0, 1), d = Math.hypot(px - mix(p.px, q.px, t), py - mix(p.py, q.py, t)); if (d < Math.max(9, u * .27) && d < bd) { bd = d; best = a; } }
     if (best) return { ...no, kind: 'agent', id: best.id };
@@ -176,6 +188,7 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
       dt = Math.min(dt, .1); T += dt; time.value = T; if (sim && simNow !== sim && !heard.has(sim)) { heard.add(sim); sim.on?.('clean', e => clouds.clean(e, sim)); } simNow = sim; if (!L.s) return;
       const fresh = state !== L.s, news = fresh || seen !== L.version || lifted !== liftNow || opened !== openNow || today !== L.s.today, changed = news || held !== heldNow; if (changed) { held = heldNow; building.hold(held ? JSON.parse(held) : null); }
       if (news) { if (fresh) born.clear(); lifted = liftNow; inHand(lifted); const steps = L.undoData(1e9).length; going.back = steps < stepsWas; stepsWas = steps; if (going.back) touch.uniforms.uRed.value = 0; today = L.s.today; building.lift(lifted); opened = openNow; building.open(opened ? opened.split('|') : []); const y = JSON.stringify([L.s.out, L.s.paths, lifted, guests().snowmen]); if (fresh || y !== yardSig) { yardSig = y; buildYard(true); } const land = JSON.stringify([L.s.floors[0].cells, L.s.out, L.s.paths]); if (fresh || land !== landSig) { landSig = land; place.refresh(); } state = L.s; seen = L.version; }
+      broken.update(L.broken(), drawnAt, placed, { view, far: now.d, version: L.version + ':' + (lifted ?? ''), fresh, sim, seenBy: visible, stars: clouds.burst, high: building.height });
       building.update(dt, changed, fresh, now.d, sim?.agents, !news); place.update(dt, T, now.d); goal.y = level(); drawGuests(dt); const party = sky2.update(dt, now.x, now.y, now.z, now.d); evening += ((document.querySelector('.dusk.on') ? 1 : 0) - evening) * (1 - Math.exp(-dt * 2)); dusk.value = Math.max(party, evening); // the interface lays its lilac veil: then it is evening here too
       sky2.snowfall(T, snow.value, now.x, now.y, now.z);
       const k = 1 - Math.exp(-dt * 9); for (const i in now) now[i] += (goal[i] - now[i]) * k; aim(); light(dt, sim?.clock);

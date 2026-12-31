@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { THINGS } from '../things/index.js';
 import { parts, motion, pose, MAT } from './art.js';
 import { time, DROP, PUFF, MOVE } from './mesh.js';
+import { ail } from './broken.js';
 import { touch, landing, back, clamp, T } from './touch.js';
 export class Movers {
   constructor(parent) { this.group = new THREE.Group(); this.map = new Map(); parent.add(this.group); }
@@ -20,11 +21,11 @@ export class Movers {
   update(state, busy) {
     const t = time.value;
     for (const g of this.group.children) {
-      const u = g.userData, own = !!THINGS[u.key] || u.key.startsWith('school'); arrive(g, u, t);
+      const u = g.userData, own = !!THINGS[u.key] || u.key.startsWith('school'); arrive(g, u, t); for (const o of g.children) o.visible = true; const s = ail.of(u.id); if (s) { g.matrixAutoUpdate = false; g.updateMatrix(); g.matrix.premultiply(s.A); g.matrixWorldNeedsUpdate = true; } else g.matrixAutoUpdate = true;
       const q = state(u.id), m = own ? motion(u.key, t, busy(u.id, u.key, u.p)) : null;
       for (const o of g.children) { const p = o.userData.p;
         if (own) pose(o, p, m?.[p.name]);
-        else { o.position.set(p.x, p.y, p.z); if (p.name.startsWith('seat')) o.rotation.x = q?.seats?.[+p.name.slice(4)] || 0; else if (p.name.startsWith('duck')) swim(o, +p.name.slice(4), t); else if (p.name === 'ball') { if (q?.ball) o.position.set(q.ball.x, q.ball.y, q.ball.z); } else o.rotation.y = q?.a || 0; } }
+        else { o.position.set(p.x, p.y, p.z); if (p.name.startsWith('seat')) o.rotation.x = q?.seats?.[+p.name.slice(4)] || 0; else if (p.name.startsWith('duck')) swim(o, +p.name.slice(4), t); else if (p.name === 'ball') { if (q?.ball) o.position.set(q.ball.x, q.ball.y, q.ball.z); } else o.rotation.set(0, q?.a || 0, 0); } if (s) { if (p.name.startsWith('seat')) o.rotation.z = 0; ail.bend(o, p.name, s); } else if (p.name.startsWith('seat')) o.rotation.z = 0; }
     }
   }
 }

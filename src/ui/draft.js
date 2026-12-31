@@ -38,6 +38,8 @@ export function build(D) {
   return D.sides ? L.resizeRoom(D.id, D.sides) : D.type === 'floor' ? L.addFloor(D.f, D.x, D.z, D.w, D.h) : L.addRoom(D.type, D.f, D.x, D.z, D.w, D.h);
 }
 const coinsWord = n => n % 10 === 1 && n % 100 !== 11 ? 'монеты' : 'монет';
+// The entrance that this new floor would shut: it can be carried aside.
+export const entranceIn = D => D.type === 'floor' && !D.f && /выход/.test(D.plan?.msg || '') ? L.s.doors.find(d => { const x = d.x + d.dx, z = d.z + d.dz; return x >= D.x && x < D.x + D.w && z >= D.z && z < D.z + D.h; }) || null : null;
 // What the board says: { name, size, say, bad, can, cost }
 export function words(D) {
   const p = D.plan, stairs = D.type === 'stairs', short = p.poor && p.cost > L.s.money;

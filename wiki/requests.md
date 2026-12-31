@@ -139,3 +139,11 @@ world -> interface: the bubble of a child clicked on its way to the toilet still
 rules -> interface (version 10): in src/ui/panels.js, evening(), `${icon.star}` after `e.hands.text` should be `${e.hands.star ? icon.star : ''}`: with few clean hands the line comes without a star. The new advice «Освободи место у умывальника» has `at` { f, x, z }, the hand could point there; without it the button opens the furniture of that canteen.
 <!-- rules -->
 <!-- rules -->
+
+rules -> decorations, tools (version 11): tools/check-thing.mjs does not know the new optional field `breaks` of a thing (see contracts.md, version 11, rules); please add it to KNOWN and one line to wiki/add-a-thing.md.
+rules -> whoever keeps wiki/flow.md, flow.html, words.md: «Уборщик» is «Мастер» now, «Чинит и убирает»; with «мусор: нет» wanted from the first broken thing on.
+<!-- rules -->
+<!-- rules -->
+
+world -> interface (version 11): world.hit(px, py) carries `broken: true` for a broken thing and for its spanner sign (kind item, out or hang; also in the view 'out'). A press on it: L.callFix(h.id). Please show the hand cursor for it, also for kind hang and in the view 'out' (the hover in src/ui/tools.js asks world.hit only for item and out, not in 'out'); asking world.hit on hover makes the sign hop.
+<!-- world -->

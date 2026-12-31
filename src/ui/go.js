@@ -37,6 +37,7 @@ export function where(t, f = 0, near = null) {
   // the room touched last, one on this storey, any
   const best = l => l.find(r => r.id === near) || l.find(r => r.f === f) || l[0], own = t.room && byId(t.room);
   if (k === 'day') return { home: 'day' };
+  if (k === 'thing') { const b = L.broken().find(b => b.id === +v); return b ? { home: 'thing', id: b.id, f: b.f } : null; } // something broken: only to be seen and pressed
   if (k === 'view') return { home: 'view', f: +v };
   if (k === 'people') return { home: 'people', side: WORKERS[v] ? 'jobs' : '', role: WORKERS[v] ? v : null };
   if (k === 'plan') return { home: 'plan', cls: t.cls || (byId(+v) ? null : +v) || null, slot: t.slot ?? null, name: t.slot == null ? null : t.name || t.text?.split(': ').at(-1) || null };
@@ -69,9 +70,12 @@ export function starHint() {
   if (key !== hintKey) { hintKey = key; hintIs = L.smartHint(); } return hintIs;
 }
 export const starTask = () => /звёзд за учёбу/.test(L.task()?.text || '') && !L.progress()?.done ? starHint() : null;
+// The broken thing of the task, when somebody is there to mend it: the child may call for it.
+export const firstBroken = () => L.task()?.say && L.s.workers.some(w => w.role === 'cleaner') ? L.broken().find(b => b.id === L.s.mend.first?.id) || null : null;
 // What the task wants next: { point, room?, f? }. Looks at what is still missing, so a task with several parts never points at a part that is ready.
 export function wanted(now = 0) {
   const t = L.task(), s = L.s; if (!t || L.progress()?.done) return null;
+  const sick = firstBroken(); if (sick) return { point: ['thing', sick.id], f: sick.f };
   const p = (typeof t.point === 'function' ? t.point(s, L) : t.point) || [], shell = L.cells(now) && !L.wallsDone(now) ? { point: ['build', 'wall'] } : L.cells(0) && !s.doors.length ? { point: ['build', 'door'], f: 0 } : null;
   const fill = r => { const [tool, k] = missing(r) || []; return { point: k ? [tool === 'hang' ? 'walls' : 'items', k, r.type] : ['room', r.id], room: r.id, f: r.f }; };
   const invite = r => { const b = blocked(r); return b ? { ...(b.to || { point: ['room', r.id], room: r.id, f: r.f }), why: b.msg } : { point: ['kids'], room: r.id }; };

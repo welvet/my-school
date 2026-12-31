@@ -1,7 +1,7 @@
 // Everything a click can do. Buttons carry data-do="name:a:b".
 import { ROOMS, SUBJ, WORKERS } from '../data.js';
-import { G, save, saved, savedUndo, floorNow, showSchool, photo, goal, roomHere, homeRoom } from './game.js';
-import { where, stairsDoor } from './go.js'; import { size as newSize } from './draft.js';
+import { G, save, saved, savedUndo, floorNow, showSchool, showSpot, spotOf, photo, goal, roomHere, homeRoom } from './game.js';
+import { where, stairsDoor } from './go.js'; import { size as newSize, entranceIn } from './draft.js';
 import { el, put, nudge, btn } from './dom.js';
 import { art, who, adult, known, pic } from './pictures.js';
 import { play, setSounds, setMusic } from './sound.js';
@@ -12,13 +12,14 @@ export const hush = () => toastEl?.classList.remove('on');
 export const setup = { litter: 'grow', all: '' };
 // A message stays until an eight-year-old has read it: at least four seconds.
 const readTime = t => Math.max(4000, 1500 + t.length * 130);
-export function toast(msg, more) { toastEl ||= el('toast'); toastEl.innerHTML = `<b>${msg}</b>${more ? btn(more, '', 'Вернуть') : ''}`; toastEl.classList.toggle('more', !!more); toastEl.classList.remove('on'); void toastEl.offsetWidth; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), readTime(msg)); }
+export function toast(msg, more, word = 'Вернуть') { toastEl ||= el('toast'); toastEl.innerHTML = `<b>${msg}</b>${more ? btn(more, '', word) : ''}`; toastEl.classList.toggle('more', !!more); toastEl.classList.remove('on'); void toastEl.offsetWidth; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), readTime(msg)); }
 const cls = () => L.s.classes.find(c => c.id === G.cls) || L.s.classes[0];
 const show = (panel, arg = null) => { G.tip = null; hush(); G.claimed = -1; G.wait = G.just = null; drop(); G.tray = G.page = null; G.side = ''; G.had = L.progress()?.done ? L.s.task : -1; G.panel = panel; G.arg = arg; };
 // The one door: a tip { point, room?, cls? } leads to the very tab, room or class, and a thing that it names is put in the hand.
 export function go(t) {
   const w = t && where(t, floorNow(), G.near), take = w?.take; if (!w) return play('no');
   if (w.home === 'day') { if (G.panel) act.close(); play('click'); return nudge(document.querySelector('.day'), 'hop'); }
+  if (w.home === 'thing') { play('click'); show(null); const q = spotOf(w.id); if (G.world.view !== q.f) { G.world.setView(q.f); showSchool(26); } showSpot(q.x, q.z, 3, 3); G.point = true; return; }
   if (w.home === 'view') { if (G.panel) show(null); return act.view(w.f); }
   play('click');
   if (w.home === 'size') { show(null); if (w.f !== floorNow() || G.world.view === 'out') { G.world.setView(w.f); showSchool(26); } act.room(w.room); act.size(w.room); G.grown = w.room; return; }
@@ -32,7 +33,13 @@ export function go(t) {
   if (take) { G.want = take[1]; take[0] === 'room' && !roomThere(take[1]) || pickTool(...take); G.point = G.aimed = true; }
 }
 // A new storey opens at the first visit. False: the walls below have a gap.
+const showEntrance = () => { const e = G.move; if (G.world.view !== 0) { G.world.setView(0); showSchool(26); } showSpot(e.x + .5, e.z + .5, 6, 4); };
 const storey = v => { if (L.s.floors[v]) return true; if (!L.canFloor(v)) return false; L.openFloor(v); G.dirty = true; play('build'); return true; };
+// A press on something broken: the caretaker comes at once. Pressed again it only hops: nothing new to say.
+export function fix(id) {
+  const r = L.callFix(id); G.dirty = true; if (r.point) { play('no'); return toast('Нужен мастер', 'go:' + r.point.join(':'), 'Нанять'); } if (!r.ok) return;
+  play('hop'); if (r.first) { play('pick'); toast('Мастер бежит!'); }
+}
 // Something needs all walls first: the camera, the hand and the tool go to the missing piece; when it stands, back to what was wanted.
 function wallFirst(f, then) {
   play('no'); toast('Сначала подними все стены'); drop(); G.panel = null; if (!L.wallGap(f)) return; if (f !== floorNow() || G.world.view === 'out') { G.world.setView(f); showSchool(26, true); }
@@ -108,7 +115,10 @@ export const act = {
   reward() { const n = L.claim(); if (!n) return; play('win'); setTimeout(() => play('coin'), 700); G.dirty = true; G.gift = { n, t: performance.now() }; G.hint = null; G.claimed = G.panel !== 'evening' && L.s.task; if (L.finale?.()) { G.gift = null; act.finale(); } },
   // A button that leads somewhere carries the tip in its name.
   go(k, v, room, cls, f, slot, name) { if (!k) return act.close(); G.hint = ['walls', 'items', 'out', 'build', 'rooms', 'people'].includes(k) ? v ? [k, v] : [k] : null; go({ point: v ? [k, v] : [k], room: +room || 0, cls: +cls || 0, ...(f ? { f: +f } : {}), ...(slot ? { slot: +slot, name } : {}) }); },
-  show() { go(goal() || L.nextStep() || L.advice()[0]); },
+  show() { if (G.move) return G.point = !showEntrance(); go(goal() || L.nextStep() || L.advice()[0]); },
+  // New floor cannot be drawn before the entrance: it is carried aside, then the drawing goes on where it was.
+  aside() { const d = G.draft, e = d && entranceIn(d); if (!e) return; play('click'); const { type, f, x, z, w, h } = d; drop(); G.tray = G.panel = null; G.move = { id: e.id, x: e.x, z: e.z, dx: e.dx, dz: e.dz, draft: { type, f, x, z, w, h } }; showEntrance(); G.point = true; },
+  stay() { play('click'); G.move = null; },
   // The evening waits until the child has finished: nothing in the hand, no shelf open. Its sign opens it at once.
   evening() { const e = G.eve; if (!e) return; G.eve = null; show('evening', e); G.hint = null; G.dirty = true; save(); },
   day() {

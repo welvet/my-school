@@ -10,7 +10,8 @@ export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a,
 export const back = t => { t = clamp(t) - 1; return 1 + t * t * (2.7 * t + 1.7); }; // goes a little too far and comes back
 const V4 = () => new THREE.Vector4();
 // what the shader reads. hop: x z time height · hover, blush: x z amount · fall: where a thing comes from when it leaves the hand · move: dx, height of the arc, dz, turn
-const uniforms = { uHop: { value: [V4(), V4(), V4(), V4()].map(v => v.set(0, 0, -9, 0)) }, uHover: { value: V4().set(-99, 0, 0, 0) }, uBlush: { value: V4().set(-99, 0, 0, 0) }, uFall: { value: V4().set(0, T.lift.up, 0, 0) }, uRed: { value: 0 }, uJump: { value: V4().set(-99, 0, -9, 0) }, uMove: { value: V4() } };
+const uniforms = { uHop: { value: [V4(), V4(), V4(), V4()].map(v => v.set(0, 0, -9, 0)) }, uHover: { value: V4().set(-99, 0, 0, 0) }, uBlush: { value: V4().set(-99, 0, 0, 0) }, uFall: { value: V4().set(0, T.lift.up, 0, 0) }, uRed: { value: 0 }, uJump: { value: V4().set(-99, 0, -9, 0) }, uMove: { value: V4() },
+  uAil: { value: [0, 1, 2].map(() => new THREE.Matrix4()) }, uSick: { value: [0, 1, 2].map(() => V4().set(0, 0, 0, 0)) }, uSlip: { value: [0, 1, 2].map(() => V4().set(0, 0, 0, 0)) }, uSag: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, uSide: { value: [0, 1, 2].map(() => new THREE.Vector3(0, 0, 1)) } }; // broken things: how they are bent, their pivot, the side of the wall they hang on
 // something was clicked: it ducks, jumps and lands. t: seconds since then. Height, stretch, width
 export const jump = t => { const k = t / T.jump; if (!(k > 0 && k < 1)) return { up: 0, s: 1, w: 1 }; const q = Math.sin(k * Math.PI * 2 - Math.PI / 2 + .6) * Math.sin(k * Math.PI); return { up: .26 * Math.max(0, Math.sin((k - .15) / .7 * Math.PI)) * (k > .15 && k < .85 ? 1 : 0), s: 1 + .12 * q, w: 1 - .07 * q }; };
 let n = 0; const bits = []; // puffs and crumbs in the air

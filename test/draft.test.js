@@ -26,3 +26,7 @@ test('a new size, also of an L-shaped room; undo gives it back', () => {
   d = D.corner(D.size(room()), 1, 1, 0, 0); assert.ok(d.plan.ok, 'stops before it is too small'); assert.ok(d.w >= min[0] && d.h >= min[1] && d.plan.cost < 0); L.undo(); assert.equal(room().w, 5);
   assert.ok(D.build(D.pull('class', 0, { x: 13, z: 8 }, { x: 14, z: 13 })).ok); assert.equal(Object.keys(room().cells).length, 26); d = D.corner(D.size(room()), 1, 1, 18, 15); assert.equal(d.plan.list.length, 2, 'the strip is as long as the outermost cells'); assert.ok(D.build(d).ok);
 });
+test('new floor before the entrance: the draft knows which one is in the way', () => {
+  school(); const e = L.s.doors[0], d = D.pull('floor', 0, { x: 22, z: 17 }, { x: 26, z: 19 }); assert.equal(d.plan.ok, false); assert.equal(D.entranceIn(d)?.id, e.id); assert.equal(D.entranceIn(D.pull('floor', 0, { x: 13, z: 17 }, { x: 16, z: 19 })), null); assert.equal(D.entranceIn(D.pull('class', 0, { x: 13, z: 7 }, { x: 18, z: 11 })), null);
+  assert.ok(L.moveThing(e.id, 0, 14.5, 17).ok); assert.ok(D.fresh(d).plan.ok); assert.equal(D.entranceIn(D.fresh(d)), null);
+});

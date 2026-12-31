@@ -72,6 +72,40 @@ for (const [k, T] of Object.entries(THINGS)) {
 for (const k of [...Object.values(ROOMS).flatMap(r => Object.keys(r.need).filter(t => r.need[t] > 1)), 'plant', 'window', 'poster', 'drawings', 'tree', 'flowers', 'path']) (ITEMS[k] || OUT[k]).many = 1;
 // What a child in the queue may like: one thing that children play with.
 export const LIKES = Object.entries({ ...ITEMS, ...OUT }).filter(([k, D]) => (THINGS[k]?.use || D.play) && !D.unlock && !NEEDED.has(k)).map(([k]) => k);
+/* What can break and how it looks. how: the few ways the world knows: spray (little fountain), tilt (hangs askew), wobble, tumble (small things fall out), stuck, squeak, note (a false one).
+   y: height of the spot above the floor, tool: 'hammer' or 'spanner', text: what one sees, broke: for the task and the evening. A thing in src/things may say it itself: breaks: { how, y, tool, text, broke }. */
+const B = (how, y, tool, text, broke) => ({ how, y, tool, text, broke });
+export const BREAKS = {
+  sink:     B('spray', .7, 'spanner', 'Кран брызгает', 'Сломался кран'),
+  basin:    B('spray', .7, 'spanner', 'Кран брызгает', 'Сломался кран'),
+  board:    B('tilt', 1.1, 'hammer', 'Доска криво', 'Сломалась доска'),
+  poster:   B('tilt', 1.1, 'hammer', 'Плакат криво', 'Плакат криво'),
+  worldmap: B('tilt', 1.1, 'hammer', 'Карта криво', 'Карта криво'),
+  classphoto: B('tilt', 1.1, 'hammer', 'Фото криво', 'Фото криво'),
+  clock:    B('tilt', 1.1, 'hammer', 'Часы криво', 'Сломались часы'),
+  hoop:     B('tilt', 1.3, 'spanner', 'Кольцо криво', 'Сломалось кольцо'),
+  swing:    B('tilt', .5, 'spanner', 'Качели криво', 'Сломались качели'),
+  goal:     B('tilt', .9, 'spanner', 'Ворота криво', 'Сломались ворота'),
+  desk:     B('wobble', .35, 'hammer', 'Парта качается', 'Сломалась парта'),
+  table:    B('wobble', .35, 'hammer', 'Стол качается', 'Сломался стол'),
+  lowtable: B('wobble', .3, 'hammer', 'Стол качается', 'Сломался стол'),
+  chair:    B('wobble', .3, 'hammer', 'Стул качается', 'Сломался стул'),
+  bench:    B('wobble', .35, 'spanner', 'Верстак качается', 'Сломался верстак'),
+  pingpong: B('wobble', .35, 'spanner', 'Стол качается', 'Сломался стол'),
+  seat:     B('wobble', .3, 'hammer', 'Скамейка качается', 'Сломалась скамейка'),
+  picnic:   B('wobble', .35, 'hammer', 'Стол качается', 'Сломался стол'),
+  shelf:    B('tumble', .8, 'hammer', 'Книги падают', 'Сломался шкаф'),
+  booknook: B('tumble', .5, 'hammer', 'Книги падают', 'Сломалась полка'),
+  hatshelf: B('tumble', 1.25, 'hammer', 'Шапки падают', 'Сломалась вешалка'),
+  trophies: B('tumble', .6, 'hammer', 'Кубки падают', 'Упали кубки'),
+  tree:     B('stuck', 1.4, 'hammer', 'Мяч застрял', 'Застрял мяч'),
+  flagpole: B('stuck', 1.3, 'spanner', 'Флаг застрял', 'Застрял флаг'),
+  carousel: B('stuck', .3, 'spanner', 'Карусель застряла', 'Сломалась карусель'),
+  door:     B('squeak', .7, 'spanner', 'Дверь скрипит', 'Скрипит дверь'),
+  trampoline: B('squeak', .35, 'spanner', 'Батут скрипит', 'Сломался батут'),
+  piano:    B('note', .7, 'spanner', 'Пианино фальшивит', 'Сломалось пианино'),
+  ...Object.fromEntries(Object.entries(THINGS).filter(([, T]) => T.breaks).map(([k, T]) => [k, T.breaks])),
+};
 export const FLOOR_GOOD = [14, 10]; // the floor a click without a pull gives
 export const PRICE = { floor: 5, wall: 5, door: 50, room: 8, stairs: 150 };
 // min: the first grade that has it
@@ -102,7 +136,7 @@ export const WORKERS = {
   washer:  { name: 'Мойщик посуды', icon: '🧼', pay: 40, from: [0, 5], room: 'dish', about: 'Для маленькой кухни' },
   cook:    { name: 'Повар', icon: '👨‍🍳', pay: 70, from: [0, 5], room: 'kitchen', about: 'Для большой кухни' },
   rektor:  { name: 'Директор', icon: '👔', pay: 90, from: [0], room: 'rektor', about: 'Помогает всем учиться' },
-  cleaner: { name: 'Уборщик', icon: '🧹', pay: 40, from: [0, 4, 8], about: 'Собирает мусор' },
+  cleaner: { name: 'Мастер', icon: '🧹', pay: 40, from: [0, 4, 8], about: 'Чинит и убирает' },
 };
 const n = (s, pred) => s.classes.filter(pred || (() => true)).length;
 const has = (c, b) => [c ? 1 : 0, 1, b];
@@ -128,13 +162,16 @@ export const TASKS = [
   { text: 'Начни первый день', done: 'Первый день начался!', check: s => has(s.day > 1 || s.min != null), pay: 150, unlock: ['day', 'bin', 'cleaner', 'fklass'], point: ['day'] },
   { text: 'Укрась класс: 3 вещи', done: 'Класс украшен!', check: (s, L) => [Math.max(0, ...s.classes.map(c => L.decorIn(c))), 3], pay: 100, unlock: [], point: ['walls', 'poster'] },
   { text: 'Поставь 2 игры во дворе', done: 'Игры стоят!', check: (s, L) => [L.outs(o => ['sandbox', 'swing', 'slide', 'carousel'].includes(o.t)), 2], pay: 150, unlock: ['c:out', 'sandbox', 'swing', 'slide', 'tree', 'flowers', 'path', 'obin'], point: ['out', 'swing'] },
-  { text: 'Найми уборщика и поставь мусорку', was: 'Найми уборщика и поставь урну', done: 'Теперь будет чисто!', skip: s => s.opts.litter === 'none', check: (s, L) => [worker(s, 'cleaner') + (L.outs(o => o.t === 'obin') + s.items.filter(i => i.t === 'bin').length ? 1 : 0), 2], pay: 150, unlock: [], point: s => worker(s, 'cleaner') ? ['out', 'obin'] : ['people', 'cleaner'] },
+  { text: 'Найми мастера и поставь мусорку', was: ['Найми уборщика и поставь мусорку', 'Найми уборщика и поставь урну'], done: 'Теперь будет чисто!', skip: s => s.opts.litter === 'none', check: (s, L) => [worker(s, 'cleaner') + (L.outs(o => o.t === 'obin') + s.items.filter(i => i.t === 'bin').length ? 1 : 0), 2], pay: 150, unlock: [], point: s => worker(s, 'cleaner') ? ['out', 'obin'] : ['people', 'cleaner'] },
   { text: 'Построй остановку для автобуса', done: 'Остановка готова!', check: (s, L) => [L.outs(o => o.t === 'busstop'), 1], pay: 150, unlock: ['busstop', 'seat'], point: ['out', 'busstop'] },
   { text: 'Сделай туалет с раковиной', done: 'Туалет готов!', check: (s, L) => has(L.ready('wc')), pay: 150, unlock: ['wc', 'toilet', 'sink'], point: ['rooms', 'wc'] },
   { text: 'Построй комнату учителей', was: 'Построй учительскую', done: 'Комната готова!', check: (s, L) => has(L.ready('staff')), pay: 150, unlock: ['staff', 'sofa'], point: ['rooms', 'staff'] },
   { text: 'Открой ещё один класс', done: 'Новый класс открыт!', check: s => [n(s), 2], pay: 250, kids: 'any', unlock: ['g2'], point: ['rooms', 'class'] },
   { text: 'Построй парковку для грузовика', done: 'Парковка готова!', check: (s, L) => [L.outs(o => o.t === 'truck'), 1], pay: 150, unlock: ['truck'], point: ['out', 'truck'] },
   { text: 'Нужны столовая, кухня и мойщик', done: 'Столовая готова!', was: 'Столовая, маленькая кухня и мойщик', check: (s, L) => [(L.ready('canteen') ? 1 : 0) + (L.ready('dish') || L.ready('kitchen') ? 1 : 0) + (s.workers.some(w => w.role !== 'cleaner') ? 1 : 0), 3], pay: 400, unlock: ['canteen', 'dish', 'table', 'counter', 'washer'], point: ['rooms', 'canteen'] },
+  // The first thing that breaks, see L.breakFirst. `say` names it: «Сломался кран! Найми мастера».
+  { text: 'Вещь сломалась! Нужен мастер', say: (s, L) => L.firstBroken(), done: 'Снова как новое!', start: (s, L) => L.breakFirst(), check: (s, L) => has(!L.isBroken(s.mend.first?.id)), pay: 100, unlock: ['cleaner'],
+    point: (s, L) => { const o = L.broken().find(b => b.id === s.mend.first?.id); return !worker(s, 'cleaner') ? ['people', 'cleaner'] : o?.room ? ['room', o.room] : ['day']; } },
   { text: 'Город просит: 5 звёзд за учёбу', was: 'Коммуна просит: 5 звёзд за учёбу', done: '5 звёзд за учёбу!', how: 'Помогут разные уроки', check: (s, L) => [Math.max(0, ...s.classes.map(L.stars)), 5], pay: 250, unlock: ['g3', 'carousel'], point: (s, L) => { const h = L.smartHint(); return h?.soon ? ['day'] : h?.point || ['plan']; } },
   { text: 'Построй лестницу', done: 'Лестница готова!', check: s => has(s.stairs), pay: 150, unlock: ['stairs'], point: ['build', 'stairs'] },
   { text: 'Построй второй этаж', done: 'Второй этаж готов!', check: (s, L) => has(L.cells(1) > 20 && L.wallsDone(1)), pay: 300, unlock: [], point: ['build', 'floor'] },
@@ -155,7 +192,7 @@ export const TASKS = [
   { text: 'Построй все 5 этажей', done: 'Все 5 этажей готовы!', check: (s, L) => [[0, 1, 2, 3, 4].filter(f => L.cells(f) > 20 && L.wallsDone(f)).length, 5], pay: 2000, unlock: [], point: ['build', 'floor'] },
 ];
 // Where the tasks of a first-version save (33 of them) are now.
-export const V1_TASKS = [0, 1, 2, 3, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 33, 34, 35, 36, 37, 38];
+export const V1_TASKS = [0, 1, 2, 3, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39];
 // Rare small choices. One choice is always free. money, happy and smart are added; no money field means free.
 export const EVENTS = [
   { id: 'snow',   icon: '🌨️', text: 'Много снега!', choices: [{ icon: '⛄', text: 'Лепить', happy: 15, after: 'Во дворе снеговики' }, { icon: '📖', text: 'Учиться', smart: 6, after: 'В классах тепло' }] },

@@ -1,9 +1,9 @@
 // Always on the screen: the purse, the day, the shelf with everything one can take, storeys, marks above rooms.
 import { ROOMS, ITEMS, OUT, PRICE, SUBJ, ACT, FOOD, WORKERS } from '../data.js';
-import { G, aim, floorNow, paused, clearTray, showSchool, rem, homeRoom, goal } from './game.js';
+import { G, spotOf, aim, floorNow, paused, clearTray, showSchool, rem, homeRoom, goal } from './game.js';
 import { el, put, btn, coins, num, icon, mark } from './dom.js';
 import { queue } from './kids.js';
-import { pic, who, DISH, helper, adult, planPic, undoPic, subj, ACT_PIC } from './pictures.js';
+import { spanner, pic, who, DISH, helper, adult, planPic, undoPic, subj, ACT_PIC } from './pictures.js';
 import { canTurn, drawn } from './tools.js'; import { tabOf, kindOf, YARD, SHELF, roomTabs } from './tabs.js'; import { missing, blocked } from './go.js'; import { taskHere } from './panels.js';
 const L = G.L; let top, right, tray, floors, marks, gift, money = null, shelfKey = '', freshT;
 export function initHud() { [marks, top, right, floors, tray, gift] = ['marks', 'stats', 'right', 'floors', 'tray', 'gift'].map(c => el(c)); }
@@ -76,12 +76,12 @@ export function updateHud(dt) {
   put(right, day + btn('menu', 'round', icon.menu));
   if (clock.on) { const e = right.querySelector('.time'), m = Math.floor(clock.min / 5) * 5, x = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; if (e.textContent !== x) e.textContent = x; }
   // the storeys, drawn as a little house: the roof shows the school from outside
-  const n = s.floors.length, max = s.stairs && L.canFloor(n) && n < L.MAXF ? n + 1 : n; let fl = '';
-  if (s.stairs) { fl = `<button class="roof ${G.world.view === 'out' ? 'on' : ''}" data-do="view:out"><svg viewBox="0 0 80 40"><path d="M9 34L40 8l31 26z"/></svg></button>`; for (let i = max - 1; i >= 0; i--) fl += `<button class="storey ${G.world.view === i ? 'on' : ''} ${i >= n ? 'new' : ''} ${a[0] === 'view' && a[1] === i ? 'hot' : ''}" data-do="view:${i}">${i + 1}<i>этаж</i></button>`; }
+  const n = s.floors.length, max = s.stairs && L.canFloor(n) && n < L.MAXF ? n + 1 : n; let fl = ''; const sick = L.broken();
+  if (s.stairs) { fl = `<button class="roof ${G.world.view === 'out' ? 'on' : ''}" data-do="view:out"><svg viewBox="0 0 80 40"><path d="M9 34L40 8l31 26z"/></svg></button>`; for (let i = max - 1; i >= 0; i--) fl += `<button class="storey ${G.world.view === i ? 'on' : ''} ${i >= n ? 'new' : ''} ${a[0] === 'view' && a[1] === i ? 'hot' : ''}" data-do="view:${i}">${i + 1}<i>этаж</i>${G.world.view !== i && sick.some(b => b.f === i) ? spanner : ''}</button>`; }
   put(floors, fl);
   drawShelf(a, T);
   if (G.refit) { G.refit = false; showSchool(); } // now the height of the board is known
-  clearTray(tray); drawMarks(); drawGift();
+  clearTray(tray); drawMarks(); drawGift(); if (G.thanks) drawThanks();
 }
 // The title is the board, one button and the living school behind them. No shelf.
 function title() { tray.className = 'tray away'; }
@@ -99,6 +99,12 @@ function drawMarks() {
   const low = tray.getBoundingClientRect().top - 20;
   put(marks, list.map(([, act, h, c]) => btn(act, 'mark ' + c, h)).join(''));
   list.forEach(([r], i) => { const q = onWall(r, f, Math.min(r.w, marks.children[i].classList.contains('go') ? 4 : 1)), d = marks.children[i]; d.style.left = q.px + 'px'; d.style.top = (Math.abs(q.px - innerWidth / 2) < innerWidth * .32 ? Math.max(q.py, (G.top || 0) + 2 * rem()) : q.py) + 'px'; d.style.display = q.py > low || G.world.toScreen(r.x + r.w / 2, f * 2.2, r.z + r.h).py < (G.top || 0) + 3 * rem() ? 'none' : ''; });
+}
+// What was mended after a call says thank you: five coins and a star fly from it to the purse. Seen from another storey they come out of its button.
+function drawThanks() {
+  const { n, id } = G.thanks, q = spotOf(id), b = top.getBoundingClientRect(), v = G.world.view, e = q && v !== 'out' && v !== q.f && floors.querySelector(`[data-do="view:${q.f}"]`)?.getBoundingClientRect(); G.thanks = null; if (!q) return;
+  const s = e ? { px: e.x + e.width / 2, py: e.y } : G.world.toScreen(q.x, q.f * 2.2 + .8, q.z), x = Math.max(60, Math.min(innerWidth - 60, s.px)), y = Math.max(60, Math.min(innerHeight - 60, s.py)) - 3 * rem(), own = el('gift');
+  put(own, Array.from({ length: n + 1 }, (_, i) => `<span class="${i === n ? 'big' : ''}" style="--x:${x + (i % 3) * 34 - 46}px;--y:${y + i % 2 * 22}px;--u:${b.left + 24}px;--v:${b.top + 12}px;animation-delay:${i * 90}ms">${i === n ? icon.star : icon.coin}</span>`).join('')); setTimeout(() => own.remove(), 2600);
 }
 function drawGift() { // coins fly from the board to the purse, or from the purse to what was built
   if (G.spend) { const b = top.getBoundingClientRect(), { x, y } = G.spend; G.spend = null; put(gift, Array.from({ length: 9 }, (_, i) => `<span style="--x:${b.left + 24}px;--y:${b.top + 12}px;--u:${x + (i % 3) * 40 - 40}px;--v:${y + (i % 2) * 30 - 15}px;animation-delay:${i * 45}ms">${icon.coin}</span>`).join('')); setTimeout(() => put(gift, ''), 1500); }
