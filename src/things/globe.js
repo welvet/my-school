@@ -1,6 +1,6 @@
 export default {
   name: 'Глобус', cost: 40,
-  place: 'floor', size: [1, 1], rooms: ['class', 'staff'],
+  place: 'floor', size: [1, 1], rooms: ['class', 'staff', 'fklass'],
   back: true, solid: true,
   model: k => {
     const { C } = k, z = -.13;

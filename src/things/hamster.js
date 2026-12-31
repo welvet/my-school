@@ -2,7 +2,7 @@ import { face } from './lib/face.js';
 // The class hamster. When children watch, it runs too fast and goes round with the wheel.
 export default {
   name: 'Хомяк', cost: 60,
-  place: 'floor', size: [1, 1], rooms: ['class', 'staff'], back: true, solid: true,
+  place: 'floor', size: [1, 1], rooms: ['class', 'staff', 'fklass'], back: true, solid: true,
   model: k => {
     const { C } = k, x1 = .42, z0 = -.34, z1 = .14, y1 = 1.14, m = (z0 + z1) / 2, q = { own: 1, seg: 7 };
     return [

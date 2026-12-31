@@ -9,7 +9,7 @@ function room(t, f, x, z, w, h) {
   for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) for (const k in r.cells) { const [a, b] = k.split(',').map(Number); if (!L.linked(r) && !L.inRoom(r, a + dx, b + dz) && L.isFloor(f, a + dx, b + dz) && !L.roomAt(f, a + dx, b + dz)) L.addWallThing('door', f, a + .5 + dx * .35, b + .5 + dz * .35); }
   assert.ok(L.linked(r), 'door of ' + t); furnish(r); assert.ok(L.furnished(r), t + ' furniture'); giveWindows(r); return r;
 }
-function school({ classes = 2, stop = true, canteen = true, play = true, litter = 'lots' } = {}) {
+function school({ classes = 2, stop = true, canteen = true, play = true, litter = 'lots', tiny = 0 } = {}) { // tiny: how many of the classes are a förskoleklass
   L.load(L.newState({ all: true, litter })); L.s.money = 1e6; const made = []; let f = 0;
   while (made.length < classes) {
     if (f) L.openFloor(f); ok(L.addFloor(f, 6, 3, 24, 14)); walls(f);
@@ -17,12 +17,12 @@ function school({ classes = 2, stop = true, canteen = true, play = true, litter 
     const spots = [[6, 3, 5, 6], [11, 3, 5, 6], [16, 3, 5, 6], [11, 11, 5, 6], [6, 11, 5, 6], [22, 11, 6, 6]];
     if (!f) { if (canteen) { room('canteen', 0, 20, 10, 8, 7); room('dish', 0, 22, 3, 3, 4); spots.pop(); } room('wc', 0, 25, 3, 3, 3); }
     if (f === 1) { room('gym', 1, 21, 3, 6, 6); room('music', 1, 11, 11, 5, 6); room('work', 1, 22, 11, 6, 6); room('staff', 1, 6, 11, 5, 6); spots.length = 3; }
-    for (const p of spots) if (made.length < classes) made.push(room('class', f, ...p)); f++;
+    for (const p of spots) if (made.length < classes) made.push(room(made.length < tiny ? 'fklass' : 'class', f, ...p)); f++;
   }
   if (play) for (const a of [['swing', 32, 2], ['slide', 36, 2], ['carousel', 32, 6], ['sandbox', 36, 6], ['stadium', 31, 10], ['seat', 14, 20], ['obin', 20, 20]]) ok(L.addOut(...a));
   if (stop) ok(L.addOut('busstop', 5, 0)); if (canteen) { ok(L.addOut('truck', 14, 0)); L.hireWorker('washer'); } ok(L.addOut('cars', 24, 0)); L.hireWorker('cleaner');
   L.hireWorker('rektor'); staff(classes + 3);
-  made.forEach((r, i) => L.openClass(r, 1 + i % 9)); L.s.classes.forEach(autoPlan); return made;
+  made.forEach((r, i) => assert.ok(L.openClass(r, i < tiny ? 0 : 1 + (i - tiny) % 9))); L.s.classes.forEach(autoPlan); return made;
 }
 // Own idea of the walls, not the one the walkers use.
 function mayCross(f, x0, z0, x1, z1) {
@@ -43,7 +43,7 @@ function staffWatch(sim) {
     t += dt; const inn = new Map(); for (const id of since.keys()) if (!L.s.rooms.some(r => r.id === id)) since.set(id, t); /* erased, may come back with undo */ for (const r of L.s.rooms) if (!since.has(r.id)) since.set(r.id, t);
     const now = L.version + ':' + JSON.stringify(L.s.classes.map(c => c.plan)); if (now !== ver) { ver = now; for (const r of L.s.rooms) { const q = sign(r); if (signs.has(r.id) && signs.get(r.id) !== q) since.set(r.id, t); signs.set(r.id, q); } } // walls, doors or the plan were changed by hand: time to sort it out
     for (const a of sim.agents) if (a.kind === 'teacher' && !a.hidden) {
-      const r = L.roomAt(a.f, Math.floor(a.x), Math.floor(a.z)); if (!r || !['class', 'gym', 'music', 'work'].includes(r.type) || passage(r) || since.get(r.id) > 0.5 && t - since.get(r.id) < 40) { idle.delete(a); continue; }
+      const r = L.roomAt(a.f, Math.floor(a.x), Math.floor(a.z)); if (!r || !['class', 'fklass', 'gym', 'music', 'work'].includes(r.type) || passage(r) || since.get(r.id) > 0.5 && t - since.get(r.id) < 40) { idle.delete(a); continue; }
       const o = inn.get(r.id); if (o) { const k = `two in ${r.type}: ${[o.say, a.say].sort().join('+')}`; bad.set(k, (bad.get(k) || 0) + 1); } inn.set(r.id, a);
       const i = Math.max(0, sim.clock.slot), c = L.s.classes.find(c => c.plan[i]?.t === a.ref.id), own = sim.clock.on && c && (L.lessonRoom(c, i) || L.s.rooms.find(q => q.id === c.room))?.id === r.id;
       idle.set(a, own ? 0 : (idle.get(a) || 0) + dt); if (idle.get(a) > 15) { const k = 'no lesson, in class: ' + a.say; bad.set(k, (bad.get(k) || 0) + 1); }
@@ -101,10 +101,10 @@ test('building, erasing and firing in the middle of the day, 12 random days', ()
   let edits = 0, jumps = 0; const chance = Math.random; // logic.js uses Math.random too: seeded here, so a bad day can be repeated
   try {
   for (let n = +process.env.FROM || 0; n < (+process.env.DAYS || 12); n++) {
-    Math.random = seeded(5000 + n); const r = seeded(100 + n), R = (a, b) => a + Math.floor(r() * (b - a)); school({ classes: 3 + n % 6 }); if (n % 2) { L.addOut('rink', 22, 20); L.addOut('climb', 1, 4); } L.s.today = [null, 'snow', 'moose'][n % 3]; const sim = createSim({ rnd: seeded(n) }), w = watcher(sim); let next = 1;
+    Math.random = seeded(5000 + n); const r = seeded(100 + n), R = (a, b) => a + Math.floor(r() * (b - a)); school({ classes: 3 + n % 6, tiny: n % 3 }); if (n % 2) { L.addOut('rink', 22, 20); L.addOut('climb', 1, 4); } L.s.today = [null, 'snow', 'moose'][n % 3]; const sim = createSim({ rnd: seeded(n) }), w = watcher(sim); let next = 1;
     day(sim, { w, each: t => {
       if (t < next) return; next = t + r() * 1.6; edits++; const f = R(0, L.s.floors.length), x = R(0, 44), z = R(0, 30), k = R(0, 21);
-      if (k < 4) L.erase(f, x, z); else if (k === 4) L.addItem(['desk', 'plant', 'bin', 'table', 'chair'][R(0, 5)], f, x, z); else if (k === 5) L.addOut(['tree', 'swing', 'sandbox', 'carousel', 'fountain', 'busstop', 'cars'][R(0, 7)], x, z);
+      if (k < 4) L.erase(f, x, z); else if (k === 4) L.addItem(['desk', 'plant', 'bin', 'table', 'chair', 'ring', 'lowtable'][R(0, 7)], f, x, z); else if (k === 5) L.addOut(['tree', 'swing', 'sandbox', 'carousel', 'fountain', 'busstop', 'cars'][R(0, 7)], x, z);
       else if (k === 6) L.undo(); else if (k === 7) { const T = L.s.teachers; if (T.length) L.fire(T[R(0, T.length)].id); } else if (k === 8) L.s.cands[0] ? L.hire(L.s.cands[0].id) : staff(L.s.teachers.length + 1); else if (k === 9) { const p = L.s.rooms[R(0, L.s.rooms.length)]; if (p) L.erase(p.f, p.x + R(0, p.w), p.z + R(0, p.h)); }
       else if (k === 10) { const o = L.s.out[R(0, L.s.out.length)]; if (o) L.erase(0, o.x, o.z); } else if (k === 11) { L.addFloor(0, x, z, 3, 3); } else if (k === 12) L.addRoom(['wc', 'staff', 'class', 'rektor'][R(0, 4)], f, x, z, R(2, 5), R(2, 5));
       // doors, windows, pictures, decorations; rooms that shrink, grow and get a new class
@@ -171,8 +171,8 @@ test('grades 1 to 3 come and go with a parent: on foot, by bicycle, car and bus'
   for (const k of ['hug', 'wave', 'ride', 'passenger']) assert.ok(w.anims[k], k); for (let i = 0; i < 900; i++) sim.step(.1); assert.equal(sim.agents.filter(a => a.kind === 'parent').length, 0, 'parents went home'); assert.equal(sim.vehicles.filter(v => v.kerb !== undefined).length, 0); console.log('parents: most people at once', most, 'cars at the kerb', cars);
 });
 test('children use the things, whichever way they are turned, and the head teacher looks in', () => {
-  school({ classes: 6, play: false }); const put = new Map(); ok(L.addOut('slide', 36, 2, 1)); ok(L.addOut('swing', 32, 2, 1)); ok(L.addOut('carousel', 32, 8, 2)); const none = new Set(['door', 'window']);
-  for (const k in THINGS) { const T = THINGS[k], n = put.size; if (none.has(k)) continue; let r;
+  school({ classes: 6, play: false, tiny: 1 }); const put = new Map(); ok(L.addOut('slide', 36, 2, 1)); ok(L.addOut('swing', 32, 2, 1)); ok(L.addOut('carousel', 32, 8, 2)); const none = new Set(['door', 'window']);
+  for (const k in THINGS) { const T = THINGS[k], n = put.size; if (none.has(k)) continue; let r = L.s.items.find(i => i.t === k); if (r) { put.set(k, { id: r.id }); continue; }
     for (let i = 0; i < 600 && !r?.ok; i++) { const f = i % 3 ? 0 : 1, X = (i * 7 + n * 5) % 43, Z = (i * 3 + n * 2) % 29, rot = (n + i) % 4; r = T.place === 'yard' ? L.addOut(k, X, Z, rot) : T.place === 'wall' ? L.addWallThing(k, f, X + .5 + [0, .4, 0, -.4][i % 4], Z + .5 + [.4, 0, -.4, 0][i % 4]) : L.addItem(k, f, X, Z, rot); } if (r?.ok) put.set(k, r); }
   L.s.classes.forEach((c, k) => c.plan = [k % 2 ? 'free' : 'play', null, 'play', 'free', 'free', null].map(p => p && { k: p })); L.s.classes.forEach(c => { const p = [...c.plan]; autoPlan(c); p.forEach((q, i) => { if (q) c.plan[i] = q; }); });
   const sim = createSim({ rnd: seeded(12) }), w = watcher(sim), used = new Map(), far = []; let words = 0;
@@ -250,4 +250,27 @@ test('gym: the ball goes from hand to hand, one ball to a team, children do diff
     for (const a of sim.agents) if (a.ball) assert.ok(a.team, 'a ball outside the gym'); for (const a of l) acts.add(a.anim); if (l.length > 3) { seen++; if (new Set(l.map(a => a.anim)).size > 1) mixed++; }
   } });
   for (const k of ['pass', 'catch', 'shoot', 'ready']) assert.ok(acts.has(k), 'never: ' + k); assert.ok(flights > 50 && mixed > seen * .5, `${flights} ${mixed}/${seen}`);
+});
+
+const tinies = sim => sim.agents.filter(a => a.kind === 'kid' && L.isF(a.c)), plans = (...l) => L.s.classes.filter(L.isF).forEach((c, k) => { const T = s => L.s.teachers.find(t => t.subj === s && L.s.classes.every(o => o === c || !o.plan.some(p => p?.t === t.id))); c.plan = l.map((s, i) => { if (['play', 'lunch', 'free', null].includes(s)) return s && { k: s }; const t = T(s); assert.ok(t, 'teacher ' + s); return { k: 'lesson', t: t.id }; }); });
+test('förskoleklass: ring on the rug, then low tables, a parent both ways; one and two of them beside others', () => {
+  for (const tiny of [1, 2]) {
+    school({ classes: 4, tiny }); const F = L.s.classes.filter(L.isF); assert.equal(F.length, tiny); assert.deepEqual(F.map(L.className), ['FA', 'FB'].slice(0, tiny)); assert.ok(F.every(c => c.kids.length === 8));
+    const sim = createSim({ rnd: seeded(30 + tiny) }), w = watcher(sim), did = {}, toys = new Set(), came = new Set(), went = new Set(), T = new Set(); let ring = 0, both = 0, tables = 0, seats = 0, high = 0, k = 0;
+    day(sim, { w, each: () => { const { slot, min } = sim.clock, m = (min - 480) % 60, l = tinies(sim); for (const a of l) { if (a.deed && a.place?.thing.f !== undefined) toys.add(a.place.thing.t); if (a.floor) high = Math.max(high, Math.abs(a.y - a.f * FH - .05)); const P = sim.agents.find(p => p.kind === 'parent' && p.with === a.id && !p.hidden && Math.hypot(p.x - a.x, p.z - a.z) < 1.5); if (P && slot < 0) came.add(a.id); if (P && slot === 6) went.add(a.id); }
+      if (k++ % 6 || slot < 0 || slot > 5) return; for (const c of F) { if (c.plan[slot]?.k !== 'lesson') continue; const kids = l.filter(a => a.c === c), t = sim.agents.find(a => a.ref.id === c.plan[slot].t && a.kind === 'teacher');
+        if (m > 20 && m < 29) { ring += kids.filter(a => a.floor && a.place?.thing.t === 'ring').length; both += kids.length; if (t.floor) T.add(c.id + ':' + slot); } if (m > 40 && m < 58 && t.ref.subj !== 'sport') { tables += kids.filter(a => a.sit && a.place?.thing.t === 'lowtable').length; seats += kids.length; } for (const a of kids) if (a.floor) did[a.anim] = (did[a.anim] || 0) + 1; } } });
+    console.log('förskoleklass', tiny, 'on the rug', (ring / both).toFixed(2), 'at the tables', (tables / seats).toFixed(2), JSON.stringify(did), 'toys', [...toys].join(' ')); assert.ok(ring / both > .8, 'rug ' + ring / both); assert.ok(tables / seats > .75, 'tables ' + tables / seats); assert.ok(T.size >= tiny * 2, 'teacher on the rug'); assert.ok(high < .01); for (const a of ['sit', 'raise', 'clap', 'sway']) assert.ok(did[a], a); assert.ok(toys.has('toybox'));
+    assert.deepEqual(w.bad.slice(0, 5), []); assert.equal(w.jumps, 0); assert.equal(came.size, tiny * 8); assert.equal(went.size, tiny * 8); assert.ok(tinies(sim).every(a => a.gone && a.hidden));
+  }
+});
+test('förskoleklass: a board there, sport on the feet, a rug that is moved, tables that go, loading in the middle', () => {
+  const [r] = school({ classes: 2, tiny: 1 }), id = t => L.itemsIn(r).filter(i => i.t === t); staff(16); plans('math', 'sport', 'read', 'play', 'lunch', 'art'); let b; L.itemsIn(r).filter(i => i.t === 'shelf').forEach(i => L.erase(0, i.x, i.z, i.id)); for (let q = 0; q < 4 && !b?.ok; q++) for (let x = r.x; x < r.x + r.w; x++) for (let z = r.z; z < r.z + r.h; z++) if (!b?.ok) b = L.addItem('board', 0, x, z, q); ok(b);
+  const sim = createSim({ rnd: seeded(33) }), w = watcher(sim); let grade = null, up = 0, moved = false, gone = false, after = 0, stand = 0, few = 0, chalked = false, ringed = 0;
+  day(sim, { w, each: () => { const { slot, min } = sim.clock, m = (min - 480) % 60, B = sim.boards.get(r.id), l = tinies(sim); if (B?.subj) grade = B.grade; if (slot === 0 && m > 25 && B?.done) chalked = true; if (slot === 0 && m > 20 && m < 29) ringed = Math.max(ringed, sim.agents.filter(a => a.kind === 'teacher' && a.floor).length);
+    if (slot === 1 && m > 40) up += l.filter(a => !a.floor && !a.sit && ['jump', 'star', 'clap'].includes(a.anim)).length;
+    if (!moved && slot === 2 && m > 15) { moved = true; const o = id('ring')[0]; ok(L.erase(0, o.x, o.z, o.id)); } if (moved && slot === 2 && m > 35) after += l.filter(a => a.sit && a.place?.thing.t === 'lowtable').length;
+    if (!gone && slot === 2 && m > 45) { gone = true; const o = id('lowtable')[0]; ok(L.erase(0, o.x, o.z, o.id)); } if (gone && slot === 5 && m > 40) { stand = Math.max(stand, l.filter(a => !a.place && !a.sit && a.say === 'lesson').length); few = Math.max(few, l.filter(a => a.sit && a.place?.thing.t === 'lowtable').length); } } });
+  assert.equal(grade, 0); assert.ok(chalked); assert.equal(ringed, 1, 'first the board, then the rug'); assert.ok(up > 100, 'gymnastics ' + up); assert.ok(after > 100, 'without a rug at the tables'); assert.ok(moved && gone); assert.deepEqual([few, stand], [4, 4], 'eight children, four seats'); assert.deepEqual(w.bad.slice(0, 5), []);
+  school({ classes: 3, tiny: 1 }); for (const min of [470, 495, 530, 640, 790]) { const s = createSim({ rnd: seeded(min) }), v = watcher(s); day(s, { w: v, min }); assert.deepEqual(v.bad.slice(0, 5), [], 'from ' + min); L.s.min = null; }
 });

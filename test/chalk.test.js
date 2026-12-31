@@ -43,3 +43,9 @@ test('the plan is changed, the board erased or moved in the middle of a lesson',
   const [a, b] = L.s.classes, x = a.plan[0]; a.plan[0] = b.plan[0]; b.plan[0] = x; to(sim, 535); assert.equal(lesson(sim, R[0]).subj, 'read'); assert.equal(lesson(sim, R[1]).subj, 'math');
   const o = L.itemsIn(R[0]).find(i => i.t === 'board'); ok(L.erase(0, o.x, o.z, o.id)); to(sim, 560); assert.ok(!sim.boards.has(R[0].id)); let r; for (let rot = 0; rot < 4 && !r?.ok; rot++) for (let x = 6; x < 11 && !r?.ok; x++) for (let z = 3; z < 9 && !r?.ok; z++) r = L.addItem('board', 0, x, z, (rot + 1) % 4); ok(r); to(sim, 650); assert.equal(lesson(sim, R[0]).subj, 'math');
 });
+test('förskoleklass: five easy boards for every subject they may have, big, with sums that are right', () => {
+  for (const s of ['math', 'read', 'nature', 'art', 'music', 'sport']) { const l = boards(s, 0); assert.equal(new Set(l.map(b => b.lines.join('|'))).size, 5, s); l.forEach((b, n) => { const at = s + ' F ' + b.lines.join(' | '); assert.ok(!boards(s, 1).some(q => q.lines.join() === b.lines.join()), at + ' is for grade 1'); assert.ok(capHeight(b) >= 50, at); assert.ok(b.lines.every(q => q.replace(/ /g, '').length <= 8), at + ' is too long'); assert.equal(b.lines.join('').split('_').length - 1, b.right === null ? 0 : 1, at); assert.ok(b.right !== b.wrong || b.right === null, at);
+    for (const ans of ['right', 'wrong']) for (const d of drawing({ subj: s, grade: 0, n, done: 9, part: 0, ans, apart: 1 })) for (const q of d.list) for (const [x, y] of q) assert.ok(x > 4 && x < 508 && y > 1 && y < 255, at + ' leaves the board'); }); }
+  for (const b of boards('math', 0)) if (b.lines[0].includes('=')) assert.ok(sums(b, b.right) && !sums(b, b.wrong)); else { const n = b.lines[0].replace('_', b.right).split(' ').map(Number); assert.ok(n.every((v, i) => !i || v === n[i - 1] + 1), 'counting'); }
+  for (const s in SUBJ) assert.ok(boards(s, 0).length > 0);
+});

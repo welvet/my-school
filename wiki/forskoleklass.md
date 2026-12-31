@@ -5,7 +5,7 @@ The wish: a förskoleklass. The details below are design choices and may change 
 In Sweden this is the year before grade 1, six-year-olds, in the same school building. Schools call it F, the classes FA, FB. Learning by playing: a morning circle on the rug (samling), letters, counting, building, drawing, being outside.
 
 ## In the game
-- **Its own room**, not a new number on an ordinary class: the game is designing the school, so there is a new kind of room to design. Room key `fklass`, name «Нулевой класс», about «Тут играют и учатся. Детям 6 лет», min 4 by 4, its own soft floor colour from the palette.
+- **Its own room**, not a new number on an ordinary class: the game is designing the school, so there is a new kind of room to design. Room key `fklass`, name «Нулевой класс», about «Тут играют и учатся. Детям 6 лет», min 5 by 5 (the furniture it needs takes 18 cells), its own soft floor colour from the palette.
 - **Needs:** a round rug for the circle (`ring`, «Круглый ковёр», 3 by 3), 2 low tables (`lowtable`, «Низкий стол», each seats 4), a toy box (`toybox`, «Ящик игрушек»). No desks, no teacher's desk. A blackboard may be hung there but is not needed.
 - **Extra, for joy:** play kitchen («Игрушечная кухня»), building bricks («Кубики»), dressing-up chest («Сундук нарядов»), tent («Палатка»). All of them are used by the children.
 - **Grade 0.** Sign on the door and everywhere in the menus: FA, FB, FC, FD (`className` is the only place that makes it). Never "0A".

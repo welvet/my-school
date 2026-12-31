@@ -1,7 +1,7 @@
 // For tests and show pages only: the game itself never furnishes or plans for the child.
 import * as L from '../src/logic.js'; import { ROOMS, ITEMS } from '../src/data.js';
 export const seeded = n => () => { n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const EXTRA = { class: { desk: 8, shelf: 1, plant: 1 }, wc: { toilet: 2 }, canteen: { table: 6, plant: 1 }, kitchen: { counter: 1 }, staff: { shelf: 1, plant: 1 }, gym: { mat: 3 }, music: { chair: 8, plant: 1 }, work: { bench: 8, shelf: 1 } };
+const EXTRA = { class: { desk: 8, shelf: 1, plant: 1 }, fklass: { shelf: 1 }, wc: { toilet: 2 }, canteen: { table: 6, plant: 1 }, kitchen: { counter: 1 }, staff: { shelf: 1, plant: 1 }, gym: { mat: 3 }, music: { chair: 8, plant: 1 }, work: { bench: 8, shelf: 1 } };
 const SIDES = [[0, 1], [1, 0], [-1, 0], [0, -1]];
 // A door from the room to a place one can walk to, on the south side if possible. true when the room can be reached.
 export function giveDoor(r) {

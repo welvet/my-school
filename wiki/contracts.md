@@ -236,3 +236,20 @@ World: when the interface shows .dusk.on the world goes to dusk by itself (lamps
 
 World: world.hop(id) makes a placed thing (items, out) or a vehicle duck and jump (.34 s), true when found, no sound. world.poke(px, py) also finds neighbours, the walked dog and parked cars of the town; it sends 'hop' to onSound, as for surprises.
 <!-- world -->
+
+## Added by rules, version 6: förskoleklass (working in logic.js now)
+- `ROOMS.fklass` (min 5 x 5: ring, two low tables and toy box are 18 cells), `ROOMS[type].seats` = [thing, children per thing]: class ['desk', 1], fklass ['lowtable', 4]. `L.isHome(room)`: a class can live here. Ask that, not `r.type === 'class'`, unless only ordinary classes are meant.
+- **`grade` is 0 for FA, FB, FC, FD.** Never `grade ||`, never `if (grade)`. `L.isF(c)`; every name through `L.className(c)`, a new one through `L.className({ grade, letter: L.nextLetter(grade) })`.
+- `L.grades(room)`: who may move in: [0] for a fklass, 1 to 9 as unlocked for a class. `openClass(room, 0)` works only in a fklass, 1 to 9 only in a class; else null.
+- Lessons: `canTeach` refuses English and Труд. `lessonRoom` of an F class is always null: sport and music too are at home or in the yard.
+- A good day: two games and two or three lessons. `L.planHint(c)` → 'Малышам хватит 3 уроков' or '', for the plan; the evening list says the same.
+- Unlock key `fklass` with 'Начни первый день', the furniture too. FA counts for "Открой ещё один класс", "Пусть будет 3 класса" and "50 детей", not for 1A, 5A, 9A.
+- `endDay().hint`: once in a school's life { icon, text, point }, else null: there is a room for the smallest.
+- What a room needs is not `decor`, also when it comes from src/things.
+
+## Added by sim, version 6: förskoleklass
+- A lesson in a fklass has two halves: until the middle of the hour all sit on the `ring` (the spot with `teacher: true` is the teacher's), then the children go to the `lowtable` seats; sport stays round the rug, standing. No rug: at the tables all the time. More children than seats: the rest stand.
+- `agent.floor` true: sits on the rug. people.js keeps the legs crossed whatever `anim` moves the arms. New anim `clap` (standing, on a seat, on the rug).
+- Who sits where: `ROOMS[type].seats[0]`, never 'desk'. At a low table a child does the `anim` of its spot.
+- Boards for grade 0 are the table `F` in src/chalk.js, five for each subject they may have. `boards(subj, 0)` gives them. All steps are written at the start of the lesson, the answer comes in the second half.
+<!-- sim -->

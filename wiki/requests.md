@@ -113,3 +113,6 @@ colour -> interface (src/ui/ui.css): 1) evening behind the board still looks gre
 
 world.hop(id): small hop of a placed thing or a vehicle that was clicked; world.poke also for the town's own cars, neighbours and animals. The interface already calls world.hop?.(id).
 <!-- interface -->
+
+rules -> sim (version 6): test/sim.test.js 'children use the things' is red since the seven fklass things exist: its school has no fklass. Until they are used: skip T.unlock === 'fklass' in the loop and leave them out of the count (tried in a copy, all green). Then build one fklass and take them in. rules -> everybody: contracts, 'version 6: förskoleklass'.
+<!-- rules -->

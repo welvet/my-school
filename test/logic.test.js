@@ -343,3 +343,44 @@ test('the helper on the card is the one who comes, and a full school says that f
   L.load(L.newState({ all: true })); L.s.money = 1e5; const w = L.nextWorker('washer'); assert.equal(L.nextWorker('washer'), w); L.load(JSON.parse(JSON.stringify(L.s))); L.hireWorker('washer'); assert.deepEqual(L.s.workers[0].look, w.look); assert.equal(L.s.workers[0].name, w.name); assert.notEqual(L.nextWorker('washer'), L.s.workers[0]);
   L.addFloor(0, 8, 6, 8, 8); assert.ok(L.roomFits('gym', 0)); wallAll(0); L.addDoor(12.5, 14); assert.ok(L.roomFits('gym', 0)); assert.ok(L.addRoom('gym', 0, 8, 6, 6, 6).ok); assert.ok(!L.roomFits('gym', 0)); L.addFloor(0, 16, 6, 10, 8); wallAll(0); assert.ok(L.roomFits('gym', 0));
 });
+const teach = (...subj) => { L.s.teachers = subj.map((k, i) => ({ id: 9000 + i, name: 'Анна', subj: k, skill: 2, pay: 70, look: {} })); return i => ({ k: 'lesson', t: 9000 + i }); };
+const two = () => { school({ all: true, litter: 'none' }); return [makeRoom('fklass', 0, 8, 6, 5, 6), makeRoom('class', 0, 15, 6, 5, 5)]; };
+test('förskoleklass: grade 0 lives only in its own room', () => {
+  const [f, r] = two(); assert.equal(L.openClass(r, 0), null, 'grade 0 in a class room'); for (const g of [1, 5, undefined, null, '0']) assert.equal(L.openClass(f, g), null, 'grade ' + g + ' in the fklass'); assert.equal(L.s.classes.length, 0);
+  assert.deepEqual(L.grades(f), [0]); assert.ok(!L.grades(r).includes(0) && !L.grades().includes(0));
+  const a = L.openClass(f, 0); assert.equal(L.className(a), 'FA'); assert.equal(a.kids.length, 8); assert.equal(L.openClass(f, 0), null, 'one class in a room'); const one = L.openClass(r, 1); assert.equal(L.className(one), '1A'); assert.equal(L.kids(), 8 + one.kids.length);
+  const b = L.openClass(makeRoom('fklass', 0, 22, 6, 5, 6), 0); assert.equal(L.className(b), 'FB'); assert.equal(L.nextLetter(0), 'C'); L.closeClass(a); assert.equal(L.nextLetter(0), 'A'); assert.equal(L.className({ grade: 0, letter: 'D' }), 'FD');
+  assert.equal(L.count('class'), 1, 'not an ordinary class room'); assert.equal(L.decorIn(b), 1 + 0, 'the shelf; what the room needs is no decoration');
+});
+test('förskoleklass: children sit at the low tables, erase and undo keep the class', () => {
+  const [f] = two(), a = L.openClass(f, 0); autoPlan(a); const was = state(), plan = JSON.stringify(a.plan); const t = L.itemsIn(f).find(i => i.t === 'lowtable'); ok(L.erase(0, t.x, t.z)); L.syncKids(a); assert.equal(a.kids.length, 4); L.undo(); L.syncKids(a); assert.equal(a.kids.length, 8);
+  const [x, z] = Object.keys(f.cells).map(k => k.split(',').map(Number)).find(c => !L.thingAt(0, ...c)), p = L.erasePlan(0, x, z); assert.deepEqual([p.name, p.classes.length], ['Класс FA', 1]); ok(L.erase(0, x, z)); assert.equal(L.s.classes.length, 0);
+  const [st, un] = JSON.parse(JSON.stringify([L.s, L.undoData()])); L.load(st, un); L.undo(); assert.equal(state(), was); const b = L.s.classes[0]; assert.deepEqual([b.grade, L.className(b), JSON.stringify(b.plan)], [0, 'FA', plan]);
+  L.load(JSON.parse(JSON.stringify(L.s))); assert.deepEqual([L.className(L.s.classes[0]), L.s.classes[0].kids.length], ['FA', 8]); L.endDay(); assert.equal(L.s.classes[0].grade, 0); legal();
+});
+test('förskoleklass: which lessons, where, and how a good day looks', () => {
+  const [f, r] = two(), a = L.openClass(f, 0), one = L.openClass(r, 1), T = teach('math', 'read', 'nature', 'art', 'music', 'sport', 'eng', 'work'), t = L.s.teachers;
+  for (const q of t) assert.equal(!!L.canTeach(a, 0, q).ok, !['eng', 'work'].includes(q.subj), q.subj); assert.equal(L.canTeach(a, 0, t[6]).msg, 'С 1 класса'); assert.ok(L.canTeach(one, 0, t[6]).ok);
+  makeRoom('gym', 0, 20, 9, 6, 6); makeRoom('music', 0, 14, 13, 4, 4); a.plan[0] = T(5); a.plan[1] = T(4); assert.equal(L.lessonRoom(a, 0), null); assert.equal(L.lessonRoom(a, 1), null); a.plan[1] = null; one.plan[0] = T(5); assert.ok(L.lessonRoom(one, 0), 'FA does not keep the gym from 1A');
+  one.plan.fill(null); assert.equal(L.canTeach(one, 0, t[5]).msg, 'Сейчас в FA'); const play = { k: 'play' }, lunch = { k: 'lunch' }, m = plan => { a.plan = plan; return [L.mood(a).target, L.smartTarget(a), L.planHint(a)]; };
+  const good = m([T(0), play, T(1), lunch, T(2), play]), once = m([T(0), play, T(1), lunch, T(2), { k: 'free' }]), much = m([T(0), T(1), play, T(2), lunch, T(3)]); assert.ok(good[0] > once[0] + 10 && good[1] > once[1]); assert.ok(L.mood(a).list.some(e => e.text === much[2]));
+  assert.deepEqual([good[2], once[2], much[2]], ['', '', 'Малышам хватит 3 уроков']); assert.ok(much[0] >= once[0] - 5, 'a hint, not a punishment'); assert.ok(much[1] <= once[1] + 3, 'a fourth lesson teaches them nothing');
+  one.plan = [T(3), T(4), play, T(5), lunch, T(6)]; m([T(0), play, T(1), lunch, play, { k: 'free' }]); assert.ok(!L.advice().some(e => ['lessons', 'teachers'].includes(e.key)), 'two lessons are enough'); one.plan = [T(0), T(1), T(2), T(3), play, lunch]; assert.equal(L.planHint(one), '');
+  for (let i = 0; i < 25; i++) { m([T(4), play, T(5), lunch, T(6 - 6 + 2), play]); L.endDay(); } assert.ok(L.stars(a) >= 4, 'four stars can be reached');
+});
+test('förskoleklass: counts like any class for money, food and evening', () => {
+  const [f, r] = two(); staff(6); const one = L.openClass(r, 1); autoPlan(one); const paid = e => e.state - e.help, before = paid(L.endDay()); const a = L.openClass(f, 0); autoPlan(a); let e = L.endDay(); assert.equal(paid(e), before + 240); assert.equal(e.rows.length, 2); assert.ok(e.rows.some(q => q.c === a));
+  a.plan = Array(6).fill(null); a.plan[3] = { k: 'lunch' }; assert.equal(L.seats().need >= 8, true); assert.ok(L.advice().some(q => /FA$/.test(q.text))); const seen = new Set(); for (let i = 0; i < 30; i++) { const q = L.nextStep(); if (!q) break; seen.add(q.of); assert.ok(!/undefined|0A/.test(q.text)); L.endDay(); } assert.ok(seen.has(a.id));
+});
+test('förskoleklass: comes with the first day, 1A comes first, the evening tells once', () => {
+  L.load(L.newState()); assert.ok(!L.unlocked('fklass')); const i = TASKS.findIndex(t => t.text === 'Начни первый день'); assert.equal(i, 10); assert.equal(TASKS.length, 38, 'the list does not shift'); assert.ok(TASKS[i].unlock.includes('fklass'));
+  const [f] = two(), a = L.openClass(f, 0), done = text => { L.s.task = TASKS.findIndex(t => t.text === text); return L.progress().done; }; assert.ok(!done('Открой класс 1A'), 'FA is not 1A'); L.erase(0, 15, 6); for (const r of L.s.rooms.filter(q => q.type === 'class')) L.s.rooms.splice(L.s.rooms.indexOf(r), 1); L.rebuild(); assert.ok(!done('Построй первый класс') && !done('Поставь дверь в класс') && !done('Поставь доску, стол и 4 парты') && !done('Открой класс 5A')); assert.ok(a);
+  Math.random = seeded(5); school({ all: true }); staff(3); autoPlan(L.openClass(makeRoom('class', 0, 9, 7, 5, 5), 1)); const h = Array.from({ length: 8 }, () => L.endDay().hint).filter(Boolean); assert.equal(h.length, 1); assert.deepEqual(h[0].point, ['rooms', 'fklass']);
+});
+test('saves of every version open unchanged and have the förskoleklass', () => {
+  const all = { 1: JSON.parse(fs.readFileSync(new URL('./v1-save.json', import.meta.url), 'utf8')), ...JSON.parse(fs.readFileSync(new URL('./old-saves.json', import.meta.url), 'utf8')) }; assert.deepEqual(Object.keys(all), ['1', '2', '3', '4', '5']);
+  for (const v in all) {
+    const a = all[v], b = JSON.parse(JSON.stringify(a)), pos = l => l.map(({ id, t, x, z }) => [id, t, x, z]); L.load(b); legal(); assert.ok(L.unlocked('fklass'), v); assert.deepEqual([L.s.money, L.s.day], [a.money, a.day]); assert.deepEqual(pos(L.s.items), pos(a.items)); assert.deepEqual(pos(L.s.out), pos(a.out)); assert.deepEqual(L.s.classes, a.classes); assert.deepEqual(L.s.floors, a.floors); assert.deepEqual(L.s.rooms.map(r => [r.id, r.type]), a.rooms.map(r => [r.id, r.type]));
+    if (a.v === 2) assert.deepEqual([L.s.wall, L.s.rooms.map(r => r.cells)], [a.wall, a.rooms.map(r => r.cells)]); if (a.at) assert.ok([TASKS[L.s.task].text, TASKS[L.s.task].was].includes(a.at)); for (const c of L.s.classes) { assert.match(L.className(c), /^[1-9][A-D]$/); L.mood(c); } L.s.money += 9000; const task = L.s.task; const r = room('fklass'); assert.ok(r && fill(r), 'room for it in save ' + v); assert.equal(L.className(L.openClass(r, 0)), 'FA'); assert.equal(L.s.task, task); L.endDay(); legal();
+  }
+});
