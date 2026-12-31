@@ -218,3 +218,9 @@ world, round 2: world.surprises, poke(px, py), onSound(f). Things get their id a
 
 World, round three: neighbours (dog walker, cyclist, gardener, sweeper) live in src/world/neighbours.js and come with place.folk(t); decoration, not in the sim, not clickable. Signs draw 1.7 nearer than they hang (signs.js NEARER), so people pass behind them. palette roofRed and LOOK sun/shade/bounce/power/fill were retuned.
 <!-- world -->
+
+### People, round 3 (gym ball, meals, hands)
+- New poses: `chalk` (writes at the board, half turned to the class: face = direction to the board + 1.95), `ready hold bounce pass catch shoot star roll` (gym; `roll` is one somersault of 2.6 s on a mat).
+- `agent.ball`: `1` = in the hands, `{ x, y, z }` = in the air (x, z in the world, y above the floor `agent.y`), else falsy. Drawn by people.js; the ball lying in the hoop model is only a spare.
+- `agent.tray` is a key of `FOOD`: each meal has its own shape in people.js (`soup pasta fish pancake pizza`); an unknown one shows the soup.
+- `agent.hand` (1 left, -1 right) with `agent.kid` / `agent.parent`: both arms reach for one point between the two.

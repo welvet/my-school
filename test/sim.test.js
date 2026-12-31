@@ -232,3 +232,11 @@ test('people keep apart, nobody stands in a snowman, and all are still in time',
     for (const a of sim.agents) { const on = !a.hidden && !a.f && !a.wait?.goal && !a.behind && men.some(m => Math.hypot(a.x - m.x, a.z - m.z) < .5); a.stood = on ? (a.stood || 0) + 1 : 0; if (a.stood > 2) inside++; } } });
   console.log('walkers inside each other, of 1000:', (near / all * 1000).toFixed(0)); assert.ok(near / all < .12, 'crowded ' + near / all); assert.deepEqual([inside, jams], [0, 0]); assert.ok(came.size >= L.kids() - 1, 'came ' + came.size); assert.deepEqual(w.bad.slice(0, 5), []); assert.equal(w.jumps, 0);
 });
+test('gym: the ball goes from hand to hand, one ball to a team, children do different things', () => {
+  school({ classes: 9 }); const sim = createSim({ rnd: seeded(4) }), acts = new Set(); let flights = 0, mixed = 0, seen = 0;
+  day(sim, { each: () => {
+    const l = sim.agents.filter(a => a.kind === 'kid' && !a.hidden && a.team), T = new Map(); for (const a of l) { if (a.ball) { assert.ok(!T.has(a.team), 'two balls in one team'); T.set(a.team, a); } if (a.ball?.x !== undefined) { flights++; assert.ok(a.ball.y > 0 && a.ball.y < 2.5); } }
+    for (const a of sim.agents) if (a.ball) assert.ok(a.team, 'a ball outside the gym'); for (const a of l) acts.add(a.anim); if (l.length > 3) { seen++; if (new Set(l.map(a => a.anim)).size > 1) mixed++; }
+  } });
+  for (const k of ['pass', 'catch', 'shoot', 'ready']) assert.ok(acts.has(k), 'never: ' + k); assert.ok(flights > 50 && mixed > seen * .5, `${flights} ${mixed}/${seen}`);
+});
