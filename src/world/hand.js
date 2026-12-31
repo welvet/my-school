@@ -19,15 +19,15 @@ export function createHand(scene, up) {
   // h: what is in the hand now. at: where it is drawn, to: the place the plan names, mouse: the exact point under the mouse
   const h = { key: null, id: null, on: false, t0: 0, x: 0, y: 0, z: 0, vx: 0, bad: 0, no: -9, rot: 0, from: 0, turned: -9, to: null, mouse: null, ok: true, wall: false, blocks: [] }; let padAt = -9, padKey = '';
   const clear = g => { for (const m of [...g.children]) { g.remove(m); m.geometry.dispose(); } };
-  function take(key, id) { // a new thing comes into the hand
-    body.clear(); const put = g => { const o = new THREE.Mesh(g, heldMat); o.castShadow = true; body.add(o); return o; }; put(model(key)); for (const q of parts(key)) { const o = put(q.geometry); pose(o, q, motion(key, 0)?.[q.name]); }
+  function take(key, id) { h.v = id ?? L.s.id; // a new thing comes into the hand
+    body.clear(); const put = g => { const o = new THREE.Mesh(g, heldMat); o.castShadow = true; body.add(o); return o; }; put(model(key, null, h.v)); for (const q of parts(key)) { const o = put(q.geometry); pose(o, q, motion(key, 0)?.[q.name]); }
     Object.assign(h, { key, id, on: true, t0: time.value, vx: 0, bad: 0, turned: -9, no: -9 }); const own = id != null && [...L.s.items, ...L.s.out].find(i => i.id === id); if (own) { const [x, z] = own.f != null ? stand(own) : mid(own), f = own.f || 0; h.x = x; h.z = z; h.y = f ? f * FH : up(x, z); h.rot = h.from = (own.rot || 0) * TURN; h.born = false; } else { h.x = null; h.born = true; }
   }
   const mid = o => { const [w, d] = L.dims(o.t, o.rot || 0); return [o.x + w / 2, o.z + d / 2]; };
   function drop() { // it leaves the hand: whatever lands now falls from where it hung
     if (h.on && h.to && !h.wall) touch.uniforms.uFall.value.set(clamp(h.x - h.to.x, -1, 1), Math.max(.15, h.lift ?? T.lift.up), clamp(h.z - h.to.z, -1, 1), 0); h.on = false; h.key = h.id = h.to = null; body.clear(); group.visible = false; }
 
-  function show(g, last) {
+  let inUse = null; function show(g, last) { inUse = g?.tool || null; if (g) touch.uniforms.uRed.value = g.tool === 'erase' ? 1 : 0; // only the eraser makes things blush, undo does not
     clear(marks); if (!g) { drop(); touch.uniforms.uBlush.value.z = 0; h.blocks = []; padKey = ''; return; }
     const { tool, key, plan: p } = g, f = g.f || 0, c = p.ok ? C.good : C.bad, a = new Batch(), b = new Batch(), s = new Batch(), cream = C.white;
     const D = ITEMS[key] || OUT[key], base = f * FH, flat = cells => f ? base : Math.max(...cells.map(([x, z]) => Math.max(up(x + .5, z + .5), up(x, z), up(x + 1, z + 1)))) ; h.blocks = [];
@@ -60,13 +60,14 @@ export function createHand(scene, up) {
     if (!held) marks.userData = {};
   }
   function hold(key, id, m, p, last, wall) {
-    if (!h.on || h.key !== key || (h.id ?? null) !== (id ?? null)) take(key, id ?? null);
+    if (!h.on || h.key !== key || (h.id ?? null) !== (id ?? null) || h.v !== (id ?? L.s.id)) take(key, id ?? null);
     const pos = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); m.decompose(pos, q, s); const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); if (Math.abs(Math.sin((e.y - h.rot) / 2)) > .1) { if (h.to && !h.born) { h.from = h.rot + Math.atan2(Math.sin(h.shown - h.rot), Math.cos(h.shown - h.rot)); h.turned = time.value; } h.rot = h.rot + Math.atan2(Math.sin(e.y - h.rot), Math.cos(e.y - h.rot)); if (!h.to || h.born) h.from = h.rot; }
     Object.assign(h, { to: pos, lean: e.x, size: s.x, mouse: Number.isFinite(last?.wx) ? { wx: last.wx, wz: last.wz } : { wx: pos.x, wz: pos.z }, ok: p.ok, wall, face: wall ? [Math.sin(e.y), Math.cos(e.y)] : null });
     if (h.x == null) { h.x = pos.x; h.z = pos.z; h.y = pos.y; h.shown = h.rot; } h.born = false;
   }
   return {
     show, nope() { h.no = time.value; for (const [x, z] of h.blocks) touch.uniforms.uHop.value[3].set(x + .06, z, time.value, T.hop.up); },
+    get busy() { return inUse; },
     get held() { return h.on ? h : null; },
     // t: the clock, dt: since the last picture
     pulse(t, dt = .016) {

@@ -322,7 +322,7 @@ const cache = new Map(), pcache = new Map(), FLAT = { stadium: 0, truck: 0, cars
 // Leaves out what can never be seen: undersides, backs in a shelf, the ends of legs. tools/hide.mjs finds it out; a model that has changed since then stays whole.
 // outside: what the town is drawn with must throw shadows with both sides first (outMat in src/world/mesh.js: shadowSide: THREE.DoubleSide)
 const OUTSIDE = /^(birch|pine|rock|flag|lamp|v:)/;
-export const CUT = { on: true, outside: false }, sign = g => Math.round(g.attributes.position.array.reduce((s, x, i) => s + x * (i % 7 + 1), 0));
+export const CUT = { on: true, outside: true }, sign = g => Math.round(g.attributes.position.array.reduce((s, x, i) => s + x * (i % 7 + 1), 0));
 function cut(id, g) {
   const [n, sum, bits] = HIDDEN[id] || []; if (n !== g.index.count / 3 || Math.abs(sum - sign(g)) > 1) return g; g.computeBoundingBox(); g.computeBoundingSphere();
   const s = atob(bits), I = g.index.array, at = new Int32Array(g.attributes.position.count).fill(-1), from = [], idx = []; for (let i = 0; i < I.length; i++) if (s.charCodeAt(i / 24 | 0) >> ((i / 3 | 0) & 7) & 1) { const v = I[i]; if (at[v] < 0) { at[v] = from.length; from.push(v); } idx.push(at[v]); }

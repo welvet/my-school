@@ -12,12 +12,14 @@ import { onWall, WALL as W, TURN } from './hang.js';
 import { Batch, Layer, at, shade, col, time, popMat, popOutMat, RISE, TILE, DROP, PUFF } from './mesh.js';
 import { T, CAPH, pad, knob, bar, wall, post, bead, lip, lipTurn, tube, fat, arch, face, keep, Shade } from './bricks.js';
 import { cookie } from './art.js';
+import { TUFT2 } from './place.js';
+import { height } from '../ground.js';
 import { plaque, fontReady } from './signs.js';
 export const FH = 2.2, TOP = .018;
-const C = { out: LOOK.facade, in: P.wallIn, cap: P.white, white: P.white, plinth: LOOK.plinth, glass: P.glass, door: P.teal, tile: P.roofRed, deck: P.pavement, step: P.wood, rail: P.red, knob: P.yellow };
+const C = { out: LOOK.facade, in: P.wallIn, cap: P.white, white: P.white, plinth: shade(P.pavement, .97), glass: P.glass, door: P.teal, tile: P.roofRed, deck: P.pavement, step: P.wood, rail: P.red, knob: P.yellow };
 const BACK = 1.9, SIDE = .8;
 export const FRONT = .5, IN = .76;
-const height = t => { const g = model(t); if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox.max.y; };
+const tall = t => { const g = model(t); if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox.max.y; };
 const wallKey = L.edgeKey, seed = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return v - Math.floor(v); };
 const split = k => k.split(',').map(Number);
 const LABEL = { wc: 'WC', canteen: 'MATSAL', dish: 'DISK', kitchen: 'KÖK', staff: 'PERSONAL', gym: 'IDROTT', music: 'MUSIK', work: 'SLÖJD', rektor: 'REKTOR' };
@@ -42,7 +44,7 @@ const holeOf = (v, y, mid) => v?.hole && { w: v.hole.w, y0: y + v.hole.y0, y1: y
 function onWalls(f) {
   const m = new Map(), get = k => { let v = m.get(k); if (!v) m.set(k, v = { hole: null, high: 0, t: null }); return v; };
   for (const w of L.s.wall) if (w.f === f && w.id !== lifted) { const D = THINGS[w.t]; for (const p of L.wallPieces(w)) { const v = get(wallKey(p.x, p.z, p.dx, p.dz)); if (D.hole) { v.hole = D.hole; v.t = w.t; } else if (p.dz <= 0) v.high = Math.max(v.high, Math.min(BACK, height(w.t) + .06)); } }
-  for (const i of L.s.items) if (i.f === f && i.id !== lifted && ITEMS[i.t].hang && height(i.t) > 1 && i.rot !== 2) { const [w, d] = L.dims(i.t, i.rot), [dx, dz] = L.FRONT[i.rot || 0]; for (let x = i.x; x < i.x + w; x++) for (let z = i.z; z < i.z + d; z++) { const v = get(wallKey(x, z, -dx, -dz)); v.high = Math.max(v.high, Math.min(1.62, height(i.t) + .04)); } } // the wall carries the board, the mirror, the hoop
+  for (const i of L.s.items) if (i.f === f && i.id !== lifted && ITEMS[i.t].hang && tall(i.t) > 1 && i.rot !== 2) { const [w, d] = L.dims(i.t, i.rot), [dx, dz] = L.FRONT[i.rot || 0]; for (let x = i.x; x < i.x + w; x++) for (let z = i.z; z < i.z + d; z++) { const v = get(wallKey(x, z, -dx, -dz)); v.high = Math.max(v.high, Math.min(1.62, height(i.t) + .04)); } } // the wall carries the board, the mirror, the hoop
   return m;
 }
 // The entrance: a fat arch with two half-round leaves.
@@ -69,7 +71,9 @@ function stairs(b, r, y, up) {
 // A floor tile: crisp, with a thin joint round it
 const UP = [0, 1, 0]; function tile(b, x, z, y, c) { const g = .013, h = .012, k = col(c), j = { r: k.r * .8, g: k.g * .78, b: k.b * .8 }, q = (a, e, d, f, n) => face(b, [a, e, d, f], [n, n, n, n], [n === UP ? k : j]), A = [x + g, y, z + g], B = [x + 1 - g, y, z + g], D = [x + 1 - g, y, z + 1 - g], E = [x + g, y, z + 1 - g], a = [x, y - h, z], e = [x + 1, y - h, z], d = [x + 1, y - h, z + 1], f = [x, y - h, z + 1]; q(A, B, D, E, UP); q(a, e, B, A, [0, .6, -.8]); q(e, d, D, B, [.8, .6, 0]); q(d, f, E, D, [0, .6, .8]); q(f, a, A, E, [-.8, .6, 0]); b.now.b = b.n; }
 // The round lip of the slab the storey stands on.
-function slab(b, f, y) { const w = f ? W + .03 : W + .13, h = f ? .16 : .24, c = f ? C.white : C.plinth, seen = new Set(); for (const e of L.perimeter(f)) { const [p, q] = ends(e), n = [e.dx, e.dz]; b.piece('l' + e.k, e.x + .5, y, e.z + .5, TILE); lip(b, p, q, n, y + .004, w, h, c); for (const v of [p, q]) for (const o of L.perimeter(f)) if (o !== e && o.x === e.x && o.z === e.z && o.dx * e.dx + o.dz * e.dz === 0 && ends(o).some(u => u[0] === v[0] && u[1] === v[1])) { const k = v.join() + e.x + ',' + e.z; if (seen.has(k)) continue; seen.add(k); lipTurn(b, v[0], v[1], n, [o.dx, o.dz], y + .004, w, h, c); } } }
+function slab(b, f, y) { const w = f ? W + .03 : W + .17, lift = f ? .004 : .04, h = f ? .16 : .24, c = f ? C.white : shade(C.deck, 1.04), r = f ? .06 : .08, seen = new Set(); if (!f) foot(b); for (const e of L.perimeter(f)) { const [p, q] = ends(e), n = [e.dx, e.dz]; b.piece('l' + e.k, e.x + .5, y, e.z + .5, TILE); lip(b, p, q, n, y + lift, w, h, c, r); for (const v of [p, q]) for (const o of L.perimeter(f)) if (o !== e && o.x === e.x && o.z === e.z && o.dx * e.dx + o.dz * e.dz === 0 && ends(o).some(u => u[0] === v[0] && u[1] === v[1])) { const k = v.join() + e.x + ',' + e.z; if (seen.has(k)) continue; seen.add(k); lipTurn(b, v[0], v[1], n, [o.dx, o.dz], y + lift, w, h, c, r); } } }
+// Grass grows up against the foot of the school here and there, never where something stands or leads in
+function foot(b) { for (const e of L.perimeter(0)) { const X = e.x + e.dx, Z = e.z + e.dz, h = Math.abs(Math.sin(e.x * 12.9 + e.z * 78.2 + e.dx * 3.1) * 43758.5) % 1; if (h > .42 || L.s.paths[X + ',' + Z] || L.thingAt(0, X, Z) || L.s.doors.some(d => Math.abs(d.x - e.x) + Math.abs(d.z - e.z) < 2)) continue; b.piece('f' + e.k, X + .5, 0, Z + .5, TILE); for (let i = 0; i < 3; i++) { const u = (h * 7.3 + i * .27) % 1 - .5, o = -.27 + .09 * ((i * 5 + Math.floor(h * 99)) % 3), x = X + .5 + e.dx * o + (e.dz ? u : 0), z = Z + .5 + e.dz * o + (e.dx ? u : 0); b.geo(TUFT2, at(x, height(x, z) - .02, z, (h - .2) * 2, .75 + ((h * 31 + i * .37) % 1) * .6), shade(LOOK.tuft[i % 2], 1)); } } }
 function floorTiles(b, f, y) {
   const st = L.s.stairs; slab(b, f, y);
   for (const k in L.s.floors[f].cells) {
@@ -105,7 +109,7 @@ export function stand(i) {
 // Everything that stands or hangs in the open storey. Returns the ones with moving parts.
 function things(b, f, y, on) {
   const list = [];
-  for (const i of L.s.items) if (i.f === f && i.id !== lifted) { const [x, z] = stand(i), rot = (i.rot || 0) * TURN, B = box(i.t), w = B.max.x - B.min.x, d = B.max.z - B.min.z, r = Math.min(.8, Math.hypot(w, d) / 2), c = Math.cos(rot), s = Math.sin(rot), u = (B.min.x + B.max.x) / 2, v = (B.min.z + B.max.z) / 2; b.piece(`o${i.id}:${i.x},${i.z},${i.rot || 0},${x.toFixed(2)},${z.toFixed(2)}`, x, y + TOP + .01, z, DROP, .1).who(i.id, rot, r).geo(model(i.t), at(x, y + TOP + .01, z, rot)); b.shade.under(x + u * c + v * s, y + TOP + .012, z - u * s + v * c, w, d, rot, ITEMS[i.t].flat ? .4 : 1); list.push({ id: i.id, key: i.t, m: at(x, y + TOP + .01, z, rot).clone(), drop: true }); }
+  for (const i of L.s.items) if (i.f === f && i.id !== lifted) { const [x, z] = stand(i), rot = (i.rot || 0) * TURN, B = box(i.t), w = B.max.x - B.min.x, d = B.max.z - B.min.z, r = Math.min(.8, Math.hypot(w, d) / 2), c = Math.cos(rot), s = Math.sin(rot), u = (B.min.x + B.max.x) / 2, v = (B.min.z + B.max.z) / 2; b.piece(`o${i.id}:${i.x},${i.z},${i.rot || 0},${x.toFixed(2)},${z.toFixed(2)}`, x, y + TOP + .01, z, DROP, .1).who(i.id, rot, r).geo(model(i.t, null, i.id), at(x, y + TOP + .01, z, rot)); b.shade.under(x + u * c + v * s, y + TOP + .012, z - u * s + v * c, w, d, rot, ITEMS[i.t].flat ? .4 : 1); list.push({ id: i.id, key: i.t, m: at(x, y + TOP + .01, z, rot).clone(), drop: true }); }
   for (const w of L.s.wall) if (w.f === f && w.id !== lifted && !L.wallPieces(w).some(p => opened.has(f + wallKey(p.x, p.z, p.dx, p.dz)))) {
     const inner = L.isFloor(f, w.x + w.dx, w.z + w.dz), key = `g${w.id}:${w.x},${w.z},${w.dx},${w.dz}`, c = L.wallMiddle(w);
     if (w.t === 'window' && w.dz >= 0) { b.piece(key, c.x, y, c.z, PUFF).who(w.id); slice(b, { x: w.x, z: w.z, dx: w.dx, dz: w.dz, y }, w.dx ? Math.max(SIDE, on.get(wallKey(w.x, w.z, w.dx, w.dz))?.high || 0) : FRONT); continue; }
@@ -117,7 +121,7 @@ function cut(b, f) {
   const y = f * FH, W0 = L.s.floors[f].walls, doors = f ? [] : L.s.doors, dk = new Set(doors.map(d => wallKey(d.x, d.z, d.dx, d.dz))), on = onWalls(f), outside = new Set();
   floorTiles(b, f, y);
   const { pieces, posts } = around(f, e => dk.has(e.k) ? 'door' : !W0[e.k] ? null : e.dz < 0 ? BACK : Math.max(e.dx ? SIDE : FRONT, on.get(e.k)?.high || 0));
-  for (const e of pieces) { const v = on.get(e.k), n = [e.dx, e.dz], In = [-e.dx, -e.dz]; e.q.forEach(q => outside.add(q.join())); b.piece('w' + e.k + (v?.t || '') + e.h, e.x + .5 + e.dx / 2, y - .1, e.z + .5 + e.dz / 2, RISE); wall(b, e.a, e.b, n, y - .12, y + e.h, { ...PAINT, hole: e.dz < 0 ? holeOf(v, y, e.mid) : null }); b.shade.along(e.q[0], e.q[1], In, y + TOP + .016, .34, .8); if (!f) b.shade.along(...e.q.map(q => [q[0] + n[0] * (W + .12), q[1] + n[1] * (W + .12)]), n, .02, .4, .8); }
+  for (const e of pieces) { const v = on.get(e.k), n = [e.dx, e.dz], In = [-e.dx, -e.dz]; e.q.forEach(q => outside.add(q.join())); b.piece('w' + e.k + (v?.t || '') + e.h, e.x + .5 + e.dx / 2, y - .1, e.z + .5 + e.dz / 2, RISE); wall(b, e.a, e.b, n, y - .12, y + e.h, { ...PAINT, hole: e.dz < 0 ? holeOf(v, y, e.mid) : null }); b.shade.along(e.q[0], e.q[1], In, y + TOP + .016, .34, .8); if (!f) b.shade.along(...e.q.map(q => [q[0] + n[0] * (W + .15), q[1] + n[1] * (W + .15)]), n, .02, .4, .8); }
   for (const p of posts) { b.piece('p' + p.x.toFixed(1) + ',' + p.z.toFixed(1) + p.h.toFixed(1), p.x, y - .1, p.z, RISE, .1); post(b, p.x, p.z, y - .12, y + p.h, { ...PAINT, out: C.cap }); }
   for (const d of doors) entrance(b, d, y, true);
   roomWalls(b, f, y, on, outside); const st = L.s.rooms.find(r => r.type === 'stairs' && r.f === f); if (st) stairs(b, st, y, f === 0 || !!L.s.floors[f + 1]);
@@ -141,7 +145,7 @@ function deck(b, f) {
   const { pieces, posts } = around(f, e => open(e.x, e.z) ? .17 : null); for (const e of pieces) { b.piece('d' + e.k, e.x + .5, y, e.z + .5, TILE); wall(b, e.a, e.b, [e.dx, e.dz], y - .1, y + .17, { out: C.white, ins: C.white, cap: C.cap }); }
   for (const p of posts) { b.piece('e' + p.x.toFixed(1) + ',' + p.z.toFixed(1), p.x, y, p.z, TILE); post(b, p.x, p.z, y - .1, y + .17, { out: C.white, cap: C.cap }); }
 }
-export const SLOPE = .5, CAP = 7; const EAVE = .42, ROW = .92, LIFT = .2, TILT = new THREE.Matrix4(), LEAN = new THREE.Matrix4().makeRotationX(Math.atan(SLOPE));
+export const SLOPE = .5, CAP = 7; const TIPPED = new THREE.Matrix4().makeRotationX(-.3), EAVE = .42, ROW = .92, LIFT = .2, TILT = new THREE.Matrix4(), LEAN = new THREE.Matrix4().makeRotationX(Math.atan(SLOPE));
 // Fat rows of tiles. d: how far in from the eaves. Every row begins with a round nose and grows thin towards the next one.
 const NOSE = [[0, 0, 1], [.03, LIFT * .55, .9], [.09, LIFT * .88, .6], [.18, LIFT, 0], [1, 0, 0]].map(([t, h, n]) => [t * ROW, h, n]); // [d in the row, height, how much it looks down the slope]
 function roof(b, f, cap) {
@@ -183,8 +187,8 @@ function roof(b, f, cap) {
 }
 const middle = f => { const k = Object.keys(L.s.floors[f].cells).map(split); return { x: k.reduce((a, c) => a + c[0], 0) / k.length + .5 }; };
 function turret(b, p) { // a bell and a flag: a school is seen from far away
-  const x = p.x + .5, z = p.z + .5, y = p.y - .1; b.piece('turret', x, y, z, 0).geo(model('school:belltower'), at(x, y, z)); const Y = y + 2.9;
-  bar(b, [x, Y, z], [x, Y + 1.7, z], .045, P.white); knob(b, .08, .08, .14, x, Y + 1.7, z, C.knob, { r: .06, seg: 10 }); const fx = x + .05, fy = Y + .95; b.box(fx, fy, z - .02, fx + 1.05, fy + .65, z + .02, P.flagBlue); b.box(fx + .3, fy, z - .026, fx + .43, fy + .65, z + .026, P.flagYellow); b.box(fx, fy + .26, z - .026, fx + 1.05, fy + .39, z + .026, P.flagYellow);
+  const x = p.x + .5, z = p.z + .5, y = p.y - .1; b.piece('turret', x, y, z, 0).geo(model('school:belltower'), at(x, y, z)); const Y = y + 2.9, m = TILT.copy(at(x, y + .76, z + .84, 0, 1.3)).multiply(TIPPED).clone(); b.geo(model('school:clock'), m);
+  bar(b, [x, Y, z], [x, Y + 1.7, z], .045, P.white); knob(b, .08, .08, .14, x, Y + 1.7, z, C.knob, { r: .06, seg: 10 }); const fx = x + .05, fy = Y + .95; b.box(fx, fy, z - .02, fx + 1.05, fy + .65, z + .02, P.flagBlue); b.box(fx + .3, fy, z - .026, fx + .43, fy + .65, z + .026, P.flagYellow); b.box(fx, fy + .26, z - .026, fx + 1.05, fy + .39, z + .026, P.flagYellow); return m;
 }
 // A gable over the entrance, with the school clock in it. Returns the clock's place.
 function gable(b, f) {
@@ -196,7 +200,7 @@ function gable(b, f) {
     for (let i = 0; i < 4; i++) { const a = i / 4, c = (i + 1) / 4, U = 1 + over / w, p = t => [q * w * U * (1 - t), H - w * U * (1 - t) * k + .1]; const [u0, v0] = p(a), [u1, v1] = p(c), tint = shade(C.tile, i % 2 ? 1.04 : .95), m = .12, um = u0 + (u1 - u0) * m, vm = v0 + (v1 - v0) * m; side(P(u0, v0, o + .28), P(u0, v0, back), P(um, vm + LIFT, back), P(um, vm + LIFT, o + .28), tint); side(P(um, vm + LIFT, o + .28), P(um, vm + LIFT, back), P(u1, v1, back), P(u1, v1, o + .28), tint); }
     const p = t => [q * w * (1 + over / w) * (1 - t), H - w * (1 + over / w) * (1 - t) * k + .1], [e0, e1] = [p(0), p(1)]; bar(b, P(e0[0], e0[1] - .06, o + .27), P(e1[0], e1[1] - .02, o + .27), .11, C.white, 9); }
   bar(b, P(0, H + .12, o + .3), P(0, H + .12, back + .3), .13, shade(C.tile, 1.06), 9);
-  const c = P(0, .32, o + .01); b.geo(model('school:clock'), at(...c, faceTo(dx, dz), 1.15)); return at(...c, faceTo(dx, dz), 1.15).clone();
+  if (!f) return true; const c = P(0, .32, o + .01); b.geo(model('school:clock'), at(...c, faceTo(dx, dz), 1.15)); return at(...c, faceTo(dx, dz), 1.15).clone(); // on the ground storey the porch would hide it
 }
 
 var opened = new Set(); // edges of walls that a growing room would lose, not drawn while the child draws it
@@ -214,13 +218,13 @@ export function createBuilding(scene) {
   }
   function make(l, kind, f) {
     const b = new Batch(); b.shade = new Shade(); let list = [];
-    if (kind === 'top') { let best = null; L.s.floors.forEach((_, i) => { if (!finished(i) || L.s.floors[i + 1] && !finished(i + 1)) return; const last = !L.s.floors[i + 1], r = roof(b, i, last ? CAP : 3); if (last) best = [r, i]; }); if (best?.[0]?.d > 1) { turret(b, best[0]); let m = null; for (let i = best[1]; i >= 0 && !m && L.s.doors.length; i--) m = gable(b, i); if (m) list = [{ id: 'clock', key: 'school:clock', m }]; } }
+    if (kind === 'top') { let best = null; L.s.floors.forEach((_, i) => { if (!finished(i) || L.s.floors[i + 1] && !finished(i + 1)) return; const last = !L.s.floors[i + 1], r = roof(b, i, last ? CAP : 3); if (last) best = [r, i]; }); if (best?.[0]?.d > 1) { const T0 = turret(b, best[0]); let m = null; for (let i = best[1]; i >= 0 && !m && L.s.doors.length; i--) m = gable(b, i); list = [{ id: 'clock', key: 'school:clock', m: T0 }]; if (m?.isMatrix4) list.push({ id: 'clock2', key: 'school:clock', m }); } }
     else if (L.s.floors[f]) list = { cut, shell, deck }[kind](b, f) || [];
     b.list = list;
     return b;
   }
   // what a part is made of; nothing is rebuilt while this stays the same
-  const plan = (kind, f) => { const s = L.s; return JSON.stringify(kind === 'top' ? s.floors : [s.floors[f], s.stairs, !!s.floors[f + 1], f ? 0 : s.doors, s.wall.filter(w => w.f === f), lifted, kind === 'cut' ? [[...opened],s.rooms.filter(r => r.f === f), s.items.filter(i => i.f === f)] : kind === 'deck' ? s.floors[f + 1]?.cells : 0]); };
+  const plan = (kind, f) => { const s = L.s; return JSON.stringify(kind === 'top' ? s.floors : [s.floors[f], s.stairs, !!s.floors[f + 1], f ? 0 : [s.doors, s.out, Object.keys(s.paths)], s.wall.filter(w => w.f === f), lifted, kind === 'cut' ? [[...opened],s.rooms.filter(r => r.f === f), s.items.filter(i => i.f === f)] : kind === 'deck' ? s.floors[f + 1]?.cells : 0]); };
   const signSig = f => JSON.stringify([L.s.rooms.filter(r => r.f === f).map(r => [r.id, r.cells, r.door, L.classOf(r) && L.className(L.classOf(r))]), f ? 0 : L.s.doors, L.s.wall.filter(w => w.f === f && w.dz > 0)]);
   function signs(l, kind, f) {
     const k = kind + signSig(f); if (l.signSig === k) return; l.signSig = k; const old = new Map(l.signs.children.map(m => [m.name, m.userData.born])); l.signs.clear(); const y = f * FH;

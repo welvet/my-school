@@ -10,7 +10,7 @@ export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a,
 export const back = t => { t = clamp(t) - 1; return 1 + t * t * (2.7 * t + 1.7); }; // goes a little too far and comes back
 const V4 = () => new THREE.Vector4();
 // what the shader reads. hop: x z time height · hover, blush: x z amount · fall: where a thing comes from when it leaves the hand · move: dx, height of the arc, dz, turn
-const uniforms = { uHop: { value: [V4(), V4(), V4(), V4()].map(v => v.set(0, 0, -9, 0)) }, uHover: { value: V4().set(-99, 0, 0, 0) }, uBlush: { value: V4().set(-99, 0, 0, 0) }, uFall: { value: V4().set(0, T.lift.up, 0, 0) }, uMove: { value: V4() } };
+const uniforms = { uHop: { value: [V4(), V4(), V4(), V4()].map(v => v.set(0, 0, -9, 0)) }, uHover: { value: V4().set(-99, 0, 0, 0) }, uBlush: { value: V4().set(-99, 0, 0, 0) }, uFall: { value: V4().set(0, T.lift.up, 0, 0) }, uRed: { value: 0 }, uMove: { value: V4() } };
 let n = 0; const bits = []; // puffs and crumbs in the air
 export const touch = {
   uniforms,

@@ -5,9 +5,10 @@ import { ITEMS, OUT, ROOMS } from './data.js';
 import { height } from './ground.js';
 import { model, parts, motion, pose, People, personHeight, MAT } from './world/art.js';
 import { Movers } from './world/movers.js';
-import { Batch, Layer, inHand, at, col, shade, time, snow, dusk, popOutMat, DROP, TILE } from './world/mesh.js';
+import { Batch, Layer, inHand, going, at, col, shade, time, snow, dusk, popOutMat, DROP, TILE } from './world/mesh.js';
 import { createBuilding, FH, TOP, SLOPE, CAP, FRONT, IN, stand } from './world/building.js';
 import { createPlace } from './world/place.js';
+import { createSurprises } from './world/surprises.js';
 import { touch, T as TOUCH, createBits } from './world/touch.js'; import { LOOK, LIGHT, C } from './world/look.js'; import { pad, Shade } from './world/bricks.js'; import { outline } from './world/art.js';
 import { createSky } from './world/sky.js';
 import { guests } from './world/guests.js';
@@ -37,9 +38,13 @@ export function createWorld(canvas) {
       if (d >= MAX || box[1] - box[0] <= 2 * (free.r - free.l) && box[3] - box[2] <= 2 * (free.b - free.t)) { goal.x = x; goal.z = z; goal.d = Math.min(d, MAX); return; } }
   }
   function aim() { cam.position.set(now.x, now.y + Math.sin(PITCH) * now.d, now.z + Math.cos(PITCH) * now.d); cam.updateMatrixWorld(); }
-  // Weak graphics: when pictures come too slowly for a while, draw fewer pixels (2, 1.5, 1.25, 1), and at the end shadows every second picture
-  let fine = 2, lazy = 1, slow = 0, lastT = 0; function pace() { const t = performance.now(), d = t - lastT; lastT = t; if (d > 120) return; slow = clamp(slow + (d > 19 ? 1 : -.7), 0, 90); if (slow < 90) return; slow = 0; const now = Math.min(devicePixelRatio || 1, fine); if (now > 1) { fine = now > 1.5 ? 1.5 : now > 1.25 ? 1.25 : 1; resize(); } else lazy = 2; }
-  function resize() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, fine)); R.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); aim(); }
+  // Weak graphics (the kind inside a processor) start with fewer pixels and draw shadows every second picture. After that the ratio changes at most a few times and only down:
+  // when most pictures of four seconds came too slowly. If a step did not help (a slow screen, a busy computer) it is taken back and nothing more is tried.
+  const info = R.getContext().getExtension('WEBGL_debug_renderer_info'), chip = info ? R.getContext().getParameter(info.UNMASKED_RENDERER_WEBGL) : '', weak = /Radeon\(TM\) Graphics|Radeon Graphics|Vega \d|Intel|SwiftShader|llvmpipe|Mali|Adreno/i.test(chip) && !/Arc\(TM\) [AB]\d/i.test(chip);
+  let fine = weak ? 1.5 : 2, lazy = weak ? 2 : 1, lastT = 0, pics = [], before = 0, wasFine = 0, still = 300, tuning = true;
+  function pace() { const t = performance.now(), d = t - lastT; lastT = t; if (!tuning || d > 120 || still-- > 0) return; pics.push(d); if (pics.length < 240) return; pics.sort((a, b) => a - b); const mid = pics[120]; pics = [];
+    if (wasFine && mid > before * .92) { fine = wasFine; tuning = false; return resize(); } wasFine = 0; const now = Math.min(devicePixelRatio || 1, fine); if (mid < 19) return; if (now <= 1) { lazy = 2; tuning = false; return; } wasFine = now; before = mid; fine = now > 1.5 ? 1.5 : now > 1.25 ? 1.25 : 1; still = 60; resize(); }
+  function resize() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; if (weak) fine = Math.min(fine, Math.max(1, Math.sqrt(2.4e6 / (W * H)))); R.setPixelRatio(Math.min(devicePixelRatio || 1, fine)); R.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); aim(); }
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), P = new THREE.Vector3(), V = new THREE.Vector3();
   const shoot = (px, py) => { ray.setFromCamera(v2.set(px / W * 2 - 1, 1 - py / H * 2), cam); return ray.ray; };
   const onPlane = (r, y) => { const t = (y - r.origin.y) / r.direction.y; return [r.origin.x + r.direction.x * t, r.origin.z + r.direction.z * t]; };
@@ -89,7 +94,7 @@ export function createWorld(canvas) {
   function buildYard(animate) {
     const b = new Batch(), list = []; b.shade = new Shade();
 for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q' + k + trodden(x, z), x + .5, height(x + .5, z + .5), z + .5, TILE); paving(b, x, z); }
-    for (const o of L.s.out) if (o.id !== lifted) { const [x, z] = mid(o), y = height(x, z) + .012, rot = (o.rot || 0) * TURN; const B = box(o.t), c = Math.cos(rot), q = Math.sin(rot), u = (B.min.x + B.max.x) / 2, v = (B.min.z + B.max.z) / 2, tree = B.max.y > 1.4 && o.t === 'tree', w = tree ? .5 : Math.min(B.max.x - B.min.x, 3.6), d = tree ? .5 : Math.min(B.max.z - B.min.z, 3.6); b.piece(`y${o.id}:${o.x},${o.z},${o.rot || 0}`, x, y, z, DROP).who(o.id, rot, Math.min(1.2, Math.hypot(B.max.x - B.min.x, B.max.z - B.min.z) / 2.6)).geo(model(o.t), at(x, y, z, rot)); if (B.max.y > .12 && (B.max.x - B.min.x) * (B.max.z - B.min.z) < 9) b.shade.under(x + u * c + v * q, (a, e) => height(a, e) + .012, z - u * q + v * c, w, d, rot, tree ? .75 : 1, tree ? .5 : LIGHT.reach); list.push({ id: o.id, key: o.t, m: at(x, y, z, rot).clone() }); }
+    for (const o of L.s.out) if (o.id !== lifted) { const [x, z] = mid(o), y = height(x, z) + .012, rot = (o.rot || 0) * TURN; const B = box(o.t), c = Math.cos(rot), q = Math.sin(rot), u = (B.min.x + B.max.x) / 2, v = (B.min.z + B.max.z) / 2, tree = B.max.y > 1.4 && o.t === 'tree', w = tree ? .5 : Math.min(B.max.x - B.min.x, 3.6), d = tree ? .5 : Math.min(B.max.z - B.min.z, 3.6); b.piece(`y${o.id}:${o.x},${o.z},${o.rot || 0}`, x, y, z, DROP).who(o.id, rot, Math.min(1.2, Math.hypot(B.max.x - B.min.x, B.max.z - B.min.z) / 2.6)).geo(model(o.t, null, o.id), at(x, y, z, rot)); if (B.max.y > .12 && (B.max.x - B.min.x) * (B.max.z - B.min.z) < 9) b.shade.under(x + u * c + v * q, (a, e) => height(a, e) + .012, z - u * q + v * c, w, d, rot, tree ? .75 : 1, tree ? .5 : LIGHT.reach); list.push({ id: o.id, key: o.t, m: at(x, y, z, rot).clone() }); }
     guests().snowmen.forEach((q, i) => { const y = height(q.x, q.z); b.piece(`snowman${i}:${q.x},${q.z}`, q.x, y, q.z, DROP, i * .15).geo(model('snowman'), at(q.x, y + .012, q.z, q.rot)); });
     yard.set(b, animate); yardMovers.set(list, animate, yard.fates);
   }
@@ -121,7 +126,7 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
   const ease = t => 1 - (1 - t) ** 2;
 
   /* ---------- what the tool in the hand would do ---------- */
-  const hand = createHand(scene, up), drawBits = createBits(scene, [C.white, C.woodLight, C.path]), grid = place.grid; let handSig = '', gridOn = false, openNow = '', opened = '';
+  const hand = createHand(scene, up), drawBits = createBits(scene, [C.white, C.woodLight, C.path]), grid = place.grid; let stepsWas = 0, handSig = '', gridOn = false, openNow = '', opened = '';
   // the walls between a room and the piece that would make it bigger
   const between = ({ plan: p, f = 0 }) => { const r = p.ok && p.grow && L.s.rooms.find(q => q.id === p.grow); return r ? p.list.flatMap(([x, z]) => [[0, 1], [1, 0], [-1, 0], [0, -1]].filter(([a, c]) => L.inRoom(r, x + a, z + c)).map(([a, c]) => f + L.edgeKey(x, z, a, c))).join('|') : ''; };
   function ghost(g) {
@@ -144,6 +149,8 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
     const cx = Math.round(now.x / tx / 8) * tx * 8, cz = Math.round((now.z - 2) / tx / 8) * tx * 8; sun.target.position.set(cx, now.y, cz); sun.position.set(cx + Math.sin(az) * Math.cos(el) * 70, now.y + Math.sin(el) * 70, cz + Math.cos(az) * Math.cos(el) * 70);
   }
 
+  const fun = createSurprises(scene, { project, canvas }); // squirrels, balloons, an ice cream van
+
   /* ---------- a frame ---------- */
   const out = {
     get view() { return view; },
@@ -153,10 +160,11 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
     render(dt, sim) {
       dt = Math.min(dt, .1); T += dt; time.value = T; simNow = sim; if (!L.s) return;
       const fresh = state !== L.s, changed = fresh || seen !== L.version || lifted !== liftNow || opened !== openNow || today !== L.s.today;
-      if (changed) { if (fresh) born.clear(); lifted = liftNow; inHand(lifted); today = L.s.today; building.lift(lifted); opened = openNow; building.open(opened ? opened.split('|') : []); const y = JSON.stringify([L.s.out, L.s.paths, lifted, guests().snowmen]); if (fresh || y !== yardSig) { yardSig = y; buildYard(true); } const land = JSON.stringify([L.s.floors[0].cells, L.s.out, L.s.paths]); if (fresh || land !== landSig) { landSig = land; place.refresh(); } state = L.s; seen = L.version; }
+      if (changed) { if (fresh) born.clear(); lifted = liftNow; inHand(lifted); const steps = L.undoData(1e9).length; going.back = steps < stepsWas; stepsWas = steps; if (going.back) touch.uniforms.uRed.value = 0; today = L.s.today; building.lift(lifted); opened = openNow; building.open(opened ? opened.split('|') : []); const y = JSON.stringify([L.s.out, L.s.paths, lifted, guests().snowmen]); if (fresh || y !== yardSig) { yardSig = y; buildYard(true); } const land = JSON.stringify([L.s.floors[0].cells, L.s.out, L.s.paths]); if (fresh || land !== landSig) { landSig = land; place.refresh(); } state = L.s; seen = L.version; }
       building.update(dt, changed, fresh, now.d); place.update(dt, T); goal.y = level(); drawGuests(dt); dusk.value = sky2.update(dt, now.x, now.y, now.z, now.d); sky2.snowfall(T, snow.value, now.x, now.y, now.z);
       const k = 1 - Math.exp(-dt * 9); for (const i in now) now[i] += (goal[i] - now[i]) * k; aim(); light(dt, sim?.clock);
-      const all = [...(sim?.agents || []), ...place.folk(T)], flat = all.map(a => a.y), turned = all.map(a => a.rot); watch(all); // the simulation is flat: lift everybody for the picture only
+      if (sim) fun.update(dt, sim, { cam: { x: now.x, z: now.z, d: now.d, aspect: W / H }, eye: cam.position, view, top: view === 'out' ? building.height + CAP * SLOPE : (view + 1) * FH, tool: !!hand.busy });
+      const all = [...(sim?.agents || []), ...fun.folk, ...place.folk(T)], flat = all.map(a => a.y), turned = all.map(a => a.rot); watch(all); // the simulation is flat: lift everybody for the picture only
       for (const a of all) { a.y = feet(a); if (a.bike) a.bike.y = height(a.bike.x, a.bike.z); } people.update(all, T, visible); all.forEach((a, i) => { a.y = flat[i]; a.rot = turned[i]; });
       const used = new Set(), told = id => sim?.moving?.[id]; for (const a of all) if (a.place?.thing) used.add(a.place.thing.id);
       const busy = (id, key, p) => used.has(id) || key === 'door' && all.some(a => !a.hidden && Math.abs(a.x - p.x) < .8 && Math.abs(a.z - p.z) < .8 && Math.abs(a.y - p.y) < 1); yardMovers.update(told, busy); building.movers(told, busy); chalk.update(sim?.boards, view, lifted); drawCars(sim?.vehicles || []); drawLitter(); drawFx(dt);
@@ -164,7 +172,7 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
       cam.updateMatrixWorld(); sight.setFromProjectionMatrix(PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); toSun.subVectors(sun.position, sun.target.position).normalize(); for (const m of place.casters) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere); ball.center.addScaledVector(toSun, -4); ball.radius += 4; m.castShadow = sight.intersectsSphere(ball); } // houses out of sight need no shadow
       pace(); R.shadowMap.needsUpdate = ++frame % (now.d < 45 ? lazy : 3) === 0; R.info.reset(); R.render(scene, cam); tris += (R.info.render.triangles - tris) * .1; // from far away shadows may be two pictures old
     },
-    hover: h => { hovered = h?.id ?? null; }, nope: () => hand.nope(), // the interface says: the mouse is over this thing; a click where it may not land
+    hover: h => { hovered = h?.id ?? null; }, nope: () => hand.nope(), surprises: fun, poke: fun.poke, onSound: fun.onSound, // the interface says: the mouse is over this thing; a click where it may not land
     scene, renderer: R, sun, ground, hit, ghost, fx, resize, people, fit, fireworks: s => sky2.fireworks(s),
     pan(dx, dz) { goal.x += dx; goal.z += dz; limit(); },
     zoom(k, px, py) { const d0 = goal.d; goal.d = clamp(goal.d / k, MIN, MAX); if (px != null) { const [wx, wz] = onPlane(shoot(px, py), goal.y), q = 1 - goal.d / d0; goal.x += (wx - goal.x) * q; goal.z += (wz - goal.z) * q; } limit(); },

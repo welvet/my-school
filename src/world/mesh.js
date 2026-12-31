@@ -4,19 +4,20 @@ import { soften } from './art.js';
 import { calm, LIGHT, LOOK } from './look.js';
 import { touch, time, T as TT } from './touch.js';
 export { time };
-export const NONE = 0, RISE = 1, TILE = 2, DROP = 3, PUFF = 4, GONE = 5, STAND = 6, MOVE = 7;
+export const NONE = 0, RISE = 1, TILE = 2, DROP = 3, PUFF = 4, GONE = 5, STAND = 6, MOVE = 7, BACK = 8;
 const cache = new Map();
 export const col = c => { if (c.isColor) return c; let v = cache.get(c); if (!v) cache.set(c, v = new THREE.Color(calm(c))); return v; };
 export const shade = (c, k) => new THREE.Color(calm(c)).multiplyScalar(k);
 
 // The same movements as in touch.js, on the graphics card. A thing that has landed (STAND) still answers: it hops, rises under the mouse, blushes.
-const HEAD = `attribute vec3 aPiv; attribute vec2 aPop; uniform float uTime; uniform vec4 uHop[4]; uniform vec4 uHover, uBlush, uFall, uMove; varying float vBlush;
+const HEAD = `attribute vec3 aPiv; attribute vec2 aPop; uniform float uTime; uniform vec4 uHop[4]; uniform float uRed; uniform vec4 uHover, uBlush, uFall, uMove; varying float vBlush;
 float backOut(float t){ t=clamp(t,0.,1.)-1.; return 1.+t*t*(2.7*t+1.7); }
 bool same(vec2 p){ return abs(aPiv.x-p.x)+abs(aPiv.z-p.y)<.03; }
 vec3 popIt(vec3 p){
   float k=aPop.y, e=uTime-aPop.x, up=0.; vec3 s=vec3(1.), go=vec3(0.), q=p-aPiv; vBlush=0.;
   if(k<.5) return p;
-  if(k>4.5&&k<5.5){ float t=clamp(e/.26,0.,1.); t*=t; vBlush=min(1.,e/.07)*.75; s=t>=1.?vec3(0.):vec3(1.+.22*t,1.-.97*t,1.+.22*t); }
+  if(k>4.5&&k<5.5){ float t=clamp(e/.26,0.,1.); t*=t; vBlush=clamp(e/.07,0.,1.)*.75*uRed; s=t>=1.?vec3(0.):vec3(1.+.22*t,1.-.97*t,1.+.22*t); }
+  else if(k>7.5){ float t=clamp(e/.32,0.,1.); s=vec3(1.-t*t); go=vec3(0.,0.,3.2*t*t); up=1.5*sin(t*2.4); }
   else if(e<=0.&&k<5.5) return aPiv;
   else if(k<1.5) s=vec3(1.,backOut(e/.42),1.);
   else if(k<2.5){ float t=backOut(e/.24); s=vec3(t); up=.3*(1.-clamp(e/.24,0.,1.)); }
@@ -25,7 +26,7 @@ vec3 popIt(vec3 p){
   else if(k<4.5) s=vec3(backOut(e/.32));
   else if(k<6.5) {}
   else { float t=clamp(e/.32,0.,1.), b=1.-backOut(t), a=uMove.w*b, c=cos(a), n=sin(a); q=vec3(c*q.x+n*q.z,q.y,c*q.z-n*q.x); go=vec3(uMove.x,0.,uMove.z)*(1.-t*t*(3.-2.*t)); up=uMove.y*sin(t*3.14); }
-  if(k>2.5&&(k<4.5||k>5.5)){
+  if(k>2.5&&k<7.5&&(k<4.5||k>5.5)){
     for(int i=0;i<4;i++){ vec4 h=uHop[i]; float d=distance(aPiv.xz,h.xy); if(d>.05&&d<2.2){ float t=(uTime-h.z-d*.035)/.18; if(t>0.&&t<1.){ float u=sin(t*3.14); up+=h.w*u; s*=vec3(1.-.02*u,1.+.05*u,1.-.02*u); } } }
     if(same(uHover.xy)){ up+=.07*uHover.z; s*=1.+.03*uHover.z; }
     if(same(uBlush.xy)) vBlush=uBlush.z;
@@ -33,6 +34,9 @@ vec3 popIt(vec3 p){
   return aPiv+go+q*s+vec3(0.,up,0.);
 }
 `;
+// Soft shadow edges cost 17 looks into the shadow picture for every pixel. Most pixels are wholly in the light or wholly in the shade: five looks are enough to know that.
+{ const K = THREE.ShaderChunk, i = K.shadowmap_pars_fragment.indexOf('shadow = (', K.shadowmap_pars_fragment.indexOf('SHADOWMAP_TYPE_PCF )')), end = ') * ( 1.0 / 17.0 );', j = K.shadowmap_pars_fragment.indexOf(end, i); if (i > 0 && j > i) { const tap = (x, y) => `texture2DCompare( shadowMap, shadowCoord.xy + vec2( ${x}, ${y} ), shadowCoord.z )`, all = K.shadowmap_pars_fragment.slice(i, j + end.length);
+  K.shadowmap_pars_fragment = K.shadowmap_pars_fragment.slice(0, i) + `shadow = ${['dx0,dy0', 'dx1,dy0', 'dx0,dy1', 'dx1,dy1', '0.0,0.0'].map(q => tap(...q.split(','))).join(' + ')}; if (shadow > .5 && shadow < 4.5) { ${all} } else shadow *= .2;` + K.shadowmap_pars_fragment.slice(j + end.length); } }
 export const snow = { value: 0 }, dusk = { value: 0 };
 // pop: pieces may grow. out: stands outdoors, so snow lies on it and its windows shine in the evening. more: other changes to the shader
 const patch = (m, pop = true, out = false, name = '', more) => { m.onBeforeCompile = s => {
@@ -50,7 +54,7 @@ const patch = (m, pop = true, out = false, name = '', more) => { m.onBeforeCompi
   more?.(s);
 }; m.customProgramCacheKey = () => 'world' + pop + out + name; return m; };
 const lambert = o => new THREE.MeshLambertMaterial({ vertexColors: true, ...o }), soften_ = m => soften(m, LIGHT);
-export const popMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }))), popOutMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }), true, true)), outMat = soften_(patch(lambert(), false, true)), landMat = (name, more) => patch(lambert(), false, true, name, more);
+export const popMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }))), popOutMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }), true, true)), outMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }), false, true)), landMat = (name, more) => patch(lambert(), false, true, name, more);
 const popDepth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
 // Dark patches under things and along walls: the vertex alpha says how dark
 export const patchMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -107,6 +111,7 @@ export function solid(batch, mat = new THREE.MeshLambertMaterial({ vertexColors:
 
 // A part of the world that is rebuilt as a whole but only animates what is new or gone.
 // p.id: a thing the child may hold. It falls when it is put, flies when it only changed its place, crumbles when it is erased, and comes back from crumbs.
+export const going = { back: false }; // this change is a step back (undo)
 let quiet = null; export const inHand = id => { quiet = id; }; // what is lifted just leaves
 const settled = p => p.id != null ? STAND : NONE;
 export class Layer {
@@ -128,12 +133,12 @@ export class Layer {
     this.kinds = new Map(batch.pieces.map(p => [p.key, p.kindNow])); this.fates = new Map(batch.pieces.filter(p => p.id != null).map(p => [p.id, { kind: p.kindNow, born: born.get(p.key) }]));
     this.kill(this.dying); this.dying = null;
     if (old) { // what has just been removed goes flat and becomes crumbs
-      const o = this.batch, d = new Batch(), dp = [], dq = []; let n = 0;
-      for (const p of o.pieces) if (!born.has(p.key) && p.b > p.a) { if (p.id != null) { if (kept.has(p.id) || p.id === quiet) continue; this.dead.add(p.id); if (n++ < 12) { touch.crumbs(p.x, p.y, p.z, (p.r || .5) * .7); if (n < 3) touch.hop(p.x, p.z, TT.hop.small, .2); } }
-        const base = d.n; for (let i = p.a; i < p.b; i++) { d.vert(...o.pos.slice(i * 3, i * 3 + 3), ...o.nor.slice(i * 3, i * 3 + 3), { r: o.col[i * 3], g: o.col[i * 3 + 1], b: o.col[i * 3 + 2] }); dp.push(p.x, p.y, p.z); dq.push(now, GONE); } p.shift = base - p.a; p.dead = 1; }
+      const o = this.batch, d = new Batch(), dp = [], dq = []; let n = 0, low = 1e9, top = -1e9; for (const p of o.pieces) if (!born.has(p.key) && p.id == null) { low = Math.min(low, p.x + p.z); top = Math.max(top, p.x + p.z); } const span = top - low || 1; // floors go one tile after another; what is taken back flies to the shelf it came from 
+      for (const p of o.pieces) if (!born.has(p.key) && p.b > p.a) { if (p.id != null) { if (kept.has(p.id) || p.id === quiet) continue; this.dead.add(p.id); if (going.back) p.home = 1; else if (n++ < 12) { touch.crumbs(p.x, p.y, p.z, (p.r || .5) * .7); if (n < 3) touch.hop(p.x, p.z, TT.hop.small, .2); } }
+        const base = d.n; for (let i = p.a; i < p.b; i++) { d.vert(...o.pos.slice(i * 3, i * 3 + 3), ...o.nor.slice(i * 3, i * 3 + 3), { r: o.col[i * 3], g: o.col[i * 3 + 1], b: o.col[i * 3 + 2] }); dp.push(p.x, p.y, p.z); dq.push(p.id != null ? now : now + ((p.x + p.z) - low) / span * .2, p.home ? BACK : GONE); } p.shift = base - p.a; p.dead = 1; }
       if (d.n) { const dead = o.pieces.filter(p => p.dead).sort((a, b) => a.a - b.a); let k = 0; const tri = o.idx; // triangles come in the same order as pieces
         for (let i = 0; i < tri.length; i += 3) { while (k < dead.length && tri[i] >= dead[k].b) k++; if (k === dead.length) break; if (tri[i] >= dead[k].a) d.idx.push(tri[i] + dead[k].shift, tri[i + 1] + dead[k].shift, tri[i + 2] + dead[k].shift); }
-        this.dying = this.show(d.build([dp, dq])); setTimeout(m => { if (this.dying === m) this.dying = null; this.kill(m); }, 400, this.dying); }
+        this.dying = this.show(d.build([dp, dq])); setTimeout(m => { if (this.dying === m) this.dying = null; this.kill(m); }, 520, this.dying); }
     }
     this.kill(this.mesh); this.mesh = batch.n ? this.show(batch.build([piv, pop])) : null; this.born = born; this.batch = batch;
     this.shade.geometry.dispose(); this.shade.visible = !!batch.shade?.i.length; this.shade.geometry = batch.shade ? batch.shade.build() : new THREE.BufferGeometry();

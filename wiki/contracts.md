@@ -207,3 +207,6 @@ world (#28): world.hover(hit|null), world.nope(); world.scene, renderer, sun are
 
 art: src/art/hidden.js is written by node tools/hide.mjs (13 seconds). It lists the triangles of each model that camera and sun never see, and model() leaves them out. A model changed since then is drawn whole: nothing breaks, it is only slower, so run the tool after changing a model or a thing. model(key, colour, v): v is a variant, see VARIANTS. BOARD: where chalk goes. kit.js has new bricks lathe, sweep, frame, relief, scales, ribbon, bend, and mix(), dim() for shades of palette colours.
 <!-- art -->
+
+world, round 2: world.surprises, poke(px, py), onSound(f). Things get their id as variant: model(key, null, id). Weak graphics are recognised by name: they start with at most 2.4 million pixels and draw shadows every second picture; the pixel ratio later only goes down. Undo is seen by the world from the length of L.undoData.
+<!-- world -->
