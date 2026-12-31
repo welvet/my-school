@@ -1,5 +1,17 @@
-// Which tab of a shelf is meant. No page needed, so it is tested in test/tabs.test.js. A tab: [name, things, type of room, picture], a thing: [tool, key, ...].
-// key: the thing that is wanted, room: the type of the room it is for. A sink stands on three tabs, the room decides. -1 when it is on none.
+// What stands on which shelf. No page needed, so it is tested in test/tabs.test.js and test/go.test.js. A thing: [tool, key, how many are there, how many are needed].
+import { ROOMS, ITEMS, OUT } from '../data.js';
+import * as L from '../logic.js';
+// The yard by kinds, each fits on one page. A new thing without a kind goes to the games, the roads or the garden.
+export const YARD = [['Игры', 'swing', 'sandbox swing slide carousel trampoline hopscotch bigchess'], ['Спорт', 'basket', 'stadium rink climb balls basket goal'], ['Сад', 'tree', 'tree flowers vegbed pond fountain seat obin'],
+  ['Звери', 'dog', 'dog hedgehog beehotel birdbath moose'], ['Праздник', 'icecream', 'picnic icecream maypole flagpole snowlantern gnome'], ['Дороги', 'busstop', 'path busstop truck cars bikerack postbox']];
+export const kindOf = k => (YARD.find(q => q[2].split(' ').includes(k)) || YARD[OUT[k].road ? 5 : OUT[k].play ? 0 : 2])[0];
+export const SHELF = { build: [['floor', 'floor'], ['wall', 'wall'], ['door', 'door'], ['room', 'stairs']], rooms: Object.keys(ROOMS).filter(k => k !== 'stairs').map(k => ['room', k]), out: Object.keys(OUT).map(k => ['out', k]) };
+// The shelf of a room by tabs: { key: [things] }. Without a room only what fits everywhere. A thing is on one tab, only the door is on two.
+export function roomTabs(r) {
+  const need = r ? ROOMS[r.type].need : {}, wall = k => ITEMS[k].place === 'wall', tool = k => wall(k) ? 'hang' : 'item', fits = k => !need[k] && (k === 'door' || L.unlocked(k)) && (!ITEMS[k].rooms || r && ITEMS[k].rooms.includes(r.type)), all = Object.keys(ITEMS).filter(fits), own = k => r && ITEMS[k].rooms?.length < 2 ? 1 : 0;
+  return { ...(r ? { need: [['hang', 'door', Math.min(1, L.doorsOf(r).length), 1], ...Object.entries(need).map(([k, n]) => [tool(k), k, L.have(r, k), n])] } : {}),
+    items: all.filter(k => !wall(k)).sort((a, b) => own(b) - own(a)).map(k => ['item', k]), walls: all.filter(wall).sort((a, b) => (b === 'window') - (a === 'window')).map(k => ['hang', k]), ...(r?.type === 'canteen' ? { food: [] } : {}) };
+}
 export function tabOf(tabs, key, room) {
   const has = t => t[1].some(q => q[1] === key), own = room ? tabs.findIndex(t => t[2] === room && has(t)) : -1;
   return own >= 0 ? own : tabs.findIndex(has);

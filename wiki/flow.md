@@ -259,6 +259,20 @@ Each step can be played and released by itself. Files in brackets.
 
 After step 6: one play-through from bare ground with the counts of section 7, and a fresh playtester who is told nothing.
 
+### Built: what changed in the hand (steps 2 to 7, 31 December)
+
+- **The draft board is one line.** Name and size stand over the reason; «Построить» and the cross stand beside them. A hanging button covered the upper corners of the draft, so they could not be pulled.
+- **The next task is offered where the reward was taken.** After «Забрать» on a board or in a room, the yellow button there is the next task, one press. Nothing moves by itself.
+- **«Нужен ещё один» comes three seconds after hiring**, so that quick clicks on the same spot cannot hire a second person.
+- **A pull that begins beside the floor moves the garden**, also with a room in the hand. A pull that begins inside a room of the same type makes it larger; from outside it is «Место занято».
+- **Enter builds** the draft.
+- **The yellow line lies on the walls of the open room.** On the floor a low wall hid half of it, and the floor of a class is yellow.
+- **«Окно» is the first card of «На стены».** The dot of the next needed thing stands left, the number right.
+- **A narrow room board** (clock of a day, 1024 wide) keeps the reward, the children and the cross. It gives up faces first, then «План», then «Размер».
+- **The evening** has a button «Новые в очереди: 4» with faces, which leads to «Дети». A child who left: «Лео теперь в другой школе» (no ending to choose for a boy or a girl).
+
+Counted with a real mouse at 1366x768 and 1024x768: bare ground to 1A with four children and all rewards 41; a second class 17; the missing board 2; one cleaner 3.
+
 ## 10. Open questions
 
 1. May «Принять 4» take the first of the queue in one press, or must every child be chosen by hand? You asked for no automatic furnishing and no automatic plan. Built as proposed: both ways.

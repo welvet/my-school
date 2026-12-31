@@ -41,7 +41,16 @@ export function createHand(scene, up) {
     const hung = w => { for (const e of L.wallPieces(w)) fence(e, 1.75, C.bad, w.f * FH + .01); };
     const thing = it => { const [w, d] = L.dims(it.t, it.rot || 0), y = it.f ? it.f * FH : up(it.x + w / 2, it.z + d / 2); area(rect(it.x, it.z, w, d), C.bad, y + TOP + .04); pad(s, w - .08, Math.max(.3, top(it.t)) + .08, d - .08, it.x + w / 2, y + .03, it.z + d / 2, C.bad, { R: .2, r: .09 }); };
     let held = false;
-    if (tool === 'floor') { if (p.list?.length) { area(p.list, c, undefined, -.06); if (!p.ok) cross(p.x + p.w / 2, flat(p.list) + .06, p.z + p.h / 2, 1.4); } }
+    // A draft: a green floor, over it low walls of milk glass where a new wall would stand. plan.cells: all of it, plan.gone: what a smaller room gives back.
+    if (tool === 'cell') area([[p.x, p.z]], c);
+    else if (tool === 'draft') {
+      const S = new Set(p.cells.map(e => e.join())), r = p.id && L.s.rooms.find(q => q.id === p.id); area(p.cells, c, undefined, .03); if (p.gone.length) area(p.gone, C.orange, undefined, .06);
+      const runs = new Map(); if (key !== 'floor') for (const [x, z] of p.cells) for (const [dx, dz] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) { const X = x + dx, Z = z + dz; if (S.has(X + ',' + Z)) continue;
+        if (L.isFloor(f, x, z) && !L.isFloor(f, X, Z) || L.roomAt(f, X, Z) && L.roomAt(f, X, Z) !== r || r && L.inRoom(r, x, z) && !L.inRoom(r, X, Z)) continue; const k = [dx, dz, dz ? z : x]; (runs.get(k.join()) || runs.set(k.join(), []).get(k.join())).push(dz ? x : z); }
+      // one long piece for each straight side
+      const g = p.ok ? cream : C.bad, o = { out: g, ins: g, cap: g }, Y = flat(p.cells) + .01, ends = new Set();
+      for (const [k, l] of runs) { const [dx, dz, v] = k.split(',').map(Number), at = v + (dx + dz > 0 ? 1 : 0); l.sort((a, b) => a - b); for (let i = 0, j; i < l.length; i = j) { for (j = i + 1; j < l.length && l[j] === l[j - 1] + 1; j++); const A = l[i], B = l[j - 1] + 1, P = dz ? [[A, at], [B, at]] : [[at, A], [at, B]]; wall(s, ...P, [dx, dz], Y, Y + .62, o); for (const e of P) if (!ends.has(e.join())) { ends.add(e.join()); post(s, ...e, Y, Y + .62, o); } } } }
+    else if (tool === 'floor') { if (p.list?.length) { area(p.list, c, undefined, -.06); if (!p.ok) cross(p.x + p.w / 2, flat(p.list) + .06, p.z + p.h / 2, 1.4); } }
     else if (tool === 'wall') for (const e of p.list || []) fence(e, f || e.dz < 0 ? 1 : .8, c, base + .01);
     else if (tool === 'door' || tool === 'move' && key === 'door' && p.e) { const e = p.e || (p.dx != null && p); if (e) { const cx = e.x + .5 + e.dx * (.5 + WALL / 2), cz = e.z + .5 + e.dz * (.5 + WALL / 2); tube(s, arch(cx, base, cz, e.dz ? [1, 0] : [0, 1], 1.1, 1.72), [e.dx, 0, e.dz], fat(.42, .22, .08), c); area([[e.x + e.dx, e.z + e.dz]], c); } }
     else if (tool === 'room') { const grow = p.grow && L.s.rooms.find(r => r.id === p.grow); if (p.w) { const l = grow && p.ok ? [...cellsOf(grow), ...p.list] : rect(p.x, p.z, p.w, p.h); area(l, c); if (!p.ok) cross(p.x + p.w / 2, flat(l) + .08, p.z + p.h / 2, 1.4); } }

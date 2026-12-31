@@ -37,6 +37,14 @@ Added after the third judge (31 December):
 - **The room for six-year-olds** says so by its picture (flower rug, low table, toys), its mint floor and three words: «Детям 6 лет». Its shelf in the plan holds only what they may have.
 - A board is as wide as what is on it.
 
+Added with the user flow (wiki/flow.md decides which way leads where):
+- **A room has one line at the top and its shelf below**: «Нужно», «Мебель», «На стены», in the canteen also «Обед». The room itself stays free to see. No food on the board any more.
+- **Yellow round something is always "chosen"**: a card, the walls of the open room, the four corners of a draft.
+- **Building is a draft first**: milk-glass walls, green, or red with the reason in words. Only «Построить» builds and pays.
+- **The task board has a button «Показать»**; the reward is «Забрать» and moves nothing else.
+- **«Дети» stands beside «Взрослые»** («Люди» before). A place in a class is a desk: with a face, or empty. Beside each waiting child stands the thing it likes.
+- **A mark over a room says what it wants**: picture and «Обставить», or yellow «Позвать детей».
+
 ## Colour: decided
 Palette **B, "Summer morning"** from colour.md, with its lamps, shade and no tone mapping.
 - Quiet ground, loud toys: the larger the area, the calmer the colour. One bright spot at a time.

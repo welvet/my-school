@@ -1,0 +1,32 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
+import * as L from '../src/logic.js'; import { TASKS, ROOMS, ITEMS, WORKERS } from '../src/data.js'; import { where, wanted, missing } from '../src/ui/go.js'; import { SHELF, roomTabs, kindOf } from '../src/ui/tabs.js';
+const saves = Object.values(JSON.parse(readFileSync(new URL('./old-saves.json', import.meta.url)))), copy = o => JSON.parse(JSON.stringify(o));
+// Is the thing that the door names really there?
+function there(t, f = 0) {
+  const w = where(t, f), say = JSON.stringify(t); assert.ok(w, 'no home for ' + say); const has = (l, [tool, k]) => l.some(q => q[0] === tool && q[1] === k);
+  if (w.home === 'shelf') { assert.ok(SHELF[w.tray], say); if (w.take) assert.ok(has(SHELF[w.tray], w.take), say + ' is not on ' + w.tray); if (w.take?.[0] === 'out') assert.ok(kindOf(w.take[1])); }
+  else if (w.home === 'room') { const r = L.s.rooms.find(r => r.id === w.room); assert.ok(r || !w.room, say); const tabs = roomTabs(r); assert.ok(tabs[w.tab], say + ' has no tab ' + w.tab); if (w.take) assert.ok(has(tabs[w.tab], w.take), say + ' is not on ' + w.tab + ' of ' + r?.type); }
+  else if (w.home === 'people') assert.ok(!t.point[1] || WORKERS[t.point[1]], say);
+  else if (w.home === 'plan') assert.ok(!w.cls || L.s.classes.some(c => c.id === w.cls), say); else assert.ok(['day', 'view'].includes(w.home), say);
+  return w;
+}
+const states = () => [L.newState({ all: true }), ...saves.map(copy)];
+test('every task, advice and next step leads to a home where the thing is', () => {
+  for (const s of states()) { L.load(s); s.opts.all = true;
+    for (let i = 0; i < TASKS.length; i++) { L.s.task = i; const t = TASKS[i], p = typeof t.point === 'function' ? t.point(L.s, L) : t.point; if (p) there({ point: p }); for (const f of L.s.floors.keys()) { const w = wanted(f); if (w) there(w, f); } }
+    for (const a of L.advice()) there(a); const n = L.nextStep(); if (n?.point) there(n);
+  }
+});
+test('the task of a new school: floor, walls, entrance, then the room', () => {
+  L.load(L.newState()); const to = () => where(wanted(0)).take?.join(); assert.equal(to(), 'floor,floor'); L.addFloor(0, 12, 6, 14, 10); L.claim(); assert.equal(to(), 'wall,wall');
+  for (const [x, z] of [[19, 6], [19, 16], [12, 11], [26, 11]]) L.addWall(0, x, z); L.claim(); assert.equal(to(), 'door,door'); L.addDoor(19.5, 16); L.claim(); assert.equal(to(), 'room,class');
+  const id = L.addRoom('class', 0, 12, 6, 6, 5).id; L.claim(); let w = where(wanted(0)); assert.deepEqual([w.room, w.tab, ...w.take], [id, 'need', 'hang', 'door']); L.addWallThing('door', 0, 15.5, 10.9); assert.equal(missing(L.s.rooms[0])[1], 'board');
+});
+test('each thing of a room is on one tab, the door on two', () => {
+  L.load(copy(saves[2])); L.s.opts.all = true; for (const type of Object.keys(ROOMS)) if (type !== 'stairs') { const T = roomTabs({ id: -1, type, f: 0, cells: {}, x: 0, z: 0, w: 1, h: 1 }), all = Object.values(T).flat().map(q => q[1]);
+    for (const k of Object.keys(ITEMS)) if (!ITEMS[k].rooms || ITEMS[k].rooms.includes(type)) assert.equal(all.filter(q => q === k).length, k === 'door' ? 2 : 1, type + ' ' + k); for (const k in ROOMS[type].need) assert.ok(T.need.some(q => q[1] === k)); }
+});
+test('one home for every job: what builds, hires or opens is called from one place', () => {
+  const dir = new URL('../src/ui/', import.meta.url), src = readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'promise.js').map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  for (const f of ['addFloor', 'addWall', 'addDoor', 'addRoom', 'addItem', 'addWallThing', 'addOut', 'openFloor', 'hire', 'hireWorker', 'fire', 'openClass', 'closeClass', 'claim', 'undo', 'resizeRoom', 'accept', 'acceptAll', 'sendBack']) { const n = src.split(new RegExp(`\\bL\\.${f}\\??\\.?\\(`)).length - 1; assert.ok(n < 2, `${f} is called ${n} times`); }
+});

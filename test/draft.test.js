@@ -1,0 +1,27 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import * as L from '../src/logic.js'; import { ROOMS } from '../src/data.js'; import * as D from '../src/ui/draft.js';
+const school = (w = 16, h = 11, money = 5000) => { L.load(L.newState({ all: true })); L.s.money = 9000; L.addFloor(0, 12, 6, w, h); for (const [x, z] of [[12 + w / 2, 6], [12 + w / 2, 6 + h], [12, 6 + h / 2], [12 + w, 6 + h / 2]]) L.addWall(0, x, z); L.addDoor(24.5, 6 + h); assert.ok(L.wallsDone(0) && L.s.doors.length); L.s.money = money; };
+const box = d => [d.x, d.z, d.w, d.h];
+test('draw, pull each corner, move: nothing is built or paid before the press', () => {
+  school(); const money = L.s.money; let d = D.pull('class', 0, { x: 13, z: 7 }, { x: 18, z: 11 }); assert.deepEqual(box(d), [13, 7, 6, 5]); assert.ok(d.plan.ok); assert.equal(d.plan.cost, 240);
+  d = D.corner(d, 1, 1, 20, 13); assert.deepEqual(box(d), [13, 7, 7, 6]); d = D.corner(d, -1, -1, 12, 6); assert.deepEqual(box(d), [12, 6, 8, 7]); d = D.corner(d, 1, -1, 18, 8); assert.deepEqual(box(d), [12, 8, 6, 5]); d = D.corner(d, -1, 1, 13, 12); assert.deepEqual(box(d), [13, 8, 5, 4]);
+  d = D.corner(d, 1, 1, 0, 0); assert.deepEqual(box(d), [13, 8, 3, 3], 'stops at the smallest'); d = D.move(d, 15, 9); assert.deepEqual(box(d), [15, 9, 3, 3]); assert.equal(L.s.money, money); assert.equal(L.s.rooms.length, 0);
+  const r = D.build(d); assert.ok(r.ok && r.id); assert.equal(L.s.rooms.length, 1); assert.equal(L.s.money, money - 72);
+});
+test('a pull in any direction, never too small; a click gives a sensible size', () => {
+  school(); assert.deepEqual(box(D.pull('class', 0, { x: 18, z: 11 }, { x: 13, z: 7 })), [13, 7, 6, 5]); assert.deepEqual(box(D.pull('class', 0, { x: 18, z: 11 }, { x: 17, z: 11 })), [16, 11, 3, 3]);
+  const c = D.click('class', 0, 16, 9); assert.deepEqual([c.w, c.h], ROOMS.class.good); assert.ok(c.plan.ok); const s = D.click('stairs', 0, 20, 9); assert.deepEqual([s.w, s.h], [2, 3]);
+});
+test('a wrong place: the draft stays there and says why', () => {
+  school(); let d = D.move(D.click('class', 0, 16, 9), 24, 8); assert.equal(d.x, 24); assert.equal(D.words(d).say, 'Тут стена. Подвинь'); assert.ok(!D.words(d).can); const n = L.s.rooms.length; assert.ok(!D.build(d).ok); assert.equal(L.s.rooms.length, n);
+  D.build(D.pull('class', 0, { x: 12, z: 6 }, { x: 16, z: 10 })); d = D.pull('class', 0, { x: 18, z: 7 }, { x: 15, z: 10 }); assert.equal(D.words(d).say, 'Место занято', 'does not join by accident'); assert.ok(D.click('class', 0, 13, 7).msg);
+  d = D.pull('class', 0, { x: 15, z: 8 }, { x: 18, z: 8 }); assert.ok(d.join && d.plan.ok, 'a pull from inside joins'); assert.equal(D.words(d).say, 'Станет больше');
+});
+test('too few coins: green, but it says how many are missing', () => {
+  school(16, 11); D.build(D.click('class', 0, 15, 8)); L.s.classes.push({ id: 999, grade: 1, letter: 'A', room: L.s.rooms[0].id, happy: 60, smart: 45, plan: [], kids: [] }); L.s.money = 200; const d = D.pull('class', 0, { x: 20, z: 7 }, { x: 25, z: 11 }); assert.ok(d.plan.poor, d.plan.msg); assert.equal(D.words(d).say, 'Не хватает 40 монет'); assert.ok(!D.build(d).ok); L.s.money = 500; assert.ok(D.fresh(d).plan.ok); assert.ok(D.build(d).ok);
+});
+test('the first floor', () => { L.load(L.newState()); const d = D.click('floor', 0, 20, 12); assert.deepEqual([d.w, d.h], [14, 10]); assert.equal(d.plan.cost, 700); assert.ok(D.build(d).ok); assert.equal(L.cells(0), 140); });
+test('a new size, also of an L-shaped room; undo gives it back', () => {
+  school(); const r = D.build(D.pull('class', 0, { x: 13, z: 7 }, { x: 17, z: 10 })), room = () => L.s.rooms.find(q => q.id === r.id); let d = D.size(room()); assert.ok(!D.touched(d)); d = D.corner(d, 1, 1, 19, 12); assert.deepEqual(d.sides, { n: 0, e: 1, s: 1, w: 0 }); assert.equal(d.plan.cost, 80); const money = L.s.money; assert.ok(D.build(d).ok); assert.equal(room().w, 6); assert.equal(L.s.money, money - 80);
+  d = D.corner(D.size(room()), 1, 1, 0, 0); assert.ok(d.plan.ok, 'stops before it is too small'); assert.ok(d.w >= 3 && d.h >= 3 && d.plan.cost < 0); L.undo(); assert.equal(room().w, 5);
+  assert.ok(D.build(D.pull('class', 0, { x: 13, z: 8 }, { x: 14, z: 13 })).ok); assert.equal(Object.keys(room().cells).length, 26); d = D.corner(D.size(room()), 1, 1, 18, 15); assert.equal(d.plan.list.length, 2, 'the strip is as long as the outermost cells'); assert.ok(D.build(d).ok);
+});

@@ -1,6 +1,6 @@
 // Shared state of the interface. One object, so every part sees the same thing.
 import * as L from '../logic.js';
-import { ROOMS, OUT, WORKERS } from '../data.js';
+import { missing, wanted } from './go.js';
 export const G = { L, sim: null, world: null, tool: null, tray: null, panel: null, arg: null, slot: 0, cls: null, dirty: false, started: false };
 const KEY = 'my-school-1';
 export const saved = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s?.floors ? s : null; } catch { return null; } };
@@ -48,70 +48,41 @@ function camera() {
   const W = innerWidth / 2, H = innerHeight / 2, at = G.world.toScreen, near = G.world.ground(W, H).wz, on = y => { let a = near - 8, b = near + 8; for (let i = 0; i < 30; i++) { const z = (a + b) / 2; at(0, y, z).py < H ? a = z : b = z; } return a; };
   const z = on(3), p = at(0, 3, z).px, q = at(1, 3, z).px; return { x: (W - p) / (q - p), z: z - (on(4) - z) * (3 - floorNow() * 2.2), d: G.world.stats().distance };
 }
-// The room that is being furnished: the one touched last, one that is not ready, or the only one of its kind.
-export function working() {
-  if (G.tray !== 'items' && G.tray !== 'walls') return null; const kind = G.tray === 'items' && G.kind, l = L.s.rooms.filter(r => r.f === floorNow() && r.type !== 'stairs' && (!kind || r.type === kind));
-  return l.find(r => r.id === G.near) || l.find(r => noDoor(r) || !L.furnished(r)) || (l.length === 1 ? l[0] : null);
-}
+// The room whose shelf is open. Another one only when another is pressed.
+export const homeRoom = () => G.tray === 'room' && L.s.rooms.find(r => r.id === G.room && r.f === floorNow()) || null;
+// For "Мебель" and "На стены": the room used last on this storey, else one that is not finished, else a class, else any.
+export function roomHere() { const l = L.s.rooms.filter(r => r.f === floorNow() && r.type !== 'stairs'); return l.find(r => r.id === G.near) || l.find(missing) || l.find(L.isHome) || l[0] || null; }
 // An open tray must not hide the school, and a room that is being furnished comes near. When the tray closes the camera goes back.
-let trayWas = '', trayTop = 0, home = null, homeUntil = 0, from = null;
+let trayWas = '', trayTop = 0, home = null, homeUntil = 0;
+let panelWas = null;
 export function clearTray(tray) {
+  if (G.panel !== panelWas) { panelWas = G.panel; return; } // the board has its new size only in the next picture
   if (G.tray || G.panel || G.follow) G.lost = 0; else if (G.lost && performance.now() > G.lost) { G.lost = 0; showSchool(26, true); }
-  const w = G.world, out = w.view === 'out'; if (G.tray && G.eye) { from = G.eye; G.eye = G.lift = null; } // from the board of a room to a shelf: stay with that room, and afterwards go back to the place before the board
-  if (G.fresh > performance.now() && G.tray) return; // the board of a room was open: when it has gone up and its place is free, look at the room anew, also on the same shelf
-  const fresh = G.fresh; G.fresh = 0; if (from) { const q = school(); G.lift = !from.walk ? { x: from.wx, z: from.wz, d: from.d } : q && frame(q, 26); from = null; } // not back to the middle of the morning walk
-  const key = G.tray && !out ? [G.tray, w.view, G.group].join() : '', top = key ? tray.offsetTop : 0, now = performance.now(); if (G.follow || !key && !trayWas || !fresh && key === trayWas && top >= trayTop - 4) return;
+  const w = G.world, out = w.view === 'out';
+  const key = G.tray && !out ? [G.tray, w.view, G.group, G.room].join() : '', top = key ? tray.offsetTop : 0, now = performance.now(); if (G.follow || !key && !trayWas || key === trayWas && top >= trayTop - 4) return;
   trayWas = key; trayTop = top;
-  if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; if (G.panel === 'room') return G.eye = { wx: h.x, wz: h.z, d: h.d }; home = h; homeUntil = now + 900; return lookAt(h.x, h.z, h.d); }
+  if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; home = h; homeUntil = now + 900; return lookAt(h.x, h.z, h.d); }
   // A small school is shown whole, with its entrance; only in a large one the camera goes to the room.
-  let r = working(), q = r ? around(r) : school(); if (!q) return; if (r && frame(school(), 21).d < 38) { r = null; q = school(); } const back = now < homeUntil ? home : null, px = seen(q), yard = G.tray === 'out' && w.stats().distance < 40;
-  const e = frame(q, r ? 21 : yard ? 44 : working() ? 21 : G.lift?.d || w.stats().distance);
-  if (!back && !yard && (r ? px > 40 : px)) return;
+  let r = homeRoom(), q = r ? around(r) : school(); if (!q) return; if (r && frame(school(), 21).d < 38) { r = null; q = school(); } const back = now < homeUntil ? home : null, px = seen(q), yard = G.tray === 'out' && w.stats().distance < 40;
+  const e = frame(q, r ? 21 : yard ? 44 : homeRoom() ? 21 : G.lift?.d || w.stats().distance);
+  if (!back && !yard && px) return;
   if (!r && !yard && !back && w.toScreen(q.b, 0, q.m).px - w.toScreen(q.a, 0, q.m).px > innerWidth) return; // the child came close on purpose
   G.lift ||= back || camera(); lookAt(e.x, e.z, e.d);
 }
 // The + and - keys: nearer to the room that is being furnished or was touched last, else to the middle of the free part.
 let near = 0, nearT = 0;
 export function zoomBy(k) {
-  moved(); const f = free(), r = k > 1 && (working() || L.s.rooms.find(r => r.id === G.near && r.f === floorNow())), now = performance.now(), d = now - nearT < 800 ? near : G.world.stats().distance, p = r && G.world.view !== 'out' && G.world.toScreen(r.x + r.w / 2, floorNow() * 2.2, r.z + r.h / 2);
+  moved(); const f = free(), r = k > 1 && (homeRoom() || L.s.rooms.find(r => r.id === G.near && r.f === floorNow())), now = performance.now(), d = now - nearT < 800 ? near : G.world.stats().distance, p = r && G.world.view !== 'out' && G.world.toScreen(r.x + r.w / 2, floorNow() * 2.2, r.z + r.h / 2);
   near = Math.max(13, Math.min(74, d / k)); nearT = now;
   if (p && p.px > 0 && p.px < innerWidth && p.py > 0 && p.py < innerHeight) { const e = frame(around(r), 13, near); return lookAt(e.x, e.z, e.d); }
   G.world.zoom(k, innerWidth / 2, (f.t + f.b) / 2 * innerHeight);
 }
-// The place of a room on the screen, in pixels.
-export function roomBox(r) { const y = floorNow() * 2.2, at = G.world.toScreen, p = [[r.x, 0, r.z + r.h + .6], [r.x + r.w, 0, r.z + r.h + .6], [r.x, 1.95, r.z], [r.x + r.w, 1.95, r.z]].map(([X, Y, Z]) => at(X, y + Y, Z)), X = p.map(q => q.px), Y = p.map(q => q.py); return { l: Math.min(...X), r: Math.max(...X), t: Math.min(...Y), b: Math.max(...Y) }; }
-// A room that was clicked must be seen under its board, with as little going sideways as possible. main.js brings the camera back when the board closes.
-export function showRoom(r) { if (!r || G.world.view === 'out' || seen(around(r))) return; const c = camera(), e = frame(around(r), Math.max(21, Math.min(34, c.d))), free = Math.max(0, .36 * e.d * Math.tan(Math.PI / 12) * 2 * innerWidth / innerHeight - r.w / 2), mid = r.x + r.w / 2; e.x = Math.max(mid - free, Math.min(mid + free, c.x)); G.eye ||= { wx: c.x, wz: c.z, d: c.d, walk: !!G.follow }; lookAt(e.x, e.z, e.d); }
 // A real picture of the school for the evening. Call it before the frame is drawn: the camera goes there and back unseen.
 export function photo(sim) {
   const w = G.world, q = w.view !== 'out' && school(), v = document.querySelector('#view'), W = v.width, H = Math.min(v.height, W / 1.62), cut = H / v.height; if (q) { const c = camera(), e = frame(q, 16, 0, { l: .04, r: .96, t: (1 - cut) / 2 + .05 * cut, b: (1 + cut) / 2 - .05 * cut }); w.look(e.x, e.z, e.d); w.render(0, sim); q.back = c; } else w.render(0, sim);
   const p = document.createElement('canvas'); p.width = 900; p.height = Math.round(900 / 1.62); p.getContext('2d').drawImage(v, 0, (v.height - H) / 2, W, H, 0, 0, p.width, p.height); G.photo = p.toDataURL('image/jpeg', .9); if (q) w.look(q.back.x, q.back.z, q.back.d);
 }
 export const paused = () => !G.started || !!G.panel;
-// The part of the task the finger should point at now: [category, key] or ['view', floor]. Looks at what is still missing,
-// so a task with several parts never points at a part that is ready.
-export function aim() {
-  if (G.hint) return G.hint; // a tip from the evening or the morning wins over the task
-  const t = L.task(), s = L.s; if (!t || L.progress()?.done) return [];
-  const p = (typeof t.point === 'function' ? t.point(s, L) : t.point) || [];
-  if (p[0] === 'day') return p; const f = floorNow();
-  if (p[0] === 'rooms' && L.cells(f) && !L.wallsDone(f)) return ['build', 'wall'];
-  if (p[0] === 'rooms' && L.cells(0) && !s.doors.length) return ['build', 'door'];
-  if (p[0] === 'items') { const r = s.rooms.find(r => !L.furnished(r)); return r ? furnishing(r) : p; }
-  if (p[0] === 'plan' && !p[1] && s.classes.length && s.classes.every(c => c.plan.every(Boolean))) return []; // nothing is empty there
-  if (p[0] === 'build' && p[1] === 'floor' && s.stairs) {
-    for (let f = 0; f < L.MAXF; f++) { const big = L.cells(f) > 20; if (big && L.wallsDone(f)) continue; return floorNow() !== f || !s.floors[f] ? ['view', f] : ['build', big ? 'wall' : 'floor']; }
-    return p;
-  }
-  for (const k of [p[1], ...t.unlock]) {
-    if (k === 'class') return s.rooms.some(r => r.type === k && L.furnished(r) && !L.classOf(r)) ? [] : roomAim(k);
-    if (ROOMS[k] && k !== 'stairs') { if (!L.ready(k) && !(k === 'dish' && L.ready('kitchen'))) return roomAim(k); }
-    else if (OUT[k]?.road) { if (!L.outs(o => o.t === k)) return ['out', k]; }
-    else if (WORKERS[k]) { if (!s.workers.some(w => w.role === k)) return ['people', k]; }
-    else if (k === 'bin' && !s.items.some(i => i.t === k) && !L.outs(o => o.t === 'obin')) return ['out', 'obin'];
-  }
-  return p;
-}
-export const noDoor = r => r.type !== 'stairs' && !L.doorsOf(r).length;
-const furnishing = r => { if (r.f !== floorNow()) return ['view', r.f]; if (noDoor(r)) return ['walls', 'door']; const m = Object.entries(ROOMS[r.type].need).find(([k, n]) => L.have(r, k) < n); return m ? ['items', m[0], r.type] : []; };
-const roomAim = k => { const r = L.s.rooms.find(r => r.type === k && (!L.furnished(r) || noDoor(r))); return r ? furnishing(r) : ['rooms', k]; };
+// What a tip or the task points at now: [kind, key] or ['view', storey]. A tip from the evening or the morning wins over the task.
+export const goal = () => G.hint ? { point: G.hint } : wanted(floorNow());
+export function aim() { const w = goal(); return !w || w.point[0] === 'room' ? [] : w.f != null && w.f !== floorNow() ? ['view', w.f] : w.point; }

@@ -1,34 +1,22 @@
 // Always on the screen: the purse, the day, the shelf with everything one can take, storeys, marks above rooms.
-import { ROOMS, ITEMS, OUT, PRICE, SUBJ, ACT, WORKERS } from '../data.js';
-import { G, aim, floorNow, paused, noDoor, clearTray, showSchool, rem } from './game.js';
-import { el, put, btn, coins, num, icon } from './dom.js';
-import { pic, adult, planPic, undoPic, subj, ACT_PIC } from './pictures.js';
-import { canTurn } from './tools.js'; import { tabOf } from './tabs.js';
+import { ROOMS, ITEMS, OUT, PRICE, SUBJ, ACT, FOOD, WORKERS } from '../data.js';
+import { G, aim, floorNow, paused, clearTray, showSchool, rem, homeRoom } from './game.js';
+import { el, put, btn, coins, num, icon, mark } from './dom.js';
+import { queue } from './kids.js';
+import { pic, who, DISH, helper, adult, planPic, undoPic, subj, ACT_PIC } from './pictures.js';
+import { canTurn } from './tools.js'; import { tabOf, kindOf, YARD, SHELF, roomTabs } from './tabs.js'; import { missing } from './go.js';
 const L = G.L; let top, right, tray, floors, marks, gift, money = null, shelfKey = '', freshT;
 export function initHud() { [marks, top, right, floors, tray, gift] = ['marks', 'stats', 'right', 'floors', 'tray', 'gift'].map(c => el(c)); }
-const CATS = [['build', 'Стройка', 'tool:wall'], ['rooms', 'Комнаты', 'room:class'], ['walls', 'На стены', 'window'], ['items', 'Мебель', 'desk'], ['out', 'Улица', 'swing'], ['people', 'Люди'], ['plan', 'План']];
-// The yard by kinds, each fits on one page. A new thing without a kind goes to the games, the roads or the garden.
-const YARD = [['Игры', 'swing', 'sandbox swing slide carousel trampoline hopscotch bigchess'], ['Спорт', 'basket', 'stadium rink climb balls basket goal'], ['Сад', 'tree', 'tree flowers vegbed pond fountain seat obin'],
-  ['Звери', 'dog', 'dog hedgehog beehotel birdbath moose'], ['Праздник', 'icecream', 'picnic icecream maypole flagpole snowlantern gnome'], ['Дороги', 'busstop', 'path busstop truck cars bikerack postbox']];
-// One thing of a category: [tool, key, name, picture, price, how many are missing]
-const inTray = {
-  build: () => [['floor', 'floor', 'Пол', 'tool:floor', PRICE.floor], ['wall', 'wall', 'Стены', 'tool:wall', PRICE.wall], ['door', 'door', 'Дверь', 'tool:door', PRICE.door], ['room', 'stairs', ROOMS.stairs.name, 'room:stairs', PRICE.stairs]],
-  rooms: () => Object.keys(ROOMS).filter(k => k !== 'stairs').map(k => ['room', k, ROOMS[k].name, 'room:' + k, PRICE.room * ROOMS[k].min[0] * ROOMS[k].min[1]]),
-  walls: () => { const l = Object.entries(ITEMS).filter(([, D]) => D.place === 'wall').map(([k, D]) => ['hang', k, D.name, k, D.cost, k === 'door' ? L.s.rooms.filter(r => r.f === floorNow() && noDoor(r)).length : 0]); return groups([['Окна и двери', l.filter(t => ITEMS[t[1]].through), null, 'window'], ['Украшения', l.filter(t => !ITEMS[t[1]].through), null, 'poster']]); },
-  items: () => { const have = new Set(L.s.rooms.filter(r => r.f === floorNow()).map(r => r.type)); const l = Object.entries(ITEMS).filter(([, D]) => D.place !== 'wall' && (!D.rooms || D.rooms.some(r => have.has(r)))).map(([k, D]) => ['item', k, D.name, k, D.cost, 0]), lack = (i, t) => { const n = [...i]; n[5] = L.s.rooms.filter(r => r.f === floorNow() && (!t || r.type === t)).reduce((n, r) => n + Math.max(0, (ROOMS[r.type].need[i[1]] || 0) - L.have(r, i[1])), 0); return n; };
-    return groups([...[...have].filter(t => t !== 'stairs').map(t => [ROOMS[t].name, l.filter(i => ITEMS[i[1]].rooms?.includes(t)).map(i => lack(i, t)).sort((a, b) => first(b[1], t) - first(a[1], t)), t, 'room:' + t]), ['Везде', l.filter(i => !ITEMS[i[1]].rooms).map(i => lack(i)), null, 'plant']]); },
-  out: () => { const l = Object.entries(OUT).map(([k, D]) => ['out', k, D.name, k, D.cost]), kind = k => YARD.find(q => q[2].split(' ').includes(k))?.[0] || (OUT[k].road ? 'Дороги' : OUT[k].play ? 'Игры' : 'Сад'); return groups(YARD.map(([n, th]) => [n, l.filter(t => kind(t[1]) === n), null, th])); },
-};
-const open = ([tool, k]) => tool === 'hang' && k === 'door' || L.unlocked(k);
-const groups = l => { l = l.map(([n, t, r, th]) => [n, t.filter(open), r, th]).filter(g => g[1].length); const all = [...new Map(l.flatMap(g => g[1]).map(t => [t[1], t])).values()]; return all.length <= 6 ? all : { l }; };
-
-// On the tab of a room: first what it needs, then what belongs only there, then the rest.
-const first = (k, t) => ROOMS[t].need[k] ? 2 : ITEMS[k].rooms.length < 2 ? 1 : 0;
+const CATS = [['build', 'Стройка', 'tool:wall'], ['rooms', 'Комнаты', 'room:class'], ['walls', 'На стены', 'window'], ['items', 'Мебель', 'desk'], ['out', 'Улица', 'swing'], ['kids', 'Дети'], ['people', 'Взрослые'], ['plan', 'План']];
+// One thing of a shelf: [tool, key, name, picture, price, for each cell, how many are there, how many are needed]
+const PRICES = { floor: PRICE.floor, wall: PRICE.wall, door: PRICE.door, stairs: PRICE.stairs }, NAME = { floor: 'Пол', wall: 'Стены', door: 'Дверь' };
+const good = ([tool, k, have, n]) => { const D = tool === 'room' ? ROOMS[k] : ITEMS[k] || OUT[k]; return tool === 'item' || tool === 'hang' || tool === 'out' ? [tool, k, D.name, k, D.cost, 0, have, n] : [tool, k, D && k !== 'door' ? D.name : NAME[k], (tool === 'room' ? 'room:' : 'tool:') + k, PRICES[k] ?? PRICE.room, tool === 'floor' || tool === 'room' && k !== 'stairs']; };
+const shelfOf = tray => SHELF[tray].filter(t => L.unlocked(t[1])).map(good);
 
 /* ---------- the shelf: one plank, always at the bottom edge ---------- */
 // A thing that stands on it: picture, name and price on the front lip.
 const thing = (act, c, art, name, sub, more = '', w) => `<button class="thing ${c}" data-do="${act}" style="width:${w || wide(name, sub)}rem"><span class="art">${art}</span><span class="lip"><b>${name}</b>${sub ? `<i>${sub}</i>` : ''}</span>${more}</button>`;
-const wide = (name, sub) => Math.max(7.4, name.length * .8 + 1, sub && !/</.test(sub) ? sub.length * .67 + .9 : 0), badge = n => `<em class="need">${n}</em>`;
+const wide = (name, sub) => Math.max(7.4, name.length * .8 + 1, sub && !/</.test(sub) ? sub.length * .67 + .9 : 0);
 // As many as fit side by side; the rest is on the next page.
 function pages(list, room) { const out = [[]]; let at = 0; for (const t of list) { if (out.at(-1).length && (at + t.w > room || out.at(-1).length > 7)) { out.push([]); at = 0; } out.at(-1).push(t); at += t.w; } return out; }
 function row(list, taken) {
@@ -38,35 +26,47 @@ function row(list, taken) {
   return p[G.page].map(t => t.html).join('') + (p.length > 1 ? next : ''); // one button goes round the pages, the dots show where we are
 }
 // The eraser and undo are not goods: they stand on a small shelf of their own.
-const tools = T => '</div></div><div class="plank kit">' + thing('cat:erase', T?.tool === 'erase' ? 'on' : '', pic('tool:erase'), 'Ластик') + thing('undo', `${G.oops > performance.now() && L.canUndo() ? 'hot' : ''} ${L.canUndo() ? '' : 'off'}`, undoPic, 'Отменить');
+const tools = T => '</div></div><div class="plank kit">' + thing('cat:erase', T?.tool === 'erase' ? 'on' : '', pic('tool:erase'), 'Ластик') + thing('undo', `${G.oops > performance.now() && L.canUndo() ? 'hot' : ''} ${L.canUndo() || G.draft ? '' : 'off'}`, undoPic, 'Отменить');
 const sep = '<span class="sep"></span>';
 function drawShelf(a, T) {
-  let h = '', ears = '', low = '', p = G.panel, cl = L.s.classes.find(k => k.id === G.cls) || L.s.classes[0], key = [G.tray, G.group, p === 'plan' || p === 'people' ? p : ''].join(); const s = L.s;
+  let h = '', ears = '', low = '', p = G.panel, cl = L.s.classes.find(k => k.id === G.cls) || L.s.classes[0], key = [G.tray, G.room, G.group, p === 'plan' || p === 'people' ? p : ''].join(); const s = L.s;
   if (p === 'plan') h = row([...Object.entries(ACT).map(([k, A]) => ({ w: 7.4, html: thing('card:' + k, '', pic(ACT_PIC[k]), A.name, null, '', 7.4) })), ...s.classes.length ? planTeachers() : []], 0), low = 'two', ears = cl && s.teachers.length && !cl.plan.every(Boolean) ? `<div class="ears"><b class="ear on say">Что будет ${['первым', 'вторым', 'третьим', 'четвёртым', 'пятым', 'шестым'][G.slot]}?</b></div>` : '';
-  else if (p === 'people') h = row([...s.teachers.map(t => [t, SUBJ[t.subj].name]), ...s.workers.map(w => [w, WORKERS[w.role].name])].map(([t, sub]) => { const w = Math.max(8, wide(t.name, sub)); return { w, html: thing('ask:fire:' + t.id, '', adult(t), t.name, sub, '', w) }; }), 0), low = 'two';
+  else if (p === 'kids') { const q = queue(); if (q.say) ears = `<div class="ears"><b class="ear on say">${q.say}</b></div>`; key += JSON.stringify(G.kids); if (q.list.length) h = row(q.list.map(k => { const w = Math.max(9, wide(k.name, k.sub)); return { w, html: thing('accept:' + k.id, 'duo', who(k.look) + pic(k.like), k.name, k.sub, '', w) }; }), 0); low = 'two'; }
+  else if (p === 'people') { const jobs = G.side === 'jobs', l = jobs ? s.workers.map(w => [w, WORKERS[w.role].name]) : s.teachers.map(t => [t, SUBJ[t.subj].name]); if (l.length) ears = `<div class="ears"><b class="ear on say">${jobs ? 'Помогают в школе' : 'Учат в школе'}: ${l.length}</b></div>`; key += G.side; h = row(l.map(([t, sub]) => { const w = Math.max(8, wide(t.name, sub)); return { w, html: thing('ask:fire:' + t.id, '', adult(t), t.name, sub, '', w) }; }), 0), low = 'two'; }
   else if (G.tray) {
-    let names = 0, l = inTray[G.tray](); const has = t => t[1] === a[1] && (G.tray === a[0] || !a[0] || t[0] === 'item' || t[0] === 'hang');
-    if (l.l) { const g = l.l, here = s.rooms.find(r => r.id === G.near)?.type, hot = a[1] && g.some(q => q[1].some(has)) ? tabOf(g, a[1], a[2]) : -1; if (G.want) { const i = tabOf(g, G.want, here); G.want = null; if (i >= 0) G.group = i; } if (G.group == null || !g[G.group]) G.group = hot >= 0 ? hot : Math.max(0, here ? g.findIndex(q => q[2] === here) : g.findIndex(q => q[1].some(t => t[5])));
-      names = g.reduce((n, q) => n + q[0].length * .8 + 5.6, 0); ears = `<div class="ears">${g.map(([n, t, , th], i) => `<button class="ear ${i === G.group ? 'on' : ''} ${i !== G.group && (i === hot && !T && !g[G.group][1].some(has) || t.some(q => q[5])) ? 'hot' : ''}" data-do="group:${i}">${pic(th)}<b>${n}</b></button>`).join('')}</div>`; G.kind = g[G.group][2]; l = g[G.group][1]; }
-    else { G.kind = null; l = l.filter(open); }
-    const away = a[0] && a[0] !== G.tray && a[0] !== 'view' && !T;
-    h = btn('leave', 'round back ' + (away ? 'hot' : ''), icon.left) + row(l.map(t => { const [tool, k, name, th, cost, miss] = t, on = T?.key === k && T.tool === tool, w = wide(name); return { w, at: !T && has(t), mine: on, html: thing(`pick:${tool}:${k}`, on ? 'on' : cost > s.money ? 'off' : has(t) && !T ? 'hot' : '', pic(th), name, cost ? coins(cost) : 'даром', miss ? badge(miss) : '', w) }; }), 20.5) + tools(T);
+    let l, need = null, names = 0; const r = G.tray === 'room' && homeRoom(), has = t => need ? t[1] === need[1] && G.tab === 'need' : t[1] === a[1] && (a[0] === G.tray || G.tray === 'room');
+    if (G.tray === 'room') { // the shelf of a room: what it needs, furniture, walls, the lunch
+      const T = roomTabs(r), left = r ? T.need.filter(t => t[2] < t[3]).length : 0; if (!T[G.tab]) G.tab = r ? 'need' : 'items'; need = r && missing(r); key = 'room' + G.tab;
+      ears = `<div class="ears">${TABS.filter(([k]) => T[k]).map(([k, n, th]) => `<button class="ear ${k === G.tab ? 'on' : ''} ${k !== G.tab && (k === 'need' && left && !G.tool || k === 'food' && L.ready('canteen') && !L.kitchen()) ? 'hot' : ''}" data-do="room_tab:${k}">${th ? pic(th) : ''}<b>${n}</b>${k === 'need' && left ? `<em>${left}</em>` : ''}</button>`).join('')}</div>`; l = T[G.tab].map(good);
+    } else { l = shelfOf(G.tray);
+      if (G.tray === 'out') { const g = YARD.map(([n, th]) => [n, l.filter(t => kindOf(t[1]) === n), null, th]).filter(q => q[1].length); if (g.length > 1 && l.length > 6) { const hot = a[1] ? tabOf(g, a[1]) : -1, want = G.want ? tabOf(g, G.want) : -1; if (want >= 0) G.group = want; if (!g[G.group]) G.group = Math.max(0, hot);
+        names = g.reduce((n, q) => n + q[0].length * .8 + 5.6, 0); ears = `<div class="ears">${g.map(([n, , , th], i) => `<button class="ear ${i === G.group ? 'on' : ''} ${i !== G.group && i === hot && !T ? 'hot' : ''}" data-do="group:${i}">${pic(th)}<b>${n}</b></button>`).join('')}</div>`; l = g[G.group][1]; } } }
+    const away = a[0] && a[0] !== G.tray && a[0] !== 'view' && G.tray !== 'room' && !T, cards = G.tray === 'room' && G.tab === 'food' ? lunch() : l.map(t => { const [tool, k, name, th, cost, each, have, n] = t, on = T?.key === k && T.tool === tool, w = wide(name, each ? '5 за клетку' : ''), full = have >= n, look = has(t) && !T && !full; return { w, at: look, mine: on, html: thing(`pick:${tool}:${k}`, on ? 'on' : !each && cost > s.money ? 'off' : look ? 'hot' : '', pic(th), name, each ? cost + ' за клетку' : cost ? coins(cost) : 'даром', n ? full ? mark(1) : `<em class="need">${have} из ${n}</em>` : '', w) }; });
+    h = btn('leave', 'round back ' + (away ? 'hot' : ''), icon.left) + row(cards, 20.5) + tools(T);
     if (names > innerWidth / rem() - 24 - (T ? 12 : 0)) ears = ears.replace('"ears"', '"ears short"'); // not wider than the shelf: only the open tab keeps its word
     if (T && (T.tool === 'item' || T.tool === 'out') && canTurn(T.key)) ears = (ears || '<div class="ears"></div>').replace(/<\/div>$/, `<button class="ear spin" data-do="turn">${icon.turn}Повернуть</button></div>`);
     low = 'two';
   } else {
-    const blank = L.unlocked('c:plan') && s.classes.some(c => c.plan.some(p => !p)), lead = s.teachers[0] || s.cands[0], have = CATS.filter(([k]) => L.unlocked('c:' + k)), w = innerWidth / rem() < 70 ? 6.3 : 7;
-    const one = ([k, name, th]) => thing('cat:' + k, a[0] === k && !T || k === 'plan' && blank && a[0] !== 'day' && !a[0] ? 'hot' : '', th ? pic(th) : k === 'plan' ? planPic : lead ? adult(lead) : '', name, null, '', w), world = have.filter(q => q[2]), rest = have.filter(q => !q[2]);
+    const blank = L.unlocked('c:plan') && s.classes.some(c => c.plan.some(p => !p)), lead = s.teachers[0] || s.cands[0], have = CATS.filter(([k]) => L.unlocked(k === 'kids' ? 'open' : 'c:' + k)), w = innerWidth / rem() < 70 ? 5.9 : 6.8;
+    const one = ([k, name, th]) => thing('cat:' + k, a[0] === k && !T || k === 'plan' && blank && a[0] !== 'day' && !a[0] ? 'hot' : '', th ? pic(th) : k === 'plan' ? planPic : k === 'kids' ? who((s.queue[0] || s.classes[0]?.kids[0] || {}).look) : lead ? adult(lead) : '', name, null, '', w), world = have.filter(q => q[2]), rest = have.filter(q => !q[2]);
     h = world.map(one).join('') + (rest.length ? sep + rest.map(one).join('') : '') + (have.length ? tools(T) : ''); low = 'low';
   }
-  const lost = p && !['plan', 'people', 'room'].includes(p) || !h; tray.className = `tray ${low} ${lost ? 'away' : ''} ${tray.classList.contains('fresh') ? 'fresh' : ''}`;
+  const lost = p && !['plan', 'people', 'kids'].includes(p) || !h; tray.className = `tray ${low} ${lost ? 'away' : ''} ${tray.classList.contains('fresh') ? 'fresh' : ''}`;
   if (key + G.page !== shelfKey) { shelfKey = key + G.page; tray.classList.remove('fresh'); void tray.offsetWidth; tray.classList.add('fresh'); clearTimeout(freshT); freshT = setTimeout(() => tray.classList.remove('fresh'), 700); }
   G.want = null; if (h) put(tray, `<div class="planks"><div class="goods">${ears}<div class="plank">${h}</div>${/plank kit/.test(h) ? '' : '</div>'}</div>`);
 }
+// The lunch: the dishes, or what is still missing for one. Each missing card is a door.
+function lunch() {
+  const card = (act, c, art, name, sub, more) => { const w = wide(name, sub); return { w, html: thing(act, c, art, name, sub, more, w) }; };
+  if (L.kitchen()) return Object.entries(FOOD).map(([q, F]) => card('food:' + q, L.s.food === q ? 'chosen' : '', DISH[q], F.name, coins(F.cost), L.s.food === q ? mark(1) : ''));
+  const cook = L.s.rooms.find(r => r.type === 'kitchen' || r.type === 'dish'), big = cook?.type === 'kitchen', role = big ? 'cook' : 'washer', any = r => L.s.workers.some(w => w.role === r);
+  return [['room_tab:need', L.ready('canteen'), pic('room:canteen'), 'Столовая'], [cook ? 'go:room:' + cook.id : 'go:rooms:dish', L.ready('dish') || L.ready('kitchen'), pic('room:dish'), 'Кухня'], ['go:out:truck', L.outs(o => o.t === 'truck'), pic('truck'), 'Грузовик'], ['go:people:' + role, any(role) || any('washer') && L.ready('dish'), helper(role), big ? 'Повар' : 'Мойщик']].map(([act, ok, art, n]) => card(act, ok ? 'have' : '', art, n, ok ? 'есть' : 'Показать', mark(ok)));
+}
+const TABS = [['need', 'Нужно'], ['items', 'Мебель', 'shelf'], ['walls', 'На стены', 'window'], ['food', 'Обед', 'table']];
 const planTeachers = () => { const c = L.s.classes.find(k => k.id === G.cls) || L.s.classes[0]; return L.s.teachers.filter(t => !(c && L.isF(c) && SUBJ[t.subj].min)).map(t => [t, L.canTeach(c, G.slot, t)]).sort((a, b) => !!b[1].ok - !!a[1].ok).map(([t, ok]) => { const S = SUBJ[t.subj], sub = ok.ok ? t.name : ok.msg, w = Math.max(9.4, wide(S.name, sub)); return { w, html: thing('card:lesson:' + t.id, 'duo ' + (ok.ok ? '' : 'off'), adult(t) + subj(t.subj), S.name, sub, '', w) }; }); };
 
 export function updateHud(dt) {
-  const s = L.s, on = G.started; document.body.classList.toggle('playing', on); document.body.classList.toggle('arriving', !!G.follow && !G.panel); document.body.dataset.panel = G.panel || ''; if (!on) return title();
+  const s = L.s, on = G.started; document.body.classList.toggle('playing', on); document.body.classList.toggle('arriving', !!G.follow && !G.panel); document.body.dataset.panel = G.panel || ''; document.body.classList.toggle('home', G.tray === 'room' && !G.panel); if (!on) return title();
   const clock = G.sim.clock, a = aim(), T = G.tool, done = L.progress()?.done;
   if (money == null || Math.abs(s.money - money) < 1) money = s.money; else money += (s.money - money) * Math.min(1, dt * 7);
   put(top, `<div class="piece still purse">${icon.coin}<b>${num(money)}</b></div>`);
@@ -91,17 +91,17 @@ const onWall = (r, f, w) => { // the free stretch of w cells nearest to the midd
   return G.world.toScreen(best + w / 2, f * 2.2 + 1.1, r.z);
 };
 function drawMarks() {
-  const f = floorNow(), list = paused() || G.tool || G.world.view === 'out' ? [] : L.s.rooms.filter(r => r.f === f && r.type !== 'stairs').map(r => {
-    if (noDoor(r)) return [r, pic('door') + '<b>?</b>', ''];
-    if (!L.furnished(r)) { const k = Object.entries(ROOMS[r.type].need).find(([t, n]) => L.have(r, t) < n)[0]; return [r, pic(k) + '<b>?</b>', '']; }
-    return L.isHome(r) && !L.classOf(r) && L.unlocked('open') ? [r, '<b>Открыть</b>', 'hot go'] : null;
+  const f = floorNow(), at = x => G.world.toScreen(x, f * 2.2, 10).px, cell = at(21) - at(20), list = paused() || G.tool || G.world.view === 'out' ? [] : L.s.rooms.filter(r => r.f === f && r.type !== 'stairs' && !(G.tray === 'room' && G.room === r.id)).map(r => {
+    const m = missing(r), wide = r.w * cell > 10.5 * rem(); if (m) return [r, 'go:room:' + r.id, pic(m[1]) + `<b>${wide ? 'Обставить' : '?'}</b>`, wide ? 'go' : ''];
+    return L.isHome(r) && !L.classOf(r) && L.unlocked('open') ? [r, 'kids:' + r.id, '<b>Позвать детей</b>', 'hot go'] : null;
   }).filter(Boolean);
   const low = tray.getBoundingClientRect().top - 20;
-  put(marks, list.map(([r, h, c]) => btn('room:' + r.id, 'mark ' + c, h)).join(''));
-  list.forEach(([r], i) => { const q = onWall(r, f, Math.min(r.w, marks.children[i].classList.contains('go') ? 3 : 1)), d = marks.children[i]; d.style.left = q.px + 'px'; d.style.top = q.py + 'px'; d.style.display = q.py > low ? 'none' : ''; });
+  put(marks, list.map(([, act, h, c]) => btn(act, 'mark ' + c, h)).join(''));
+  list.forEach(([r], i) => { const q = onWall(r, f, Math.min(r.w, marks.children[i].classList.contains('go') ? 4 : 1)), d = marks.children[i]; d.style.left = q.px + 'px'; d.style.top = (Math.abs(q.px - innerWidth / 2) < innerWidth * .32 ? Math.max(q.py, (G.top || 0) + 2 * rem()) : q.py) + 'px'; d.style.display = q.py > low || G.world.toScreen(r.x + r.w / 2, f * 2.2, r.z + r.h).py < (G.top || 0) + 3 * rem() ? 'none' : ''; });
 }
-function drawGift() { // coins fly from the board to the purse
+function drawGift() { // coins fly from the board to the purse, or from the purse to what was built
+  if (G.spend) { const b = top.getBoundingClientRect(), { x, y } = G.spend; G.spend = null; put(gift, Array.from({ length: 9 }, (_, i) => `<span style="--x:${b.left + 24}px;--y:${b.top + 12}px;--u:${x + (i % 3) * 40 - 40}px;--v:${y + (i % 2) * 30 - 15}px;animation-delay:${i * 45}ms">${icon.coin}</span>`).join('')); setTimeout(() => put(gift, ''), 1500); }
   if (!G.gift || G.gift.seen) return; G.gift.seen = true; const b = top.getBoundingClientRect(), x = innerWidth / 2;
-  put(gift, Array.from({ length: 12 }, (_, i) => `<span style="--x:${x + (i % 4) * 26 - 40}px;--y:${G.top - 40}px;--u:${b.left + 24}px;--v:${b.top + 12}px;animation-delay:${i * 55}ms">${icon.coin}</span>`).join('') + `<b class="plus" style="left:${b.left + 40}px;top:${b.bottom + 14}px">+ ${G.gift.n}</b>`);
+  put(gift, Array.from({ length: 12 }, (_, i) => `<span style="--x:${x + (i % 4) * 26 - 40}px;--y:${G.top - 40}px;--u:${b.left + 24}px;--v:${b.top + 12}px;animation-delay:${i * 55}ms">${icon.coin}</span>`).join('') + `<b class="plus" style="left:${b.left + 40}px;top:${Math.max(b.bottom, 4.1 * rem()) + 14}px">+ ${G.gift.n}</b>`);
   setTimeout(() => put(gift, ''), 5200);
 }
