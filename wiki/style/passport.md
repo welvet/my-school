@@ -43,7 +43,10 @@ Added with the user flow (wiki/flow.md decides which way leads where):
 - **Building is a draft first**: milk-glass walls, green, or red with the reason in words. Only «Построить» builds and pays.
 - **The task board has a button «Показать»**; the reward is «Забрать» and moves nothing else.
 - **«Дети» stands beside «Взрослые»** («Люди» before). A place in a class is a desk: with a face, or empty. Beside each waiting child stands the thing it likes.
-- **A mark over a room says what it wants**: picture and «Обставить», or yellow «Позвать детей».
+- **A mark over a room says what it wants**: picture and «Что нужно?», or yellow «Позвать детей».
+- **A board that has said its words becomes small** after eight seconds, one line; a new word makes it large again.
+- **What will be lost is said in yellow before the press**: «Уберу: окно», «3 урока останутся без учителя».
+- **Evening is the dark button with a moon** in the place of the blue day button. It never covers what the child is doing.
 
 ## Colour: decided
 Palette **B, "Summer morning"** from colour.md, with its lamps, shade and no tone mapping.

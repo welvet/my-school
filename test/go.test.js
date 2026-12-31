@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import * as L from '../src/logic.js'; import { TASKS, ROOMS, ITEMS, WORKERS } from '../src/data.js'; import { where, wanted, missing, wantsHere, lacks } from '../src/ui/go.js'; import { SHELF, roomTabs, kindOf } from '../src/ui/tabs.js';
+import * as L from '../src/logic.js'; import { TASKS, ROOMS, ITEMS, WORKERS } from '../src/data.js'; import { where, wanted, missing, wantsHere, lacks, noDoor, blocked, stairsDoor } from '../src/ui/go.js'; import { SHELF, roomTabs, kindOf } from '../src/ui/tabs.js';
 const saves = Object.values(JSON.parse(readFileSync(new URL('./old-saves.json', import.meta.url)))), copy = o => JSON.parse(JSON.stringify(o));
 // Is the thing that the door names really there?
 function there(t, f = 0) {
@@ -32,8 +32,8 @@ test('one home for every job: what builds, hires or opens is called from one pla
 });
 test('a full school: first more floor, then the room again', () => {
   L.load(L.newState({ all: true })); L.s.money = 1e5; L.addFloor(0, 12, 6, 6, 6); for (const [x, z] of [[15, 6], [15, 12], [12, 9], [18, 9]]) L.addWall(0, x, z); L.addDoor(15.5, 12); const id = L.addRoom('class', 0, 12, 6, 6, 5).id; assert.ok(id);
-  L.s.classes.push({ id: 900, grade: 1, letter: 'A', room: id, happy: 60, smart: 45, plan: [], kids: [] }); L.s.task = TASKS.findIndex(t => t.text.startsWith('Построй учительскую')); assert.ok(L.needFloor('staff')); let w = wanted(0); assert.deepEqual(w.point, ['build', 'floor']); assert.equal(w.why, 'Сначала построй ещё пол');
-  assert.ok(L.addFloor(0, 18, 6, 8, 6).ok); w = wanted(0); assert.deepEqual(w.point, ['rooms', 'staff'], 'the same button comes back to the room');
+  L.s.classes.push({ id: 900, grade: 1, letter: 'A', room: id, happy: 60, smart: 45, plan: [], kids: [] }); L.s.task = TASKS.findIndex(t => t.text.startsWith('Построй комнату учителей')); assert.ok(L.needFloor('staff')); let w = wanted(0); assert.deepEqual(w.point, ['build', 'floor']); assert.equal(w.why, 'Сначала построй ещё пол');
+  assert.ok(L.addFloor(0, 18, 6, 8, 6).ok); assert.deepEqual(wanted(0).point, ['build', 'wall'], 'the new floor gets its walls'); for (const e of [...L.missingWalls(0)]) L.addWall(0, e.x + .5 + e.dx * .5, e.z + .5 + e.dz * .5); w = wanted(0); assert.deepEqual(w.point, ['rooms', 'staff'], 'the same button comes back to the room');
 });
 test('every task with every kind of room, empty, with a door, finished: the board of the room never stumbles', () => {
   const types = Object.keys(ROOMS).filter(k => k !== 'stairs'); let seen = 0;
@@ -47,4 +47,22 @@ test('every task with every kind of room, empty, with a door, finished: the boar
       for (const g of [null, own && { point: own }, { point: [own?.[0] || 'items'] }, wanted(0), L.nextStep(), ...L.advice()]) if (!g || g.point) { const say = [i, type, state, g?.point].join(); assert.doesNotThrow(() => { wantsHere(r, g, 0, id); g && where(g, 0, id); roomTabs(r); L.tooTight(r); }, say); seen++; } }
   }
   assert.ok(seen > 5000); const r = L.s.rooms[0]; for (const k of [undefined, null, 'class', 'cleaner', 'swing', 'nonsense']) assert.equal(lacks(r, k), false);
+});
+test('«5 звёзд за учёбу» leads to the place in the plan with the subject, a storey to its own number', () => {
+  const smart = TASKS.findIndex(t => /звёзд за учёбу/.test(t.text)); assert.ok(smart > 0); let plans = 0;
+  for (const level of [30, 55, 68, 78]) for (const s of saves.map(copy)) { L.load(s); s.opts.all = true; L.s.task = smart; for (const c of L.s.classes) { c.smart = level; const one = c.plan.find(p => p?.k === 'lesson'); c.plan = c.plan.map(p => p?.k === 'lesson' ? { ...one } : p); } const h = L.smartHint(), w = where(wanted(0)); if (!h || L.progress()?.done) continue; if (h.soon) { assert.equal(w.home, 'day'); continue; }
+    if (h.slot != null) { plans++; assert.deepEqual([w.home, w.cls, w.slot], ['plan', h.cls, h.slot]); assert.ok(h.text.endsWith(w.name), w.name); } }
+  assert.ok(plans > 0); assert.equal(where({ point: ['build', 'floor'], f: 1 }, 0).f, 1); assert.equal(where({ point: ['out', 'swing'] }, 1).f, 0);
+});
+test('a finished room nobody can walk to: the door is needed once more, and «Позвать детей» waits', () => {
+  L.load(L.newState({ all: true })); L.s.money = 1e5; L.addFloor(0, 10, 6, 14, 10); for (const e of [...L.missingWalls(0)]) L.addWall(0, e.x + .5 + e.dx * .5, e.z + .5 + e.dz * .5); L.addDoor(12.5, 16); assert.ok(L.wallsDone(0));
+  const id = L.addRoom('class', 0, 10, 6, 6, 5).id, r = L.s.rooms.find(r => r.id === id), door = () => roomTabs(r).need[0].slice(2); assert.deepEqual(door(), [0, 1]); L.addWallThing('door', 0, 12.5, 10.9); assert.equal(noDoor(r), false); assert.deepEqual(door(), [1, 1]); assert.equal(blocked(r), null);
+});
+test('stairs in a pocket behind a room: «Показать» leads to the door that opens the way, then to the stairs', () => {
+  L.load(L.newState({ all: true })); L.s.money = 1e5; const walls = () => { for (const e of [...L.missingWalls(0)]) L.addWall(0, e.x + .5 + e.dx * .5, e.z + .5 + e.dz * .5); };
+  L.addFloor(0, 12, 6, 14, 6); walls(); L.addDoor(12.5, 12); assert.ok(L.addRoom('class', 0, 15, 6, 6, 6).ok); L.addWallThing('door', 0, 15.12, 8.5); assert.ok(L.linked(L.s.rooms[0]));
+  for (const [x, z] of [[12, 6], [12, 9]]) L.addRoom('wc', 0, x, z, 2, 2); // no place on the near side
+  L.s.classes.push({ id: 900, grade: 1, letter: 'A', room: L.s.rooms[0].id, happy: 60, smart: 45, plan: [], kids: [] }); L.s.task = TASKS.findIndex(t => t.text === 'Построй лестницу'); let w = wanted(0), n = 0;
+  if (stairsDoor(0)) assert.deepEqual([w.point, w.why], [['walls', 'door'], 'Сначала сделай сюда дверь']);
+  for (let q; (q = stairsDoor(0)) && n < 4; n++) assert.ok(L.addWallThing('door', q.f, q.x, q.z).ok); assert.ok(n > 0 && n < 4); assert.deepEqual(wanted(0).point, ['build', 'stairs']);
 });

@@ -66,7 +66,7 @@ stateDiagram-v2
   Day: День
   Evening: Вечер
   Look --> Shelf: main shelf, «Показать»
-  Look --> Room: press a room, «Обставить», Мебель, На стены
+  Look --> Room: press a room, «Что нужно?», Мебель, На стены
   Look --> Kids: main shelf, «Позвать детей»
   Look --> Adults: main shelf
   Look --> Plan: main shelf
@@ -75,7 +75,7 @@ stateDiagram-v2
   Hand --> Hand: place a small thing
   Hand --> Draft: draw floor or room
   Room --> Draft: «Размер»
-  Draft --> Look: «Построить» (offers «Обставить»)
+  Draft --> Look: «Построить» (offers «Что нужно?»)
   Room --> Kids: «Позвать детей», faces
   Room --> Plan: «План»
   Kids --> Draft: «Построить 1B», then draw
@@ -95,7 +95,7 @@ After «Построить» the shelf stays open under the school.
 | Outer walls, entrance | Стройка | task | take, click | wall rises; the last side empties the hand | hand, shelf |
 | Stairs | Стройка | task | click, move, «Построить» | the little house appears | as floor |
 | Storeys | little house | task | press a storey; on a new one Стройка opens with «Пол» in the hand (that press asked for it) | the storey is shown | press another |
-| New room | Комнаты | task, «Построить 1B», advice | draw, pull, «Построить» | walls rise, mark «Обставить» | as floor |
+| New room | Комнаты | task, «Построить 1B», advice | draw, pull, «Построить» | walls rise, mark «Что нужно?» | as floor |
 | Size of a room | the room, «Размер» | | pull, «Готово» | price or coins back | «×» leaves it as it was |
 | Needed things | room, tab «Нужно» | press the room, mark, task, advice | take, click | count, tick, then «Позвать детей» | hand, room |
 | Extra furniture | room, tab «Мебель» | main shelf Мебель | take, click | it stands there | same |
@@ -135,7 +135,7 @@ After «Построить» the shelf stays open under the school.
 | 2 | Board: «Класс · Нарисуй на полу». Only the *one* cell under the mouse is lit. After a moment the hand shows a pull (`m1`) | pulls over the floor, or simply clicks |
 | 3 | On release the draft stays: green floor, glassy low walls, four round yellow corners. Board: «Класс 6 × 5 · Тяни за углы», below it yellow «Построить 240» and a round cross (`m2`) | looks |
 | 4 | A corner changes the size, the middle moves the whole draft, the floor under it does not move. Size and price change at once | pulls as often as wanted |
-| 5 | «Построить»: walls rise, coins fly. The hand is empty, the shelf is still there. Over the room a mark: «Обставить» (`m4`) | presses the mark, or draws the next room |
+| 5 | «Построить»: walls rise, coins fly. The hand is empty, the shelf is still there. Over the room a mark: «Что нужно?» (`m4`) | presses the mark, or draws the next room |
 
 - **A click without a pull** gives a draft of a sensible size, not the smallest: new field `good` in ROOMS (class 6 × 5, others their minimum plus one or as fitting). If it does not fit there, the largest that does, down to `min`.
 - **Too small:** the corner stops at `min`. No red, no message.
@@ -146,7 +146,7 @@ After «Построить» the shelf stays open under the school.
 - **Floor:** the same, «Пол 14 × 11 · Построить 770»; a click gives 14 × 10. **Stairs:** the same without corners.
 - **Size of a room («Размер»):** the room itself becomes the draft. Pulling a side out adds that strip, pulling it in takes it off; for a room that is not a rectangle the strip is as long as the outermost cells of that side. Yellow button «Готово 48», or «Готово + 48» when coins come back. Joining an L-shape stays as now: start the pull inside the room with the room tool. The two buttons «Больше» and «Меньше» and the tool behind «Меньше» go away.
 
-**What follows.** «Обставить» opens the room at «Нужно» with the first missing thing already in the hand: the door. Placing the last piece of a kind empties the hand, and a yellow dot stands on the next card (`m5`). When nothing is missing the board offers one yellow button: «Позвать детей» for a class (`m6`), nothing for a toilet. If a reward waits, «Забрать» comes first, as the passport says, and the mark over the room says «Позвать детей».
+**What follows.** «Что нужно?» opens the room at «Нужно» with the first missing thing already in the hand: the door. Placing the last piece of a kind empties the hand, and a yellow dot stands on the next card (`m5`). When nothing is missing the board offers one yellow button: «Позвать детей» for a class (`m6`), nothing for a toilet. If a reward waits, «Забрать» comes first, as the passport says, and the mark over the room says «Позвать детей».
 
 ## 5. Hiring helpers
 
@@ -252,7 +252,7 @@ Each step can be played and released by itself. Files in brackets.
 2. **One door, one back** (new src/ui/go.js, actions.js, game.js, tabs.js, new test/go.test.js). `go(point)`, `back()`, «Показать», «Забрать» leaves the shelf alone. *Tests:* every point of TASKS, `advice()` and `nextStep()` leads to a home where that thing exists; each building or hiring function occurs once in src/ui. Small and useful at once.
 3. **Hiring** (panels.js, hud.js, actions.js). Section 5. *Test:* ten quick clicks on «Нанять» hire one.
 4. **Draft** (new src/ui/draft.js, tools.js, panels.js; logic.js: `sidesPlan(id, { n, e, s, w })`; world: glassy walls and red draft in src/world/hand.js). Section 4. *Tests:* draw, pull each corner, move, wrong place, Escape three times, undo, too few coins, change of storey, day started with a draft; money moves only on «Построить»; L-shaped room.
-5. **Room home** (hud.js, panels.js, tools.js, ui.css). Tabs «Нужно», «Мебель», «На стены», «Обед»; one-line board; marks «Обставить», «Позвать детей». *Tests:* each thing of each room type on exactly one tab, door excepted; opening a room moves the camera only if the room is out of sight.
+5. **Room home** (hud.js, panels.js, tools.js, ui.css). Tabs «Нужно», «Мебель», «На стены», «Обед»; one-line board; marks «Что нужно?», «Позвать детей». *Tests:* each thing of each room type on exactly one tab, door excepted; opening a room moves the camera only if the room is out of sight.
 6. **Дети** (panels.js, hud.js, actions.js, pictures.js). From this step on the interface uses `accept`; steps 1 and 6 go out in the same release. *Tests:* first 1A in two clicks; 17 or more classes: tabs fold like today's shelf pages.
 7. **Evening** (panels.js): new children, somebody who left.
 8. **World and sim** (sim.js, src/world): the queue at the fence, the accepted child, the liked thing. Also here: the wall ledge in front of the blackboard in the preview, which is a drawing fault and not part of this flow. *Test:* speed with 5 more children and parents as in version 5.
@@ -289,3 +289,20 @@ Counted with a real mouse at 1366x768 and 1024x768: bare ground to 1A with four 
 - **«Отменить»** says what it took away and offers «Вернуть».
 - **The round turning arrow** lives with its thing: gone with every other menu, storey or day, or when the thing is out of sight.
 - **A second quick click** never presses a button that has just come to the same place.
+
+## After the second playtest (version 9)
+
+- **«5 звёзд за учёбу»** says the one next useful thing for the class that is nearest (`L.smartHint()`), and «Показать» goes to exactly that. In the plan the place is chosen, the board says «Поменяй место 6: Рисование», the subject has the dot. The evening advice comes the same way.
+- **«Отменить» always answers.** Undoing and redoing both offer the way back while there is one; at the end stands «Дальше нельзя».
+- **What a new floor takes away stands on the board before building:** «Уберу: окно».
+- **«Сначала подними все стены»** puts the walls in the hand and takes camera and hand to the gap. After the last wall the stairs or the storey are offered again.
+- **«Показать» changes the storey first**, then the hand and the words come. The buttons say «2 этаж».
+- **Firing** asks with «3 урока останутся без учителя», then offers «Вернуть».
+- **A press counts where the mouse went down**, also when the camera moves. The hand for doors and wall things only points at a free place of the open room.
+- **The evening waits** while something is in the hand or a shelf, board or draft is open. A dark button «Вечер» opens it at once; the day button is not there until it was seen.
+- **The task board becomes one small line** eight seconds after it said something new.
+- **Behind the back wall** a thing stands a little further away, and the camera goes up until it is whole.
+- **Easier words:** «Мусорка», «Цветы», «Комната учителей», «Город просит», «дал город», «взрослым», «Что нужно?».
+- **A finished room nobody can walk to** asks for one more door («Дверь 1 из 2»), and the hand points to the wall that leads to the way, also when that is the wall of the next room. If a thing stands there: «Сначала убери вещи», with the hand on it. «Позвать детей» comes only when the way is free.
+- **A room on new floor without walls:** the walls come into the hand first, then the room again.
+- **Stairs where nobody can walk yet:** «Сначала сделай сюда дверь», and «Показать» leads to that door; then the stairs come back. A break on a storey below is said in the room upstairs: «Нужна дверь у лестницы».

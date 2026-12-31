@@ -8,7 +8,7 @@ import { C as P, LOOK } from './look.js';
 import * as L from '../logic.js';
 import { model } from './art.js';
 import { Movers } from './movers.js';
-import { onWall, WALL as W, TURN } from './hang.js';
+import { onWall, WALL as W, TURN, low, inside } from './hang.js';
 import { Batch, Layer, at, shade, col, time, popMat, popOutMat, RISE, TILE, DROP, PUFF } from './mesh.js';
 import { T, CAPH, pad, knob, bar, wall, post, bead, lip, lipTurn, tube, fat, arch, face, keep, Shade, isRound, above } from './bricks.js';
 import { cookie } from './art.js';
@@ -114,10 +114,11 @@ function roomWalls(b, f, y, on, outside) {
       const k = wallKey(x, z, dx, dz); if (opened.has(f + k)) continue; const v = on.get(k), h = Math.max(IN, v?.high || 0), px = x + .5 + dx / 2, pz = z + .5 + dz / 2, e = { k, x, z, dx, dz, v, h, px, pz, q: ends({ x, z, dx, dz }) };
       if (!done.has(k)) { done.set(k, e); for (const q of e.q) { const id = q.join(); (nodes.get(id) || nodes.set(id, []).get(id)).push(e); } }
       const n = [-dx, -dz], g = T / 2, A = e.q.map(q => [q[0] + n[0] * g, q[1] + n[1] * g]), hole = v?.hole;
-      if (!hole) { b.piece(`j${k}${dx + dz}`, px, y, pz, RISE, .12); bead(b, A[0], A[1], n, y, .13, .03, trim); } b.shade.along(A[0], A[1], n, y + TOP + .016, .3, .75);
+      if (!hole || hole.y0) { b.piece(`j${k}${dx + dz}`, px, y, pz, RISE, .12); bead(b, A[0], A[1], n, y, .13, .03, trim); } b.shade.along(A[0], A[1], n, y + TOP + .016, .3, .75);
     } } }
   for (const e of done.values()) { const n = e.dz ? [0, 1] : [1, 0], d = e.dz ? [1, 0] : [0, 1], end = (i, s) => { const q = e.q[i], more = nodes.get(q.join()).length; return outside.has(q.join()) ? [q[0] + d[0] * s * .06, q[1] + d[1] * s * .06] : q; }, a = end(0, -1), z = end(1, 1), H = e.v?.hole; b.piece(`i${e.k}:${e.h.toFixed(1)}${e.v?.t || ''}`, e.px, y, e.pz, RISE, .12);
-    if (!H) wall(b, a, z, n, y, y + e.h, INNER); else { const w = H.w / 2 + .02, m = [e.px, e.pz]; wall(b, a, [m[0] - d[0] * w, m[1] - d[1] * w], n, y, y + e.h, INNER); wall(b, [m[0] + d[0] * w, m[1] + d[1] * w], z, n, y, y + e.h, INNER); } }
+    if (!H) wall(b, a, z, n, y, y + e.h, INNER); else { const w = H.w / 2 + .02, m = [e.px, e.pz]; wall(b, a, [m[0] - d[0] * w, m[1] - d[1] * w], n, y, y + e.h, INNER); wall(b, [m[0] + d[0] * w, m[1] + d[1] * w], z, n, y, y + e.h, INNER);
+      if (H.y0) wall(b, [m[0] - d[0] * w, m[1] - d[1] * w], [m[0] + d[0] * w, m[1] + d[1] * w], n, y, y + H.y0, { ...INNER, flat: true }); } } // under a window the wall goes on, up to the sill
   for (const [id, l] of nodes) if (!outside.has(id)) { const [x, z] = split(id), [a, c] = l; if (l.length === 2 && !a.dz === !c.dz && a.h === c.h) continue; const h = Math.max(...l.map(e => e.h)); b.piece(`n${id}:${h.toFixed(1)}`, x, y, z, RISE, .12); post(b, x, z, y, y + h, INNER); }
 }
 const mid = i => { const [w, d] = L.dims(i.t, i.rot || 0); return [i.x + w / 2, i.z + d / 2]; };
@@ -134,7 +135,7 @@ function things(b, f, y, on) {
   for (const i of L.s.items) if (i.f === f && i.id !== lifted) { const [x, z] = stand(i), rot = (i.rot || 0) * TURN, B = box(i.t), w = B.max.x - B.min.x, d = B.max.z - B.min.z, r = Math.min(.8, Math.hypot(w, d) / 2), c = Math.cos(rot), s = Math.sin(rot), u = (B.min.x + B.max.x) / 2, v = (B.min.z + B.max.z) / 2; b.piece(`o${i.id}:${i.x},${i.z},${i.rot || 0},${x.toFixed(2)},${z.toFixed(2)}`, x, y + TOP + .01, z, DROP, .1).who(i.id, rot, r).geo(model(i.t, null, i.id), at(x, y + TOP + .01, z, rot)); b.shade.under(x + u * c + v * s, y + TOP + .012, z - u * s + v * c, w, d, rot, ITEMS[i.t].flat ? .4 : 1, .24, isRound(model(i.t))); list.push({ id: i.id, key: i.t, m: at(x, y + TOP + .01, z, rot).clone(), drop: true }); }
   for (const w of L.s.wall) if (w.f === f && w.id !== lifted && !L.wallPieces(w).some(p => opened.has(f + wallKey(p.x, p.z, p.dx, p.dz)))) {
     const inner = L.isFloor(f, w.x + w.dx, w.z + w.dz), key = `g${w.id}:${w.x},${w.z},${w.dx},${w.dz}`, c = L.wallMiddle(w);
-    if (w.t === 'window' && w.dz >= 0) { b.piece(key, c.x, y, c.z, PUFF).who(w.id); slice(b, { x: w.x, z: w.z, dx: w.dx, dz: w.dz, y }, w.dx ? Math.max(SIDE, on.get(wallKey(w.x, w.z, w.dx, w.dz))?.high || 0) : FRONT); continue; }
+    if (low(w)) { b.piece(key, c.x, y, c.z, PUFF).who(w.id); slice(b, { x: w.x, z: w.z, dx: w.dx, dz: w.dz, y }, w.dx ? Math.max(SIDE, on.get(wallKey(w.x, w.z, w.dx, w.dz))?.high || 0) : FRONT); continue; }
     const m = onWall(w, y, inner, inner ? IN : FRONT); b.piece(key, c.x, y + .5, c.z, PUFF).who(w.id).geo(model(w.t), m); list.push({ id: w.id, key: w.t, m });
   }
   return list;
@@ -156,7 +157,7 @@ function shell(b, f) {
   slab(b, f, y); const { pieces, posts } = around(f, e => W0[e.k] || dk.has(e.k) ? FH : null);
   for (const e of pieces) { const door = dk.has(e.k), n = [e.dx, e.dz], q = [e.a, e.b].map(p => [p[0] + n[0] * W / 2, p[1] + n[1] * W / 2]); b.piece('w' + e.k + (on.get(e.k)?.t || ''), e.x + .5 + e.dx / 2, y - .1, e.z + .5 + e.dz / 2, RISE); wall(b, e.a, e.b, n, y - .1, y + FH, { ...whole, hole: door ? { w: .98, y0: y, y1: y + 1.66, r: .49, door: true, at: e.mid } : holeOf(on.get(e.k), y, e.mid) });
     bead(b, q[0], q[1], n, y + FH - .32, .16, .07, C.white); if (!door) bead(b, q[0], q[1], n, y - .04, f ? .12 : .3, .06, f ? C.white : C.plinth); if (!f) b.shade.along(...q.map(p => [p[0] + n[0] * .1, p[1] + n[1] * .1]), n, .02, .5, .9); }
-  for (const w of L.s.wall) if (w.f === f && w.id !== lifted && THINGS[w.t].outer) { const c = L.wallMiddle(w); b.piece('g' + w.id, c.x, y + 1, c.z, PUFF).who(w.id).geo(model(w.t), onWall(w, y, false, 9)); }
+  for (const w of L.s.wall) if (w.f === f && w.id !== lifted && THINGS[w.t].outer && !inside(w)) { const c = L.wallMiddle(w); b.piece('g' + w.id, c.x, y + 1, c.z, PUFF).who(w.id).geo(model(w.t), onWall(w, y, false, 9)); }
   for (const p of posts) { b.piece('p' + p.x.toFixed(1) + ',' + p.z.toFixed(1), p.x, y, p.z, RISE); post(b, p.x, p.z, y - .1, y + FH - .02, { ...whole, out: C.white }, T / 2 + .07); if (p.round && (p.dz < 0 || (p.v[0] + p.v[1]) % 2)) b.geo(model('school:pipe'), at(p.x - p.dx * .34, y, p.z + p.dz * (T / 2 + .01), faceTo(0, p.dz))); }
   for (const d of doors) entrance(b, d, y, false);
   const st = L.s.rooms.find(r => r.type === 'stairs' && r.f === f); if (st && L.s.floors[f + 1]) stairs(b, st, y, true);
@@ -261,7 +262,9 @@ export function createBuilding(scene) {
   const wallSig = f => { if (held?.f !== f) return 0; const a = onWalls(f, null), r = []; for (const [k, v] of onWalls(f)) { const o = a.get(k); if (v.high > Math.max(SIDE, o?.high || 0) || v.high > Math.max(IN, o?.high || 0) || v.t !== (o?.t ?? null)) r.push(k, v.high, v.t); } return r.length ? r : 0; };
   const south = f => [...L.s.wall, ...held?.dz > 0 && !held.bad ? [held] : []].filter(w => w.f === f && w.dz > 0 && w.id !== lifted);
   const boards = f => L.s.items.filter(i => i.f === f && i.id !== lifted && ITEMS[i.t].hang && !i.rot); // on a north wall
-  const signSig = f => JSON.stringify([boards(f).map(i => [i.t, i.x, i.z]), L.s.rooms.filter(r => r.f === f).map(r => [r.id, r.cells, r.door, L.classOf(r) && L.className(L.classOf(r))]), f ? 0 : L.s.doors, south(f).map(w => [w.t, w.x, w.z])]);
+  // rooms with a window to the south that stands whole on an inner wall: the cell north of it
+  const panes = f => L.s.wall.filter(w => w.f === f && w.id !== lifted && w.t === 'window' && w.dz && inside(w)).map(w => w.x + ',' + (w.dz > 0 ? w.z : w.z - 1));
+  const signSig = f => JSON.stringify([panes(f), boards(f).map(i => [i.t, i.x, i.z]), L.s.rooms.filter(r => r.f === f).map(r => [r.id, r.cells, r.door, L.classOf(r) && L.className(L.classOf(r))]), f ? 0 : L.s.doors, south(f).map(w => [w.t, w.x, w.z])]);
   function signs(l, kind, f) {
     const k = kind + signSig(f); if (l.signSig === k) return; l.signSig = k; const old = new Map(l.signs.children.map(m => [m.name, m.userData.born])); l.signs.clear(); const y = f * FH;
     // Hangs on the wall whose face is at z, its upper edge at high. x: where it begins, dir: to which side it goes from there (0 = both). wide, tall: the room it has
@@ -269,7 +272,7 @@ export function createBuilding(scene) {
     if (kind === 'cut') for (const r of L.s.rooms) if (r.f === f && r.type !== 'stairs') {
       const c = L.classOf(r), text = c ? L.className(c) : LABEL[r.type]; if (!text) continue; const style = [P.cream, P.dark, c ? P.red : P.wood], h = c ? .56 : .46, name = 'r' + r.id + text;
       // It hangs on a south wall of the room, beside the door, on the side where nobody is hidden by it.
-      const runs = [], hung = new Set(south(f).filter(w => !THINGS[w.t].through).flatMap(w => L.wallPieces(w).map(p => p.x + ',' + p.z)));
+      const runs = [], hung = new Set([...panes(f), ...south(f).filter(w => !THINGS[w.t].through).flatMap(w => L.wallPieces(w).map(p => p.x + ',' + p.z))]);
       // what hangs on the north wall of the next room stands up in front of this one: the sign steps aside
       for (const i of boards(f)) for (let x = i.x; x < i.x + L.dims(i.t, i.rot)[0]; x++) { hung.add(x + ',' + (i.z - 1)); hung.add(x + ',' + (i.z - 2)); }
       for (let z = r.z; z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x++) { if (!L.inRoom(r, x, z) || L.inRoom(r, x, z + 1)) continue; const kind = !L.isFloor(f, x, z + 1) ? hung.has(x + ',' + z) ? 'hung' : 'out' : L.roomAt(f, x, z + 1) ? 'room' : hung.has(x + ',' + z) ? 'hung' : 'hall', q = runs.at(-1), door = r.door && r.door.dz > 0 && r.door.x === x && r.door.z === z; if (q && !door && !q.door && q.z === z && q.x1 === x && q.kind === kind) q.x1++; else runs.push({ x0: x, x1: x + 1, z, kind, door }); }

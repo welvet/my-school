@@ -7,7 +7,7 @@ const L = G.L, close = btn('close', 'round', icon.close), byId = id => L.s.rooms
 const same = (a, b) => a && b && (a.cls ? a.cls === b.cls : a.room ? a.room === b.room && a.grade === b.grade : !b.cls && !b.room && a.grade === b.grade);
 // The open tab. When its first child has come, the empty room is a class: the tab stays on it.
 export function target() {
-  const l = L.kidTabs(); let t = l.find(t => same(t, G.kids)); if (!t && G.kids?.room) t = l.find(t => t.room === G.kids.room) || l.find(t => t.cls && L.s.classes.find(c => c.id === t.cls).room === G.kids.room); return G.kids = t || l.find(t => t.room) || l[0] || null;
+  const l = L.kidTabs(); let t = l.find(t => same(t, G.kids)); if (!t && G.kids?.room) t = l.find(t => t.room === G.kids.room) || l.find(t => t.cls && L.s.classes.find(c => c.id === t.cls).room === G.kids.room); return G.kids = t || l.find(t => t.room) || l.find(t => t.cls && seats(t).free && L.waiting(t.grade).length) || l[0] || null;
 }
 const classOf = t => L.s.classes.find(c => c.id === t.cls), seats = t => t.cls ? L.places(classOf(t)) : t.room ? L.places(byId(t.room)) : { have: 0, free: 0 };
 export const likeOf = k => (ITEMS[k.like] || OUT[k.like])?.name || '';

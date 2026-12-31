@@ -25,7 +25,7 @@ function frame(q, least, d0, f = free()) {
     if (d0 || d > 74 || e[1] - e[0] <= 2 * (f.r - f.l) && e[3] - e[2] <= 2 * (f.b - f.t)) return { x, z, d };
   }
 }
-const school = () => { const c = Object.keys(L.s.floors[floorNow()]?.cells || {}).map(k => k.split(',').map(Number)); if (!c.length) return null; const X = c.map(q => q[0]), Z = c.map(q => q[1]); return { a: Math.min(...X) - .3, b: Math.max(...X) + 1.3, n: Math.min(...Z) - .2, m: Math.max(...Z) + 1.8 }; };
+const school = () => { const f = floorNow(), of = f && !L.cells(f) ? f - 1 : f, c = Object.keys(L.s.floors[of]?.cells || {}).map(k => k.split(',').map(Number)); if (!c.length) return null; const X = c.map(q => q[0]), Z = c.map(q => q[1]); return { a: Math.min(...X) - .3, b: Math.max(...X) + 1.3, n: Math.min(...Z) - .2, m: Math.max(...Z) + 1.8 }; };
 const around = r => ({ a: r.x - .8, b: r.x + r.w + .8, n: r.z - .3, m: r.z + r.h + 1.2 });
 // Is it seen as a whole now, and how many pixels wide is a cell?
 function seen(q) {
@@ -54,7 +54,8 @@ export function roomHere() { const l = L.s.rooms.filter(r => r.f === floorNow() 
 let sizeWas = '', trayWas = '', trayTop = 0, boardLow = 0, home = null, homeUntil = 0, panelWas = null;
 // A place of the ground that is spoken of: the camera goes there when it is hidden or out of sight.
 export function showSpot(x, z, w = 2, h = 2) {
-  trayWas = sign(); trayTop = 0; boardLow = 1e5; const y = floorNow() * 2.2, f = free(), at = (a, b) => G.world.toScreen(a, y, b), p = [at(x - w / 2, z - h / 2), at(x + w / 2, z + h / 2)]; if (p.every(e => e.px > innerWidth * .04 && e.px < innerWidth * .94 && e.py > f.t * innerHeight && e.py < f.b * innerHeight)) return;
+  trayWas = sign(); trayTop = 0; boardLow = 1e5; const y = floorNow() * 2.2, f = free(), at = (a, b) => G.world.toScreen(a, y, b), p = [at(x - w / 2, z - h / 2), at(x + w / 2, z + h / 2), G.world.toScreen(x, y + (G.tray === 'out' ? 2.4 : 0), z - h / 2)]; // a swing is tall: its top too
+  if (p.every(e => e.px > innerWidth * .04 && e.px < innerWidth * .94 && e.py > f.t * innerHeight && e.py < f.b * innerHeight)) return;
   const d = Math.max(26, Math.min(46, G.world.stats().distance)), e = frame({ a: x - w, b: x + w, n: z - h, m: z + h }, 0, d); G.lift ||= camera(); lookAt(e.x, e.z, e.d);
 }
 const sign = () => G.tray && G.world.view !== 'out' ? [G.tray, G.world.view, G.group, G.room].join() : '';
@@ -65,7 +66,7 @@ export function clearTray(tray) {
   if (key && key === trayWas && G.own) { trayTop = top; boardLow = low; return; } // the child moved the view meanwhile
   if (G.aimed) return; // the camera goes to the place that is pointed at
   trayWas = key; trayTop = top; boardLow = low;
-  if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; home = h; homeUntil = now + 900; lookAt(h.x, h.z, h.d); G.own = h.own; if (!h.own) showSchool(26, true); return; }
+  if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; home = h; homeUntil = now + 900; lookAt(h.x, h.z, h.d); G.own = h.own; if (!h.own) showSchool(26); return; }
   // A small school is shown whole, with its entrance; only in a large one the camera goes to the room.
   let r = homeRoom(), q = r ? around(r) : school(); if (!q) return; if (r && frame(school(), 21).d < 38) { r = null; q = school(); } const back = now < homeUntil ? home : null, px = seen(q), yard = G.tray === 'out' && w.stats().distance < 40;
   const e = frame(q, r ? 21 : yard ? 44 : homeRoom() ? 21 : G.lift?.d || w.stats().distance);

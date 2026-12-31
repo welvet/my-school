@@ -1,7 +1,7 @@
 // Everything a click can do. Buttons carry data-do="name:a:b".
 import { ROOMS, SUBJ, WORKERS } from '../data.js';
 import { G, save, saved, savedUndo, floorNow, showSchool, photo, goal, roomHere, homeRoom } from './game.js';
-import { where } from './go.js'; import { size as newSize } from './draft.js';
+import { where, stairsDoor } from './go.js'; import { size as newSize } from './draft.js';
 import { el, put, nudge, btn } from './dom.js';
 import { art, who, adult, known, pic } from './pictures.js';
 import { play, setSounds, setMusic } from './sound.js';
@@ -14,7 +14,7 @@ export const setup = { litter: 'grow', all: '' };
 const readTime = t => Math.max(4000, 1500 + t.length * 130);
 export function toast(msg, more) { toastEl ||= el('toast'); toastEl.innerHTML = `<b>${msg}</b>${more ? btn(more, '', 'Вернуть') : ''}`; toastEl.classList.toggle('more', !!more); toastEl.classList.remove('on'); void toastEl.offsetWidth; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), readTime(msg)); }
 const cls = () => L.s.classes.find(c => c.id === G.cls) || L.s.classes[0];
-const show = (panel, arg = null) => { G.claimed = -1; G.wait = G.just = null; drop(); G.tray = G.page = null; G.side = ''; G.had = L.progress()?.done ? L.s.task : -1; G.panel = panel; G.arg = arg; };
+const show = (panel, arg = null) => { G.tip = null; hush(); G.claimed = -1; G.wait = G.just = null; drop(); G.tray = G.page = null; G.side = ''; G.had = L.progress()?.done ? L.s.task : -1; G.panel = panel; G.arg = arg; };
 // The one door: a tip { point, room?, cls? } leads to the very tab, room or class, and a thing that it names is put in the hand.
 export function go(t) {
   const w = t && where(t, floorNow(), G.near), take = w?.take; if (!w) return play('no');
@@ -23,12 +23,22 @@ export function go(t) {
   play('click');
   if (w.home === 'people') { show('people'); G.side = w.side; return; }
   if (w.home === 'kids') { show('kids'); G.kids = w.cls ? { cls: w.cls } : w.room ? { room: w.room } : null; G.kidPage = null; return; }
-  if (w.home === 'plan') { if (w.cls) G.cls = w.cls; show('plan'); return act.first(); }
+  if (w.home === 'plan') { if (w.cls) G.cls = w.cls; show('plan'); act.first(); if (w.slot != null) { G.slot = w.slot; G.tip = { cls: cls()?.id, slot: w.slot, name: w.name }; } return; }
   if (take && !G.panel && G.tool?.tool === take[0] && G.tool.key === take[1] && (w.home !== 'room' || w.room === G.room)) return G.point = G.aimed = true; // it is in the hand already: show where
-  const key = G.hint; show(null); G.hint = key; if (w.f != null && (w.f !== floorNow() || G.world.view === 'out')) { const far = G.world.view === 'out'; G.world.setView(w.f); showSchool(26, !far); }
+  const key = G.hint; show(null); G.hint = key; if (w.f != null && (w.f !== floorNow() || G.world.view === 'out')) { const far = G.world.view === 'out'; if (!storey(w.f)) return wallFirst(w.f - 1); G.world.setView(w.f); showSchool(26, !far); }
+  if (take?.[0] === 'room' && L.wallGap(floorNow())) return wallFirst(floorNow(), [take[1] === 'stairs' ? 'build' : 'rooms', take[1]]); if (take?.[1] === 'stairs' && doorFirst()) return;
   if (w.home === 'room') { G.tray = 'room'; G.near = G.room = w.room || roomHere()?.id || null; G.tab = w.tab; } else G.tray = w.tray; G.group = G.page = null;
   if (take) { G.want = take[1]; take[0] === 'room' && !roomThere(take[1]) || pickTool(...take); G.point = G.aimed = true; }
 }
+// A new storey opens at the first visit. False: the walls below have a gap.
+const storey = v => { if (L.s.floors[v]) return true; if (!L.canFloor(v)) return false; L.openFloor(v); G.dirty = true; play('build'); return true; };
+// Something needs all walls first: the camera, the hand and the tool go to the missing piece; when it stands, back to what was wanted.
+function wallFirst(f, then) {
+  play('no'); toast('Сначала подними все стены'); drop(); G.panel = null; if (!L.wallGap(f)) return; if (f !== floorNow() || G.world.view === 'out') { G.world.setView(f); showSchool(26, true); }
+  G.tray = 'build'; G.group = G.page = null; G.hint = ['build', 'wall']; pickTool('wall', 'wall'); G.after = then || null; G.point = G.aimed = true;
+}
+// The stairs would stand where nobody can walk: first the door.
+function doorFirst() { const w = stairsDoor(floorNow()); if (!w) return false; toast('Сначала сделай сюда дверь'); G.hint = null; go({ point: ['walls', 'door'], room: w.room, f: w.f }); return true; }
 // No place for a new room: nothing goes into the hand, the words say what to do and "Показать" leads there.
 const roomThere = k => { if (L.roomFits(k, floorNow())) return true; play('no'); drop(); G.panel = null; G.tray = 'build'; G.group = G.page = null; G.hint = ['build', 'floor']; pickTool('floor', 'floor'); G.after = ['rooms', k]; G.point = G.aimed = true; return false; };
 export const MORE = 'Сначала построй ещё пол';
@@ -37,8 +47,10 @@ const toDesk = l => requestAnimationFrame(() => requestAnimationFrame(() => l.fo
 const shown = () => { G.oops = 0; G.sel = null; G.sim.sync(); G.dirty = true; if (floorNow() >= L.s.floors.length) G.world.setView(L.s.floors.length - 1); }; // after a step back or forth
 const change = () => { G.sim.sync(); G.dirty = true; };
 function begin(state, undo) { L.load(state, undo); G.started = true; G.cls = G.hint = null; G.slot = 0; const min = state.min, still = state.still; show(null); G.sim.sync(); G.world.setView(0); showSchool(); G.refit = true; if (min) { G.sim.clock.speed = 1; G.sim.startDay({ min }); if (still) G.sim.clock.speed = 0; } save(); }
+// What stands empty when a teacher goes.
+const lessonsLeft = id => { const n = L.s.classes.reduce((n, c) => n + c.plan.filter(p => p?.k === 'lesson' && p.t === id).length, 0); return !n ? '' : n === 1 ? '1 урок останется без учителя' : `${n} ${n < 5 ? 'урока' : 'уроков'} останутся без учителя`; };
 const asks = {
-  fire: id => { const t = [...L.s.teachers, ...L.s.workers].find(t => t.id === id); return { art: adult(t), text: t.name, sub: (SUBJ[t.subj] || WORKERS[t.role]).name, pay: t.pay || WORKERS[t.role].pay, yes: 'Уволить', do() { L.fire(id); play('erase'); change(); } }; },
+  fire: id => { const t = [...L.s.teachers, ...L.s.workers].find(t => t.id === id); return { art: adult(t), text: t.name, sub: (SUBJ[t.subj] || WORKERS[t.role]).name, pay: t.pay || WORKERS[t.role].pay, left: lessonsLeft(id), yes: 'Уволить', do() { const r = L.fire(id); play('erase'); change(); toast(r.msg, 'undo'); } }; },
   // o: { art, text, sub, do }
   erase: o => ({ yes: 'Убрать', ...o }),
   closeClass: id => ({ text: `Закрыть класс ${L.className(L.s.classes.find(c => c.id === id))}?`, sub: 'Дети вернутся в очередь', yes: 'Да, закрыть', do() { L.closeClass(L.s.classes.find(c => c.id === id)); play('erase'); change(); } }),
@@ -80,22 +92,26 @@ export const act = {
   size(id) { play('click'); const r = L.s.rooms.find(r => r.id === +id); G.panel = null; pickTool('size', r.id); G.draft = newSize(r); }, sized(id) { G.tray = null; act.room(id); },
   pick(tool, k) {
     play('click'); G.panel = null; G.hint = null;
-    if (tool === 'room' && G.tool?.key !== k && !roomThere(k)) return; pickTool(tool, k); },
+    if (tool === 'room' && G.tool?.key !== k && L.wallGap(floorNow())) return wallFirst(floorNow(), [k === 'stairs' ? 'build' : 'rooms', k]); if (k === 'stairs' && G.tool?.key !== k && doorFirst()) return;
+    if (tool === 'room' && G.tool?.key !== k && !roomThere(k)) return; pickTool(tool, k); if (tool === 'wall' && G.tool && L.wallGap(floorNow())) G.point = G.aimed = true; },
   back() { if (!G.started) { if (G.panel === 'ask') return act.no(); if (G.panel === 'options') act.start(); return; } if (G.panel === 'ask') return act.no(); if (G.panel === 'evening' || G.panel === 'event' || G.panel === 'trophy') return; if (G.panel) return act.close(); if (G.draft) return act.cancel(); if (G.tool) return drop(); if (G.tray) G.hint = null; G.tray = null; },
   finale() { photo(G.sim); show('trophy'); G.world.setView('out'); G.refit = true; G.sim.party?.(); G.world.fireworks?.(25); play('party'); },
   // The cross on the shelf puts it away, together with what is in the hand. A second click in the same place does nothing.
   leave() { play('click'); if (G.draft) return act.cancel(); drop(); G.hint = G.tray = null; G.calm = performance.now() + 700; },
   close() { play('click'); G.panel = null; G.hint = null; },
-  undo() { if (G.draft) return act.cancel(); const why = L.undoMsg(); if (why) { play('no'); return toast(why); } const r = G.sim && L.undo(); if (r) { play('erase'); toast(r.msg || 'Шаг назад', L.canRedo() ? 'redo' : ''); shown(); } else play('no'); },
-  redo() { const why = L.redoMsg(); if (why) { play('no'); return toast(why); } const r = L.redo(); if (!r) return play('no'); play('put'); toast(r.msg || 'Вернули'); shown(); },
-  view(v) { play('click'); drop(); if (v === 'out') return G.world.setView('out'); v = +v; if (G.hint?.[0] === 'view') G.hint = null; const far = G.world.view === 'out'; let fresh; if (!L.s.floors[v]) { if (!L.canFloor(v)) return toast('Сначала подними все стены'); L.openFloor(v); G.dirty = fresh = true; play('build'); } G.world.setView(v); far ? showSchool() : showSchool(26, true); if (G.tray === 'room' && !homeRoom()) G.room = roomHere()?.id || null; if (fresh) { G.tray = 'build'; G.group = G.page = null; pickTool('floor', 'floor'); } },
+  undo() { if (G.draft) return act.cancel(); const why = L.undoMsg(); if (why) { play('no'); return toast(why, !L.canUndo() && L.canRedo() ? 'redo' : ''); } const r = G.sim && L.undo(); if (r) { play('erase'); toast(r.msg || 'Шаг назад', L.canRedo() && !/^Снова/.test(r.msg) ? 'redo' : ''); shown(); } else play('no'); },
+  redo() { const why = L.redoMsg(); if (why) { play('no'); return toast(why); } const r = L.redo(); if (!r) return play('no'); play('put'); toast(r.msg || 'Вернули', L.canRedo() ? 'redo' : ''); shown(); },
+  view(v) { play('click'); drop(); if (v === 'out') return G.world.setView('out'); v = +v; if (G.hint?.[0] === 'view') G.hint = null; const far = G.world.view === 'out', fresh = !L.s.floors[v]; if (!storey(v)) return wallFirst(v - 1); G.world.setView(v); far ? showSchool() : showSchool(26, true); if (G.tray === 'room' && !homeRoom()) G.room = roomHere()?.id || null; if (fresh) { G.tray = 'build'; G.group = G.page = null; pickTool('floor', 'floor'); G.point = G.aimed = true; } },
   sounds(n) { setSounds(+n); play('coin'); }, music(n) { setMusic(+n); play('click'); }, // the coin lets you hear how loud it is
   menu() { play('click'); save(); show('menu'); },
   reward() { const n = L.claim(); if (!n) return; play('win'); setTimeout(() => play('coin'), 700); G.dirty = true; G.gift = { n, t: performance.now() }; G.hint = null; G.claimed = G.panel !== 'evening' && L.s.task; if (L.finale?.()) { G.gift = null; act.finale(); } },
   // A button that leads somewhere carries the tip in its name.
-  go(k, v, room, cls) { if (!k) return act.close(); G.hint = ['walls', 'items', 'out', 'build', 'rooms', 'people'].includes(k) ? v ? [k, v] : [k] : null; go({ point: v ? [k, v] : [k], room: +room || 0, cls: +cls || 0 }); },
+  go(k, v, room, cls, f, slot, name) { if (!k) return act.close(); G.hint = ['walls', 'items', 'out', 'build', 'rooms', 'people'].includes(k) ? v ? [k, v] : [k] : null; go({ point: v ? [k, v] : [k], room: +room || 0, cls: +cls || 0, ...(f ? { f: +f } : {}), ...(slot ? { slot: +slot, name } : {}) }); },
   show() { go(goal() || L.nextStep() || L.advice()[0]); },
+  // The evening waits until the child has finished: nothing in the hand, no shelf open. Its sign opens it at once.
+  evening() { const e = G.eve; if (!e) return; G.eve = null; show('evening', e); G.hint = null; G.dirty = true; save(); },
   day() {
+    if (G.eve) return act.evening();
     const w = L.dayCheck(); if (w) { play('no'); return show('warn', w); } act.start_day();
   },
   start_day() {
@@ -115,10 +131,9 @@ export const act = {
   first() { const i = cls()?.plan.findIndex(p => !p) ?? 0; G.slot = i < 0 ? 0 : i; },
   slot(i) { G.slot = +i; play('click'); },
   card(k, t) {
-    const from = document.querySelector(`.thing[data-do="card:${k}${t ? ':' + t : ''}"] .art`)?.getBoundingClientRect(), c = cls(), i = G.slot; if (!c) return; if (k === 'lesson') { const p = L.canTeach(c, i, L.teacherById(+t)); if (!p.ok) { play('no'); return toast(p.msg); } }
-    c.plan[i] = k === 'lesson' ? { k, t: +t } : { k }; play('put'); G.dirty = true; fly(from, i); const next = c.plan.findIndex((p, j) => j > i && !p); G.slot = next > 0 ? next : Math.min(5, i + 1);
+    const from = document.querySelector(`.thing[data-do="card:${k}${t ? ':' + t : ''}"] .art`)?.getBoundingClientRect(), c = cls(), i = G.slot; if (!c) return; const r = L.setPlan(c, i, k === 'lesson' ? { k, t: +t } : { k }); if (!r.ok) { play('no'); return toast(r.msg); } play('put'); if (G.tip?.slot === i) G.tip = null; G.dirty = true; fly(from, i); const next = c.plan.findIndex((p, j) => j > i && !p); G.slot = next > 0 ? next : Math.min(5, i + 1);
   },
-  clear(i) { cls().plan[i] = null; G.slot = +i; play('erase'); G.dirty = true; },
+  clear(i) { L.setPlan(cls(), +i, null); G.slot = +i; play('erase'); G.dirty = true; },
   ask(what, id) { play('click'); drop(); G.back = [G.panel, G.arg]; G.panel = 'ask'; G.arg = { what, id: +id }; },
   yes() { const a = asking(), b = G.back; [G.panel, G.arg] = b; a.do(); G.dirty = true; }, no() { play('click'); [G.panel, G.arg] = G.back; },
   next() { play('click'); G.panel = null; }, 
@@ -140,4 +155,4 @@ export const again = e => performance.now() - spot[2] < 450 && Math.hypot(e.clie
 addEventListener('click', e => { const b = e.target.closest?.('[data-do]'); if (!b || b.disabled || G.calm > performance.now() && Math.hypot(e.clientX - spot[0], e.clientY - spot[1]) < 60) return;
   // An impatient second click must not press the button that has just come to the same place.
   const now = performance.now(), same = spot[3] === b.dataset.do; if (!same && again(e)) return; spot = [e.clientX, e.clientY, now, b.dataset.do]; const [n, ...a] = b.dataset.do.split(':'); b.blur();
-  if (b.classList.contains('off') && n !== 'card') { play('no'); nudge(b); return (n === 'pick' || n === 'build' && G.draft?.plan.poor) && nudge(document.querySelector('.purse'), 'hop'); } act[n]?.(...a); });
+  if (b.classList.contains('off') && n !== 'card' && n !== 'undo') { play('no'); nudge(b); return (n === 'pick' || n === 'build' && G.draft?.plan.poor) && nudge(document.querySelector('.purse'), 'hop'); } act[n]?.(...a); });

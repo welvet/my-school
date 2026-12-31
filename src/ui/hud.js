@@ -4,7 +4,7 @@ import { G, aim, floorNow, paused, clearTray, showSchool, rem, homeRoom, goal } 
 import { el, put, btn, coins, num, icon, mark } from './dom.js';
 import { queue } from './kids.js';
 import { pic, who, DISH, helper, adult, planPic, undoPic, subj, ACT_PIC } from './pictures.js';
-import { canTurn, drawn } from './tools.js'; import { tabOf, kindOf, YARD, SHELF, roomTabs } from './tabs.js'; import { missing } from './go.js'; import { taskHere } from './panels.js';
+import { canTurn, drawn } from './tools.js'; import { tabOf, kindOf, YARD, SHELF, roomTabs } from './tabs.js'; import { missing, blocked } from './go.js'; import { taskHere } from './panels.js';
 const L = G.L; let top, right, tray, floors, marks, gift, money = null, shelfKey = '', freshT;
 export function initHud() { [marks, top, right, floors, tray, gift] = ['marks', 'stats', 'right', 'floors', 'tray', 'gift'].map(c => el(c)); }
 const CATS = [['build', 'Стройка', 'tool:wall'], ['rooms', 'Комнаты', 'room:class'], ['walls', 'На стены', 'window'], ['items', 'Мебель', 'desk'], ['out', 'Улица', 'swing'], ['kids', 'Дети'], ['people', 'Взрослые'], ['plan', 'План']];
@@ -26,11 +26,11 @@ function row(list, taken) {
   return prev + p[G.page].map(t => t.html).join('') + next; // the arrows only turn pages, the cross puts the shelf away
 }
 // The eraser and undo are not goods: they stand on a small shelf of their own.
-const tools = T => '</div></div><div class="plank kit">' + thing('cat:erase', T?.tool === 'erase' ? 'on' : '', pic('tool:erase'), 'Ластик') + thing('undo', `${G.oops > performance.now() && L.canUndo() ? 'hot' : ''} ${L.canUndo() || G.draft ? '' : 'off'}`, undoPic, 'Отменить');
+const tools = T => '</div></div><div class="plank kit">' + thing('cat:erase', T?.tool === 'erase' ? 'on' : '', pic('tool:erase'), 'Ластик') + thing('undo', `${G.oops > performance.now() && L.canUndo() ? 'hot' : ''} ${L.canUndo() || L.canRedo() || G.draft ? '' : 'off'}`, undoPic, 'Отменить');
 const sep = '<span class="sep"></span>';
 function drawShelf(a, T) {
   let h = '', ears = '', low = '', p = G.panel, cl = L.s.classes.find(k => k.id === G.cls) || L.s.classes[0], key = [G.tray, G.room, G.group, p === 'plan' || p === 'people' ? p : ''].join(); const s = L.s;
-  if (p === 'plan') h = row([...Object.entries(ACT).map(([k, A]) => ({ w: 7.4, html: thing('card:' + k, '', pic(ACT_PIC[k]), A.name, null, '', 7.4) })), ...s.classes.length ? planTeachers() : []], 0), low = 'two', ears = cl && s.teachers.length && !cl.plan.every(Boolean) ? `<div class="ears"><b class="ear on say">Что будет ${['первым', 'вторым', 'третьим', 'четвёртым', 'пятым', 'шестым'][G.slot]}?</b></div>` : '';
+  if (p === 'plan') h = row([...Object.entries(ACT).map(([k, A]) => ({ w: 7.4, html: thing('card:' + k, '', pic(ACT_PIC[k]), A.name, null, '', 7.4) })), ...s.classes.length ? planTeachers() : []], 0), low = 'two', key += G.tip ? G.slot : '', ears = cl && s.teachers.length && !cl.plan.every(Boolean) ? `<div class="ears"><b class="ear on say">Что будет ${['первым', 'вторым', 'третьим', 'четвёртым', 'пятым', 'шестым'][G.slot]}?</b></div>` : '';
   else if (p === 'kids') { const q = queue(); if (q.say) ears = `<div class="ears"><b class="ear on say">${q.say}</b></div>`; key += JSON.stringify(G.kids); if (q.list.length) h = row(q.list.map(k => { const w = Math.max(9, wide(k.name, k.sub)); return { w, html: thing('accept:' + k.id, 'duo', who(k.look) + pic(k.like), k.name, k.sub, '', w) }; }), 0); low = 'two'; }
   else if (p === 'people') { const jobs = G.side === 'jobs', l = jobs ? s.workers.map(w => [w, WORKERS[w.role].name]) : s.teachers.map(t => [t, SUBJ[t.subj].name]); if (l.length) ears = `<div class="ears"><b class="ear on say">${jobs ? 'Помогают в школе' : 'Учат в школе'}: ${l.length}</b></div>`; key += G.side; h = row(l.map(([t, sub]) => { const w = Math.max(8, wide(t.name, sub)); return { w, html: thing('ask:fire:' + t.id, '', adult(t), t.name, sub, '', w) }; }), 0), low = 'two'; }
   else if (G.tray) {
@@ -63,7 +63,7 @@ function lunch() {
   return [['room_tab:need', L.ready('canteen'), pic('room:canteen'), 'Столовая'], [cook ? 'go:room:' + cook.id : 'go:rooms:dish', L.ready('dish') || L.ready('kitchen'), pic('room:dish'), 'Кухня'], ['go:out:truck', L.outs(o => o.t === 'truck'), pic('truck'), 'Грузовик'], ['go:people:' + role, any(role) || any('washer') && L.ready('dish'), helper(role), big ? 'Повар' : 'Мойщик']].map(([act, ok, art, n]) => card(act, ok ? 'have' : '', art, n, ok ? 'есть' : 'Показать', mark(ok)));
 }
 const TABS = [['need', 'Нужно'], ['items', 'Мебель', 'shelf'], ['walls', 'На стены', 'window'], ['food', 'Обед', 'table']];
-const planTeachers = () => { const c = L.s.classes.find(k => k.id === G.cls) || L.s.classes[0]; return L.s.teachers.filter(t => !(c && L.isF(c) && SUBJ[t.subj].min)).map(t => [t, L.canTeach(c, G.slot, t)]).sort((a, b) => !!b[1].ok - !!a[1].ok).map(([t, ok]) => { const S = SUBJ[t.subj], sub = ok.ok ? t.name : ok.msg, w = Math.max(9.4, wide(S.name, sub)); return { w, html: thing('card:lesson:' + t.id, 'duo ' + (ok.ok ? '' : 'off'), adult(t) + subj(t.subj), S.name, sub, '', w) }; }); };
+const planTeachers = () => { const c = L.s.classes.find(k => k.id === G.cls) || L.s.classes[0]; return L.s.teachers.filter(t => !(c && L.isF(c) && SUBJ[t.subj].min)).map(t => [t, L.canTeach(c, G.slot, t)]).sort((a, b) => !!b[1].ok - !!a[1].ok).map(([t, ok]) => { const S = SUBJ[t.subj], sub = ok.ok ? t.name : ok.msg, w = Math.max(9.4, wide(S.name, sub)), at = G.tip && G.tip.slot === G.slot && G.tip.name === S.name; return { w, at, html: thing('card:lesson:' + t.id, 'duo ' + (at ? 'hot ' : '') + (ok.ok ? '' : 'off'), adult(t) + subj(t.subj), S.name, sub, '', w) }; }); };
 
 export function updateHud(dt) {
   const s = L.s, on = G.started; document.body.classList.toggle('playing', on); document.body.dataset.panel = G.panel || ''; document.body.classList.toggle('home', G.tray === 'room' && !G.panel); if (!on) return title();
@@ -72,12 +72,12 @@ export function updateHud(dt) {
   put(top, `<div class="piece still purse">${icon.coin}<b>${num(money)}</b></div>`);
   // the day: the clock with six lessons, stop and go, one button for how fast
   const day = clock.on ? `<div class="piece still clock"><b class="time"></b><span>${Array.from({ length: 6 }, (_, i) => `<u class="${i < clock.slot ? 'gone' : i === clock.slot ? 'now' : ''}"></u>`).join('')}</span></div>` + btn('pause', 'round ' + (clock.speed ? '' : 'hot'), clock.speed ? icon.pause : icon.play) + btn('speed:' + ({ 1: 2, 2: 4, 4: 1 }[clock.speed || G.speed || 1]), 'round', icon.speed({ 1: 1, 2: 2, 4: 3 }[clock.speed || G.speed || 1]))
-    : L.unlocked('day') ? btn('day', `day ${done || !s.classes.length ? '' : 'sky'} ${a[0] === 'day' ? 'hot' : ''}`, icon.sun + 'Начать день') : '';
+    : G.eve ? btn('evening', 'day late hot', icon.moon + 'Вечер') : L.unlocked('day') ? btn('day', `day ${done || !s.classes.length ? '' : 'sky'} ${a[0] === 'day' ? 'hot' : ''}`, icon.sun + 'Начать день') : '';
   put(right, day + btn('menu', 'round', icon.menu));
   if (clock.on) { const e = right.querySelector('.time'), m = Math.floor(clock.min / 5) * 5, x = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; if (e.textContent !== x) e.textContent = x; }
   // the storeys, drawn as a little house: the roof shows the school from outside
   const n = s.floors.length, max = s.stairs && L.canFloor(n) && n < L.MAXF ? n + 1 : n; let fl = '';
-  if (s.stairs) { fl = `<button class="roof ${G.world.view === 'out' ? 'on' : ''}" data-do="view:out"><svg viewBox="0 0 80 40"><path d="M9 34L40 8l31 26z"/></svg></button>`; for (let i = max - 1; i >= 0; i--) fl += `<button class="storey ${G.world.view === i ? 'on' : ''} ${i >= n ? 'new' : ''} ${a[0] === 'view' && a[1] === i ? 'hot' : ''}" data-do="view:${i}">${i + 1}</button>`; }
+  if (s.stairs) { fl = `<button class="roof ${G.world.view === 'out' ? 'on' : ''}" data-do="view:out"><svg viewBox="0 0 80 40"><path d="M9 34L40 8l31 26z"/></svg></button>`; for (let i = max - 1; i >= 0; i--) fl += `<button class="storey ${G.world.view === i ? 'on' : ''} ${i >= n ? 'new' : ''} ${a[0] === 'view' && a[1] === i ? 'hot' : ''}" data-do="view:${i}">${i + 1}<i>этаж</i></button>`; }
   put(floors, fl);
   drawShelf(a, T);
   if (G.refit) { G.refit = false; showSchool(); } // now the height of the board is known
@@ -92,7 +92,8 @@ const onWall = (r, f, w) => { // the free stretch of w cells nearest to the midd
 };
 function drawMarks() {
   const f = floorNow(), at = x => G.world.toScreen(x, f * 2.2, 10).px, cell = at(21) - at(20), list = paused() || G.tool || G.world.view === 'out' ? [] : L.s.rooms.filter(r => r.f === f && r.type !== 'stairs' && !(G.tray === 'room' && G.room === r.id)).map(r => {
-    const m = missing(r), wide = r.w * cell > 10.5 * rem(); if (m) return [r, 'go:room:' + r.id, pic(m[1]) + `<b>${wide ? 'Обставить' : '?'}</b>`, wide ? 'go' : ''];
+    const m = missing(r), wide = r.w * cell > 10.5 * rem(); if (m) return [r, 'go:room:' + r.id, pic(m[1]) + `<b>${wide ? 'Что нужно?' : '?'}</b>`, wide ? 'go' : ''];
+    if (blocked(r)) return [r, 'go:room:' + r.id, pic('door') + `<b>${wide ? 'Что нужно?' : '?'}</b>`, wide ? 'go' : ''];
     return L.isHome(r) && !L.classOf(r) && L.unlocked('open') ? [r, 'kids:' + r.id, '<b>Позвать детей</b>', 'hot go'] : null;
   }).filter(Boolean);
   const low = tray.getBoundingClientRect().top - 20;

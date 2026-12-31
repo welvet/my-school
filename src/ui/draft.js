@@ -41,5 +41,5 @@ const coinsWord = n => n % 10 === 1 && n % 100 !== 11 ? 'монеты' : 'мон
 // What the board says: { name, size, say, bad, can, cost }
 export function words(D) {
   const p = D.plan, stairs = D.type === 'stairs', short = p.poor && p.cost > L.s.money;
-  return { name: D.type === 'floor' ? 'Пол' : ROOMS[D.type].name, size: stairs ? '' : `${D.w} × ${D.h}`, can: p.ok, bad: !p.ok, cost: p.cost, say: p.ok && p.cost < 0 ? `Вернём ${-p.cost} ${coinsWord(-p.cost)}` : p.ok ? stairs ? 'Можно подвинуть' : D.join ? 'Станет больше' : 'Тяни за углы' : short ? `Не хватает ${p.poor} ${coinsWord(p.poor)}` : p.msg };
+  return { name: D.type === 'floor' ? 'Пол' : ROOMS[D.type].name, size: stairs ? '' : `${D.w} × ${D.h}`, can: p.ok, bad: !p.ok, cost: p.cost, loud: !!(p.ok && p.lostMsg), say: p.ok && p.lostMsg ? p.lostMsg : p.ok && p.cost < 0 ? `Вернём ${-p.cost} ${coinsWord(-p.cost)}` : p.ok ? stairs ? 'Можно подвинуть' : D.join ? 'Станет больше' : 'Тяни за углы' : short ? `Не хватает ${p.poor} ${coinsWord(p.poor)}` : p.msg };
 }

@@ -11,7 +11,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
 
 export let s;              // the whole saved state
 export let version = 0;    // grows with every building change
-let edges = [], floorG, roomG, itemG, solidG, blockG, doorSet, openSet, sideG, reachG, fields, fitG = new Map(), undoStack = [], redoStack = [];
+let edges = [], floorG, roomG, itemG, solidG, blockG, doorSet, openSet, sideG, reachG, fields, wayG = new Map(), fitG = new Map(), undoStack = [], redoStack = [];
 
 export function newState(opts = {}) {
   return { v: 2, opts: { litter: 'grow', all: false, ...opts }, money: opts.all ? 20000 : 2500, day: 1, task: 0, un: {}, floors: [{ cells: {}, walls: {} }],
@@ -24,7 +24,7 @@ export function load(state, undo) {
   const known = s.queue && taking();
   // A task added to the game later may unlock things an old save has not seen.
   for (let i = 0; i <= Math.min(s.task, TASKS.length - 1); i++) TASKS[i].unlock.forEach(k => s.un[k] = 1);
-  s.at = task()?.text; if (!s.cands.length && s.day === 1 && !s.teachers.length) for (let i = 0; i < 3; i++) applicant(); enough(); inOrder(); loadQueue(known);
+  s.at = task()?.text; if (!s.cands.length && s.day === 1 && !s.teachers.length) for (let i = 0; i < 3; i++) applicant(); enough(); rename(); inOrder(); loadQueue(known);
   rebuild(); if (!s.had && s.day > 1) s.had = now();
 }
 // The first version had square rooms with a door each, windows in every outer wall and nothing turned. It must look and work as before.
@@ -42,7 +42,7 @@ export const unlocked = k => !!(s.opts.all || s.un[k] || k !== 'door' && (ITEMS[
 export function rebuild() {
   version++; edges = [];
   floorG = new Uint8Array(ALL); roomG = new Int32Array(ALL); itemG = new Int32Array(ALL); solidG = new Uint8Array(ALL); blockG = new Uint8Array(ALL);
-  doorSet = new Set(); openSet = new Set(); sideG = new Map(); reachG = null; fields = new Map(); fitG = new Map();
+  doorSet = new Set(); openSet = new Set(); sideG = new Map(); reachG = null; fields = new Map(); wayG = new Map(); fitG = new Map();
   s.floors.forEach((fl, f) => { for (const k in fl.cells) { const [x, z] = k.split(',').map(Number); floorG[ci(f, x, z)] = 1; } });
   for (const r of s.rooms) {
     for (const k in r.cells) roomG[ci(r.f, ...split(k))] = r.id;
@@ -127,12 +127,22 @@ const PART = ['floors', 'doors', 'rooms', 'items', 'wall', 'out', 'paths', 'stai
 const snap = () => JSON.stringify(Object.fromEntries(PART.map(k => [k, s[k]])));
 function commit(cost, fn, classes) {
   redoStack = []; const u = { b: snap(), n: s.id, cost, classes: classes?.length ? classes : null }; undoStack.push(u); if (undoStack.length > 40) undoStack.shift();
-  fn(); rebuild(); u.cost -= settle(); s.money -= u.cost; return { ok: true, cost: u.cost };
+  fn(); rebuild(); u.cost -= settle(); s.money -= u.cost;
+  const lost = [...new Set(lostNow)].map(t => ITEMS[t].name); return { ok: true, cost: u.cost, ...(lost.length ? { lost, lostMsg: 'Убрано: ' + low(lost[0]) } : {}) }; // lost: what found no wall any more, its price is back
 }
+const low = t => t[0].toLowerCase() + t.slice(1);
 export const canUndo = () => undoStack.length > 0;
 // The last steps back, to save beside the state (about 15 KB each). Taken and loaded together with it.
 export const undoData = (n = 10) => undoStack.slice(-n);
 export const clearUndo = () => { undoStack = []; redoStack = []; };
+// A step that is no building: a change of the plan { plan: { cls, i, was, now } }, or somebody who had to go { who: { t, at, lessons: [[class, place]] } }.
+function step(u) { redoStack = []; undoStack.push({ cost: 0, ...u }); if (undoStack.length > 40) undoStack.shift(); }
+function flip({ plan, who }, back) {
+  const of = id => s.classes.find(c => c.id === id);
+  if (plan) { const c = of(plan.cls), p = back ? plan.was : plan.now; if (c) c.plan[plan.i] = p?.k === 'lesson' && !(teacherById(p.t) && canTeach(c, plan.i, teacherById(p.t)).ok) ? null : p; return { ok: true, msg: back ? 'План как раньше' : 'План изменён' }; }
+  if (!back) return gone(who.t); const { t } = who; (t.role ? s.workers : s.teachers).splice(who.at, 0, t);
+  for (const [id, i] of who.lessons) { const c = of(id); if (c && !c.plan[i] && canTeach(c, i, t).ok) c.plan[i] = { k: 'lesson', t: t.id }; } return { ok: true, msg: 'Снова в школе: ' + t.name };
+}
 // Looks how things would be after fn, then puts everything back as it was. fn may change the building only.
 function trial(fn) {
   const keep = PART.map(k => s[k]), v = version, id = s.id, fit = fitG; Object.assign(s, JSON.parse(snap())); rebuild();
@@ -145,24 +155,25 @@ function harms(b, classes) {
 }
 // What a step back or forth did, for the child: «Убрано: столовая». a, b: the building before and after.
 function changed(a, b, back) {
-  const named = i => nameOf(i).called || nameOf(i).name, low = t => t[0].toLowerCase() + t.slice(1), cells = p => sum(p.floors.map(f => Object.keys(f.cells).length)), walls = p => sum(p.floors.map(f => Object.keys(f.walls).length)), paths = p => Object.keys(p.paths).length;
+  const named = i => nameOf(i).called || nameOf(i).name, cells = p => sum(p.floors.map(f => Object.keys(f.cells).length)), walls = p => sum(p.floors.map(f => Object.keys(f.walls).length)), paths = p => Object.keys(p.paths).length;
   const list = (k, name) => { const less = a[k].find(i => !b[k].some(q => q.id === i.id)), more = b[k].find(i => !a[k].some(q => q.id === i.id)); return less ? [-1, low(name(less))] : more ? [1, low(name(more))] : null; }, size = (f, name) => f(a) === f(b) ? null : [f(b) - f(a), name];
   const e = list('rooms', r => ROOMS[r.type].name) || size(cells, 'пол') || list('items', named) || list('out', named) || list('wall', named) || list('doors', () => 'вход') || size(walls, 'стены') || size(paths, 'дорожка');
   if (e) return e[0] < 0 ? 'Убрано: ' + e[1] : 'Вернулось: ' + e[1];
   return a.rooms.some(r => Object.keys(r.cells).length !== Object.keys(b.rooms.find(q => q.id === r.id).cells).length) ? 'Размер комнаты изменён' : back ? 'Вещь на старом месте' : 'Вещь на новом месте';
 }
 // Why the last step cannot be taken back, or ''. A class opened after that step (its id is younger) needs its room as it is.
-export const undoMsg = () => { const u = undoStack.at(-1); return u ? harms(u.b, s.classes.filter(c => c.id >= u.n)) : ''; };
+// The list begins anew after an evening and after a reward: what was rewarded stays.
+export const undoMsg = () => { const u = undoStack.at(-1); return !u ? 'Дальше нельзя' : u.b ? harms(u.b, s.classes.filter(c => c.id >= u.n)) : ''; };
 export const canRedo = () => redoStack.length > 0;
-export function redoMsg() { const r = redoStack.at(-1); return !r ? '' : r.u.cost > s.money ? poor() : harms(r.b, s.classes.filter(c => !r.u.classes?.some(k => k.id === c.id))); }
+export function redoMsg() { const r = redoStack.at(-1); return !r?.b ? '' : r.u.cost > s.money ? poor() : harms(r.b, s.classes.filter(c => !r.u.classes?.some(k => k.id === c.id))); }
 // The step that undo took back, once more. Any new building ends this.
 export function redo() {
-  if (!redoStack.length || redoMsg()) return false; const { b, u } = redoStack.pop(), was = JSON.parse(snap()), gone = s.classes.filter(c => u.classes?.some(k => k.id === c.id));
+  if (!redoStack.length || redoMsg()) return false; if (!redoStack.at(-1).b) { const { u } = redoStack.pop(); undoStack.push(u); return flip(u, false); } const { b, u } = redoStack.pop(), was = JSON.parse(snap()), gone = s.classes.filter(c => u.classes?.some(k => k.id === c.id));
   s.classes = s.classes.filter(c => !gone.includes(c)); for (const c of gone) toQueue(c.kids, c.grade, true); u.classes = gone.length ? gone : null; u.n = s.id; undoStack.push(u);
   Object.assign(s, JSON.parse(b)); s.money -= u.cost; rebuild(); return { ok: true, msg: changed(was, s) };
 }
 // { ok, msg: what it did }, or false: nothing to take back, or undoMsg() says why not.
-export function undo() { if (undoMsg()) return false; const u = undoStack.pop(); if (!u) return false; const b = snap(); redoStack.push({ b, u }); Object.assign(s, JSON.parse(u.b)); s.money += u.cost;
+export function undo() { if (undoMsg()) return false; const u = undoStack.pop(); if (!u.b) { redoStack.push({ u }); return flip(u, true); } const b = snap(); redoStack.push({ b, u }); Object.assign(s, JSON.parse(u.b)); s.money += u.cost;
   for (const c of u.classes || []) if (!s.classes.some(k => k.id === c.id)) {
     const all = c.kids.length; c.kids = c.kids.filter(k => !s.classes.some(o => o.kids.some(q => q.id === k.id))); // some may sit in another class by now
     if (s.classes.some(o => o.grade === c.grade && o.letter === c.letter)) c.letter = nextLetter(c.grade); if (all && !c.kids.length || !c.letter) continue;
@@ -204,8 +215,16 @@ export function openFloor(f) { // the stairwell comes for free, the child draws 
   const keys = []; each(x, z, 2, 3, (a, b) => keys.push(keyOf(a, b))); s.rooms.push(shape({ id: s.id++, type: 'stairs', f, door: null }, keys));
   clearUndo(); rebuild();
 }
+// What would find no wall any more after this step: { lost: [names], lostMsg } and how many coins come back. near: is anything there that could? It is tried out only then.
+function losing(p, near, fn) {
+  if (!p.ok || !near) return p; const [back, l] = trial(() => { fn(); rebuild(); return [settle(), told()]; }); return { ...p, cost: p.cost - back, ...l };
+}
+const told = () => { const lost = [...new Set(lostNow)].map(t => ITEMS[t].name); return lost.length ? { lost, lostMsg: 'Уберу: ' + low(lost[0]) } : {}; };
+// Does anything that needs a wall touch these cells?
+const leaning = (f, list) => { const S = new Set(list.map(e => keyOf(...e))), by = (x, z) => S.has(keyOf(x, z)) || DIRS.some(([dx, dz]) => S.has(keyOf(x + dx, z + dz))); return s.wall.some(w => w.f === f && wallPieces(w).some(p => by(p.x, p.z))) || s.items.some(i => { let hit = false; if (i.f === f && ITEMS[i.t].back) each(i.x, i.z, ...dims(i.t, i.rot), (x, z) => { hit ||= by(x, z); }); return hit; }); };
+const layFloor = (f, list) => { for (const [a, b] of list) { s.floors[f].cells[a + ',' + b] = 1; delete s.paths[a + ',' + b]; } rebuild(); trimWalls(f); };
 export function floorPlan(f, x, z, w, h) {
-  if (!s.floors[f]) return { ...no(s.stairs ? 'Сначала подними все стены' : 'Нужна лестница'), cost: 0, list: [] };
+  if (!s.floors[f]) { const at = s.stairs && wallGap(s.floors.length - 1); return { ...no(s.stairs ? 'Сначала подними все стены' : 'Нужна лестница'), f, cost: 0, list: [], ...(at ? { at } : {}) }; }
   const list = []; let msg = '';
   each(x, z, w, h, (a, b) => {
     if (isFloor(f, a, b)) return;
@@ -218,6 +237,7 @@ export function floorPlan(f, x, z, w, h) {
   const cost = list.length * PRICE.floor;
   if (!msg && !list.length) msg = f ? 'Рисуй над нижним этажом' : 'Пол есть. Рисуй рядом';
   if (!msg && cells(f) && !list.some(([a, b]) => DIRS.some(([dx, dz]) => isFloor(f, a + dx, b + dz)))) msg = !f ? 'Рисуй рядом со школой' : cells(f) > 8 ? 'Рисуй рядом с полом' : 'Тяни от лестницы';
+  if (!msg && f && !joins(f, list, (a, b) => stairFoot(f, a, b) || a === s.stairs.x + 1 && b === s.stairs.z + 3)) msg = 'Тяни от лестницы'; // behind the stairs nobody could walk there
   if (!msg && f === 0 && s.doors.length) { // the way from the street to the doors stays open
     for (const [a, b] of list) floorG[ci(0, a, b)] = 1;
     const D = reach(); if (s.doors.some(d => D[ci(0, d.x + d.dx, d.z + d.dz)] < 0)) msg = 'Не загораживай вход';
@@ -228,33 +248,35 @@ export function floorPlan(f, x, z, w, h) {
     const walls = f ? undefined : missingWalls(0).filter(e => !N.has((e.x + e.dx) + ',' + (e.z + e.dz))).length + sum(list.map(([a, b]) => DIRS.filter(([dx, dz]) => !full(a + dx, b + dz)).length));
     msg = broke(cost, 0, walls); few = lack(cost, 0, walls);
   }
-  return { ok: !msg, msg, cost, list, ...(few ? { poor: few } : {}) }; // poor: only so many coins are missing, the place is good
+  return losing({ ok: !msg, msg, f, cost, list, ...(few ? { poor: few } : {}) }, leaning(f, list), () => layFloor(f, list)); // poor: only so many coins are missing, the place is good
 }
 export function addFloor(f, x, z, w, h) {
   const p = floorPlan(f, x, z, w, h); if (!p.ok) return p;
-  return commit(p.cost, () => { for (const [a, b] of p.list) { s.floors[f].cells[a + ',' + b] = 1; delete s.paths[a + ',' + b]; } rebuild(); trimWalls(f); });
+  return commit(p.list.length * PRICE.floor, () => layFloor(f, p.list));
 }
 function trimWalls(f) { const P = new Set(perimeter(f).map(e => e.k)), W = s.floors[f].walls; for (const k in W) if (!P.has(k)) delete W[k]; }
 const nearest = (list, px, pz, max) => { let b = null, bd = max; for (const e of list) { const d = Math.hypot(e.x + .5 + e.dx * .5 - px, e.z + .5 + e.dz * .5 - pz); if (d < bd) { bd = d; b = e; } } return b; };
 export const missingWalls = f => perimeter(f).filter(e => !s.floors[f].walls[e.k]);
+// A missing piece of the outer wall, to point at: { f, x, z, dx, dz } or null.
+export const wallGap = f => { const e = cells(f) ? missingWalls(f)[0] : null; return e ? { f, x: e.x, z: e.z, dx: e.dx, dz: e.dz } : null; };
 export function wallPlan(f, px, pz) { // one click builds a whole straight side
   const miss = missingWalls(f), e = nearest(miss, px, pz, 5);
-  if (!e) return { ok: false, msg: miss.length ? 'Подведи мышку к краю пола' : cells(f) ? 'Все стены готовы' : 'Сначала нарисуй пол', list: [] };
+  if (!e) return { ok: false, msg: miss.length ? 'Подведи мышку к краю пола' : cells(f) ? 'Все стены готовы' : 'Сначала нарисуй пол', f, list: [] };
   const at = (i) => miss.find(m => m.dx === e.dx && m.dz === e.dz && m.x === e.x + (e.dz ? i : 0) && m.z === e.z + (e.dx ? i : 0));
   const list = [e]; for (const d of [1, -1]) for (let i = d, m; (m = at(i)); i += d) list.push(m);
   const cost = list.length * PRICE.wall;
-  return { ok: cost <= s.money, msg: cost > s.money ? poor() : '', cost, list };
+  return { ok: cost <= s.money, msg: cost > s.money ? poor() : '', f, cost, list };
 }
 export function addWall(f, px, pz) { const p = wallPlan(f, px, pz); return p.ok ? commit(p.cost, () => p.list.forEach(e => s.floors[f].walls[e.k] = 1)) : p; }
 export function doorPlan(px, pz, free) {
-  const e = nearest(perimeter(0).filter(e => s.floors[0].walls[e.k] && !s.doors.some(d => d.id !== free && edgeKey(d.x, d.z, d.dx, d.dz) === e.k)), px, pz, 4), bad = msg => ({ ...no(msg), e, cost: PRICE.door });
+  const e = nearest(perimeter(0).filter(e => s.floors[0].walls[e.k] && !s.doors.some(d => d.id !== free && edgeKey(d.x, d.z, d.dx, d.dz) === e.k)), px, pz, 4), bad = msg => ({ ...no(msg), f: 0, e, cost: PRICE.door });
   if (!e) return bad('Поставь дверь в стену');
   if (roomAt(0, e.x, e.z)) return bad('Нужен коридор');
   if (sideG.has(sideKey(0, e.x, e.z, e.dx, e.dz)) && !s.doors.some(d => d.id === free && edgeKey(d.x, d.z, d.dx, d.dz) === e.k)) return bad('Стена занята');
   if (thingAt(0, e.x, e.z) || thingAt(0, e.x + e.dx, e.z + e.dz)) return bad('Сначала убери вещи');
   if (reach()[ci(0, e.x + e.dx, e.z + e.dz)] < 0) return bad('Нужен выход на улицу');
   const msg = free ? '' : broke(PRICE.door, s.doors.length ? 0 : PRICE.door);
-  return { ok: !msg, msg, cost: PRICE.door, e };
+  return { ok: !msg, msg, f: 0, cost: PRICE.door, e };
 }
 export function addDoor(px, pz) { const p = doorPlan(px, pz); let id; return p.ok ? { ...commit(p.cost, () => s.doors.push({ id: id = s.id++, x: p.e.x, z: p.e.z, dx: p.e.dx, dz: p.e.dz })), id } : p; }
 // The entrance nearest to a point on the ground, or null. Its id works in movePlan, moveThing, erasePlan and erase.
@@ -286,16 +308,18 @@ function blocks(f, list) {
 }
 // Over a room of the same type, or beside it with a piece too small to be a room of its own: that room grows (plan.grow = its id).
 // list: the cells that become part of the room.
-export function roomPlan(type, f, x, z, w, h) {
+export const roomPlan = (...a) => roomLoss(a[0], roomAsked(...a));
+const roomLoss = (type, p) => losing(p, leaning(p.f, p.list), () => layRoom(type, p.f, p, s.id++));
+function roomAsked(type, f, x, z, w, h) { // the same without what would be lost: quick, for trying many places
   const fixed = type === 'stairs'; if (fixed) { w = 2; h = 3; }
   const list = [], over = new Map(); let miss = false, other = false, things = false;
   each(x, z, w, h, (a, b) => { const q = roomAt(f, a, b); if (!isFloor(f, a, b)) miss = true; else if (q) { if (q.type === type && !fixed) over.set(q, (over.get(q) || 0) + 1); else other = true; } else { list.push([a, b]); if (thingAt(f, a, b)) things = true; } });
   const small = !fixed && !holds(list.map(e => keyOf(...e)), ROOMS[type].min);
   let grow = [...over].sort((a, b) => b[1] - a[1])[0]?.[0];
   if (!grow && small) grow = s.rooms.find(q => q.f === f && q.type === type && list.some(([a, b]) => DIRS.some(([dx, dz]) => inRoom(q, a + dx, b + dz))));
-  const cost = fixed ? PRICE.stairs : list.length * PRICE.room, plan = { cost, x, z, w, h, list, ...(grow ? { grow: grow.id } : {}) }, bad = msg => ({ ok: false, msg, ...plan });
+  const cost = fixed ? PRICE.stairs : list.length * PRICE.room, plan = { f, cost, x, z, w, h, list, ...(grow ? { grow: grow.id } : {}) }, bad = msg => ({ ok: false, msg, ...plan });
   if (fixed && s.stairs) return bad('Лестница уже есть');
-  if (!wallsDone(f)) return bad('Сначала подними все стены');
+  if (!wallsDone(f)) return { ...bad('Сначала подними все стены'), at: wallGap(f) };
   if (!s.doors.length) return bad('Сначала поставь входную дверь');
   if (miss) return bad('Тут стена. Подвинь');
   if (other || over.size > 1) return bad('Место занято');
@@ -304,42 +328,46 @@ export function roomPlan(type, f, x, z, w, h) {
   if (!grow && small) return bad(tooSmall(type));
   if (grow && connected([...Object.keys(grow.cells), ...list.map(e => keyOf(...e))]).length > 1) return bad('Рисуй одним куском');
   const way = blocks(f, list); if (way) return bad(way);
+  if (fixed && s.doors.length && isFloor(f, x + 1, z + 3) && !roomAt(f, x + 1, z + 3) && reach()[ci(f, x + 1, z + 3)] < 0) return bad('Сначала сделай сюда дверь'); // nobody could walk to them; roomFits() counts such a place: floor is not what is missing
   if (fixed && (!isFloor(f, x + 1, z + 3) || roomAt(f, x + 1, z + 3))) return bad('Перед лестницей нужен коридор');
   const was = s.rooms.filter(q => q !== grow && linked(q)); // nobody may lose the way to a door
   for (const [a, b] of list) roomG[ci(f, a, b)] = grow ? grow.id : -7; const D = reach(); for (const [a, b] of list) roomG[ci(f, a, b)] = 0;
   if (was.some(q => D[ci(q.f, ...split(Object.keys(q.cells)[0]))] < 0)) return bad('Нужен коридор');
+  const walk = (a, b) => D[ci(f, a, b)] >= 0 && roomAt(f, a, b)?.type !== 'stairs'; // no door could ever lead there
+  if (!fixed && !joins(f, list, walk) && Object.keys(s.floors[f].cells).some(k => walk(...split(k)))) return bad('Нужен коридор');
   const [mw, mh] = ROOMS.class.min, own = type === 'class' && !count('class') ? mw * mh * PRICE.room + 300 : 0, few = lack(cost, own); if (few) return { ...bad(broke(cost, own)), poor: few };
   return { ok: true, msg: '', ...plan };
+}
+function layRoom(type, f, p, id) {
+  const keys = p.list.map(e => keyOf(...e)); if (p.grow) { const r = s.rooms.find(q => q.id === p.grow); return shape(r, [...Object.keys(r.cells), ...keys]); }
+  s.rooms.push(shape({ id, type, f, door: null }, keys)); if (type === 'stairs') s.stairs = { x: p.x, z: p.z };
 }
 // Is there a place for a new room of this kind? Coins, walls and the entrance do not count: they are not a lack of floor.
 export function roomFits(type, f) {
   const [p, q] = type === 'stairs' ? [2, 3] : ROOMS[type].min, room = /^(Тут стена|Место занято|Тут уже|Нужно место|Сначала убери вещи|Не загораживай|Перед лестницей|Рисуй одним|Нужен коридор)/;
-  for (const k in s.floors[f]?.cells) { const [x, z] = split(k); for (const [w, h] of p === q || type === 'stairs' ? [[p, q]] : [[p, q], [q, p]]) { const r = roomPlan(type, f, x, z, w, h); if (r.ok ? !r.grow : !room.test(r.msg)) return true; } }
+  for (const k in s.floors[f]?.cells) { const [x, z] = split(k); for (const [w, h] of p === q || type === 'stairs' ? [[p, q]] : [[p, q], [q, p]]) { const r = roomAsked(type, f, x, z, w, h); if (r.ok ? !r.grow : !room.test(r.msg)) return true; } }
   return false;
 }
 // What a click without a pull gives: the good size round the cell x,z, else the largest that fits and still covers that cell.
 // The answer is that of roomPlan (type 'floor': of floorPlan) with x, z, w, h. Nothing fits: the smallest one there, and why not.
 export function fitPlan(type, f, x, z) {
   const floor = type === 'floor', [gw, gh] = floor ? FLOOR_GOOD : ROOMS[type].good, [mw, mh] = floor ? [1, 1] : ROOMS[type].min, sizes = [], seen = new Set();
-  const plan = (a, b, w, h) => ({ ...(floor ? floorPlan(f, a, b, w, h) : roomPlan(type, f, a, b, w, h)), x: a, z: b, w, h }), mid = (w, h) => [x - Math.floor((w - 1) / 2), z - Math.floor((h - 1) / 2)];
+  const plan = (a, b, w, h) => ({ ...(floor ? floorPlan(f, a, b, w, h) : roomAsked(type, f, a, b, w, h)), x: a, z: b, w, h }), mid = (w, h) => [x - Math.floor((w - 1) / 2), z - Math.floor((h - 1) / 2)];
   const here = !floor && roomAt(f, x, z); if (here) return { ...plan(...mid(mw, mh), mw, mh), ok: false, msg: here.type === type ? 'Тут уже эта комната' : 'Место занято', poor: undefined };
   for (let w = gw; w > 0; w--) for (let h = gh; h > 0; h--) if (w >= mw && h >= mh || type !== 'stairs' && w >= mh && h >= mw) sizes.push([w, h]);
   sizes.sort((a, b) => b[0] * b[1] - a[0] * a[1] || Math.abs(a[0] - a[1]) - Math.abs(b[0] - b[1]));
   for (const [w, h] of sizes) {
     const [cx, cz] = mid(w, h), at = []; each(x - w + 1, z - h + 1, w, h, (a, b) => at.push([a, b])); at.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz));
-    for (const [a, b] of at) { if (!onFree(floor, f, a, b, w, h)) continue; const p = plan(a, b, w, h); if ((p.ok || p.poor) && !p.grow) return p; if (floor) break; }
+    for (const [a, b] of at) { if (!onFree(floor, f, a, b, w, h)) continue; const p = plan(a, b, w, h); if ((p.ok || p.poor) && !p.grow) return floor ? p : roomLoss(type, p); if (floor) break; }
   }
   return plan(...mid(mw, mh), mw, mh);
 }
 // A quick look before the full plan: is all of it on the ground, or on free floor?
 const onFree = (floor, f, x, z, w, h) => { let ok = true; each(x, z, w, h, (a, b) => { if (!ok) return; ok = floor ? f > 0 ? inside(a, b) : a >= 1 && b >= 1 && a <= GX - 2 && b <= GZ - 5 : isFloor(f, a, b) && !roomG[ci(f, a, b)]; }); return ok; };
 export function addRoom(type, f, x, z, w, h) {
-  const p = roomPlan(type, f, x, z, w, h); if (!p.ok) return p; let id = p.grow; const keys = p.list.map(e => keyOf(...e));
-  const c = commit(p.cost, () => {
-    if (id) { const r = s.rooms.find(q => q.id === id); shape(r, [...Object.keys(r.cells), ...keys]); }
-    else { id = s.id++; s.rooms.push(shape({ id, type, f, door: null }, keys)); if (type === 'stairs') s.stairs = { x: p.x, z: p.z }; }
-  });
-  return { ok: true, id, cost: c.cost, ...(p.grow ? { grow: p.grow } : {}) };
+  const p = roomPlan(type, f, x, z, w, h); if (!p.ok) return p; let id = p.grow;
+  const c = commit(type === 'stairs' ? PRICE.stairs : p.list.length * PRICE.room, () => layRoom(type, f, p, id ||= s.id++));
+  return { ...c, id, ...(p.grow ? { grow: p.grow } : {}) };
 }
 // Takes the cells of a rectangle away from a room; they become corridor.
 export function shrinkPlan(id, x, z, w, h) {
@@ -369,7 +397,7 @@ function pulled(r, sides) {
 export function sidesPlan(id, sides) {
   const r = s.rooms.find(q => q.id === id); if (!r) return { ...no(''), cost: 0, list: [], gone: [], cells: [] };
   const keys = pulled(r, sides), now = new Set(keys), box = keys.length ? shape({}, keys) : r, cells = keys.map(split), list = cells.filter(e => !inRoom(r, ...e)), gone = Object.keys(r.cells).filter(k => !now.has(k)).map(split);
-  const plan = { cost: (list.length - gone.length) * PRICE.room, list, gone, cells, x: box.x, z: box.z, w: box.w, h: box.h }, bad = msg => ({ ok: false, msg, ...plan });
+  const plan = { f: r.f, cost: (list.length - gone.length) * PRICE.room, list, gone, cells, x: box.x, z: box.z, w: box.w, h: box.h }, bad = msg => ({ ok: false, msg, ...plan });
   if (r.type === 'stairs') return bad('Лестница не меняется');
   if (!keys.length || gone.length && !holds(keys, ROOMS[r.type].min)) return bad(tooSmall(r.type));
   if (connected(keys).length > 1) return bad('Комната должна быть целой');
@@ -379,9 +407,9 @@ export function sidesPlan(id, sides) {
   const way = blocks(r.f, list); if (way) return bad(way);
   if (!list.length && !gone.length) return { ok: true, msg: '', ...plan };
   const others = s.rooms.filter(q => q !== r && linked(q)).map(q => q.id);
-  const t = trial(() => { setSides(id, keys, sides); rebuild(); const back = settle(); return { back, lost: s.rooms.some(q => others.includes(q.id) && !linked(q)) }; });
-  if (t.lost) return bad('Нужен коридор');
-  plan.cost -= t.back; const few = plan.cost > 0 && lack(plan.cost); return few ? { ...bad(broke(plan.cost)), poor: few } : { ok: true, msg: '', ...plan };
+  const t = trial(() => { setSides(id, keys, sides); rebuild(); const back = settle(); return { back, told: told(), cut: s.rooms.some(q => others.includes(q.id) && !linked(q)) }; });
+  if (t.cut) return bad('Нужен коридор');
+  plan.cost -= t.back; Object.assign(plan, t.told); const few = plan.cost > 0 && lack(plan.cost); return few ? { ...bad(broke(plan.cost)), poor: few } : { ok: true, msg: '', ...plan };
 }
 // What hangs on a side goes along with it, where the new wall can hold it. The rest is for settle().
 function setSides(id, keys, sides) {
@@ -416,15 +444,48 @@ function canStand(r, t) {
 // The first needed thing that fits nowhere in the room any more, or null.
 export const tooTight = r => Object.entries(needs(r)).find(([t, n]) => have(r, t) < n && !canStand(r, t))?.[0] || null;
 const TIGHT = 'Мало места. Увеличь комнату', MORE_FLOOR = 'Сначала построй ещё пол';
-// true: on no storey is there room for a new one of this kind.
-export function needFloor(type) { if (!fitG.has(type)) fitG.set(type, !s.floors.some((_, f) => roomFits(type, f))); return fitG.get(type); }
-const floorFirst = a => a.point?.[0] === 'rooms' && a.point[1] && !a.room && needFloor(a.point[1]) ? { ...a, text: MORE_FLOOR, point: ['build', 'floor'] } : a;
+// The lowest storey with room for a new one of this kind, or -1.
+function fitAt(type) { if (!fitG.has(type)) fitG.set(type, s.floors.findIndex((_, f) => roomFits(type, f))); return fitG.get(type); }
+export const needFloor = type => fitAt(type) < 0;
+// Adds f, the storey one has to be on for it. Nothing for the plan, people and the day.
+function where(a) {
+  const [p, k] = a.point || []; if (a.f !== undefined || !p || /^(plan|people|kids|day)$/.test(p)) return a;
+  const id = a.room || s.classes.find(c => c.id === a.cls)?.room, r = s.rooms.find(q => q.id === id), top = s.floors.length - 1;
+  const f = r ? r.f : p === 'out' || k === 'door' && p === 'build' ? 0 : p === 'rooms' && k ? fitAt(k) : p === 'build' && k === 'floor' ? top && cells(top) < cells(top - 1) ? top : 0 : -1; return f < 0 ? a : { ...a, f };
+}
+const floorFirst = a => where(a.point?.[0] === 'rooms' && a.point[1] && !a.room && needFloor(a.point[1]) ? { ...a, text: MORE_FLOOR, point: ['build', 'floor'] } : a);
 export const furnished = r => Object.entries(ROOMS[r.type].need).every(([t, n]) => have(r, t) >= n);
 // The ways into a room: [{ x, z, dx, dz }], x,z is the cell inside, dx,dz looks out.
 export const doorsOf = r => r.type === 'stairs' ? [{ x: r.x + 1, z: r.z + 2, dx: 0, dz: 1 }]
   : s.wall.filter(w => w.t === 'door' && w.f === r.f).flatMap(w => inRoom(r, w.x, w.z) ? [{ x: w.x, z: w.z, dx: w.dx, dz: w.dz }] : inRoom(r, w.x + w.dx, w.z + w.dz) ? [{ x: w.x + w.dx, z: w.z + w.dz, dx: -w.dx, dz: -w.dz }] : []);
 // Can one walk from the street into this room?
 export const linked = r => { reachG ||= reach(); return reachG[ci(r.f, ...split(Object.keys(r.cells)[0]))] >= 0; };
+// Where one more door brings the way from the street to this room: { x, z, f, room }: x, z as spot('hang', 'door') gives it, on storey f, in a wall of that room;
+// it may be on a storey below, when the stairs there cannot be reached. Else { msg, f, at? }: what to do when no door can. at { f, x, z, dx, dz }: the wall where one would go if its place were free.
+// null: one can walk there already, or the school has no entrance. When it takes several doors this is the first, on the side of the room.
+export function wayDoor(r) {
+  if (r.type === 'stairs' || !s.doors.length || linked(r)) return null; if (!wayG.has(r.id)) wayG.set(r.id, findDoor(r)); return wayG.get(r.id);
+}
+function findDoor(r) {
+  const part = new Int32Array(ALL).fill(-1), D = reach(), from = [], all = []; let n = 1, busy = null; s.floors.forEach((_, f) => each(0, 0, GX, NZ, (x, z) => { if (isFloor(f, x, z)) all.push([f, x, z]); }));
+  for (const c of all) if (D[ci(...c)] >= 0) part[ci(...c)] = 0; // part 0 can be reached
+  for (const c of all) if (part[ci(...c)] < 0) { const F = flood([ci(...c)], true); for (const e of all) if (F[ci(...e)] >= 0 && part[ci(...e)] < 0) part[ci(...e)] = n; n++; }
+  const own = part[ci(r.f, ...split(Object.keys(r.cells)[0]))], low = new Map(); for (const c of [...all].reverse()) low.set(part[ci(...c)], c[0]); // the lowest storey of every part
+  for (const [f, x, z] of all) for (const [dx, dz] of DIRS) {
+    const a = part[ci(f, x, z)], b = isFloor(f, x + dx, z + dz) ? part[ci(f, x + dx, z + dz)] : a; if (a === b || !wallCanHold({ t: 'door', f, x, z, dx, dz })) continue;
+    const m = wallMiddle({ t: 'door', x, z, dx, dz }), p = wallThingPlan('door', f, m.x - dx * .12, m.z - dz * .12, true), here = f === r.f && inRoom(r, x, z);
+    const v = (here ? 0 : f === r.f ? 200 : 400) + (roomAt(f, x + dx, z + dz) ? 100 : 0) + (f === r.f ? Math.hypot(m.x - r.x - r.w / 2, m.z - r.z - r.h / 2) : 0);
+    if (!p.ok || p.x !== x || p.z !== z || p.dx !== dx || p.dz !== dz) { if (a === own && !b && !p.ok && !(busy?.v <= v)) busy = { v, msg: p.msg, f, at: { f, x, z, dx, dz } }; continue; }
+    from.push({ a, b, v, door: { x: m.x - dx * .12, z: m.z - dz * .12, f, room: (roomAt(f, x, z) || roomAt(f, x + dx, z + dz)).id } });
+  }
+  from.sort((p, q) => p.v - q.v); const seen = new Set([own]);
+  for (let q = [[own, null]]; q.length;) { const next = []; for (const [k, first] of q) for (const e of from) if (e.a === k && !seen.has(e.b)) { const g = first || e.door; if (!e.b) return g; seen.add(e.b); next.push([e.b, g]); } q = next; }
+  if (busy) { const { v, ...w } = busy; return w; } const f = Math.min(...[...seen].map(k => low.get(k))); return { msg: f ? 'Нужен коридор к лестнице' : 'Нужен коридор ко входу', f };
+}
+// Do these cells hang together with one of the goals over the floor? The stairs are no passage to the side.
+function joins(f, list, goal) {
+  const own = new Set(list.map(e => keyOf(...e))), q = [...list], seen = new Set(own); for (const [x, z] of q) { if (goal(x, z)) return true; for (const [dx, dz] of DIRS) { const a = x + dx, b = z + dz, k = keyOf(a, b); if (!seen.has(k) && isFloor(f, a, b) && roomAt(f, a, b)?.type !== 'stairs') { seen.add(k); q.push([a, b]); } } } return false;
+}
 export const readyRooms = type => s.rooms.filter(r => r.type === type && furnished(r) && linked(r));
 export const count = type => s.rooms.filter(r => r.type === type).length;
 export const ready = type => readyRooms(type).length;
@@ -456,7 +517,7 @@ function homeOf(t) {
 // x,z: the corner, for a thing of the size dims(t, rot). It goes to the nearest place where it fits, and a thing with a back to the nearest wall.
 // The answer says where and how it is turned.
 export function itemPlan(t, f, x, z, free, rot) {
-  const D = ITEMS[t], [w0, d0] = dims(t, rot || 0), cx = x + w0 / 2, cz = z + d0 / 2, bad = (msg, r) => ({ ok: false, msg: r && have(r, t) < (needs(r)[t] || 0) && !canStand(r, t) ? TIGHT : msg, x, z, rot: rot || 0, cost: D.cost });
+  const D = ITEMS[t], [w0, d0] = dims(t, rot || 0), cx = x + w0 / 2, cz = z + d0 / 2, bad = (msg, r) => ({ ok: false, msg: r && have(r, t) < (needs(r)[t] || 0) && !canStand(r, t) ? TIGHT : msg, f, x, z, rot: rot || 0, cost: D.cost });
   if (D.place === 'wall') return wallThingPlan(t, f, cx, cz, free);
   const fits = q => q && q.type !== 'stairs' && (!D.rooms || D.rooms.includes(q.type)), tries = []; each(x, z, w0, d0, (a, b) => tries.push([a, b])); each(x - 1, z - 1, w0 + 2, d0 + 2, (a, b) => tries.push([a, b]));
   let r = null, hall = false; const near = tries.slice(0, w0 * d0);
@@ -480,7 +541,7 @@ export function itemPlan(t, f, x, z, free, rot) {
   each(x, z, ...dims(t, rot), (a, c) => { if (thingAt(f, a, c)) b = 'Место занято'; else if (atDoor(f, a, c)) b = 'Не загораживай дверь'; });
   if (!b && D.hang && backSides(f, x, z, t, rot).some(e => sideG.has(sideKey(...e)))) b = 'Стена занята'; if (b) return bad(b, r);
   b ||= free ? '' : broke(D.cost, r && r === bestClass() && have(r, t) < (ROOMS.class.need[t] || 0) ? D.cost : 0);
-  return b ? bad(b) : { ok: true, msg: '', x, z, rot, cost: D.cost };
+  return b ? bad(b) : { ok: true, msg: '', f, x, z, rot, cost: D.cost };
 }
 export function addItem(t, f, x, z, rot) { const p = itemPlan(t, f, x, z, false, rot); if (!p.ok) return p; if (ITEMS[t].place === 'wall') return hang(p); let id; const c = commit(p.cost, () => s.items.push({ id: id = s.id++, t, f, x: p.x, z: p.z, rot: p.rot })); return { ...c, id }; }
 
@@ -490,24 +551,26 @@ export const wallPieces = w => Array.from({ length: ITEMS[w.t].w }, (_, i) => ({
 const sidesOf = w => wallPieces(w).flatMap(p => [sideKey(w.f, p.x, p.z, p.dx, p.dz), ...(ITEMS[w.t].through ? [sideKey(w.f, p.x + p.dx, p.z + p.dz, -p.dx || 0, -p.dz || 0)] : [])]);
 // The middle of it, on the wall line.
 export const wallMiddle = w => { const n = ITEMS[w.t].w; return { x: w.x + (w.dz ? n / 2 : .5) + w.dx / 2, z: w.z + (w.dx ? n / 2 : .5) + w.dz / 2 }; };
+// A window is hung on an outer wall; one that hangs already (it has an id) stays when floor comes behind it.
 function wallCanHold(w) {
   const D = ITEMS[w.t], P = wallPieces(w), id = isFloor(w.f, w.x, w.z) ? roomG[ci(w.f, w.x, w.z)] : -1;
   return P.every(p => { const X = p.x + p.dx, Z = p.z + p.dz, out = !isFloor(w.f, X, Z);
     if (!hasWall(w.f, p.x, p.z, p.dx, p.dz) || roomG[ci(w.f, p.x, p.z)] !== id) return false;
-    if (D.outer) return out; if (D.through) return !out && roomAt(w.f, p.x, p.z)?.type !== 'stairs' && roomAt(w.f, X, Z)?.type !== 'stairs'; return true; });
+    if (D.outer && !w.id) return out; if (D.outer && out) return true; if (D.through) return !out && roomAt(w.f, p.x, p.z)?.type !== 'stairs' && roomAt(w.f, X, Z)?.type !== 'stairs'; return true; });
 }
 // px,pz: the exact point under the mouse. The nearest wall piece, on the side where the mouse is.
-export function wallThingPlan(t, f, px, pz, free) {
-  const D = ITEMS[t], X = Math.floor(px), Z = Math.floor(pz); let best = null, wrong = false; const fit = [];
+// own: the thing itself while it is moved. Its old place is always good, also for a window in an inner wall.
+export function wallThingPlan(t, f, px, pz, free, own) {
+  const D = ITEMS[t], X = Math.floor(px), Z = Math.floor(pz); let best = null, wrong = false; const fit = [], old = w => !!own && ['f', 'x', 'z', 'dx', 'dz'].every(k => w[k] === own[k]);
   each(X - 3, Z - 3, 7, 7, (x, z) => { if (isFloor(f, x, z)) for (const [dx, dz] of DIRS) {
-    const w = { t, f, x, z, dx, dz }, m = wallMiddle(w), v = Math.hypot(m.x - dx * .12 - px, m.z - dz * .12 - pz); if (v > 2.6 || D.w < 2 && best && v >= best.v || !wallCanHold(w)) continue;
-    const q = roomAt(f, x, z); if (D.rooms && !(q && D.rooms.includes(q.type))) { wrong = true; continue; } fit.push({ v, w }); if (!best || v < best.v) best = { v, w };
+    const w = { t, f, x, z, dx, dz }, m = wallMiddle(w), v = Math.hypot(m.x - dx * .12 - px, m.z - dz * .12 - pz); if (v > 2.6 || D.w < 2 && best && v >= best.v || !old(w) && !wallCanHold(w)) continue;
+    const q = roomAt(f, x, z); if (!old(w) && D.rooms && !(q && D.rooms.includes(q.type))) { wrong = true; continue; } fit.push({ v, w }); if (!best || v < best.v) best = { v, w };
   } });
   const bad = (msg, w) => ({ ok: false, msg, t, f, cost: D.cost, ...w });
   if (!best) return bad(wrong ? 'Повесь ' + ROOMS[homeOf(t)].to : D.outer ? 'Окно вешай на наружную стену' : D.through ? 'Дверь ставят в стену комнаты' : 'Подведи мышку к стене');
   const busy = w => sidesOf(w).some(k => sideG.has(k)), line = a => [a.dx, a.dz, a.dz ? a.z : a.x, roomG[ci(f, a.x, a.z)]].join();
   if (D.w > 1 && busy(best.w)) best = fit.filter(e => line(e.w) === line(best.w) && !busy(e.w)).sort((a, b) => a.v - b.v)[0] || best; // a wide one slides along its wall to the nearest gap
-  const w = best.w, r = roomAt(f, w.x, w.z);
+  const w = best.w, r = roomAt(f, w.x, w.z); if (old(w)) return { ok: true, msg: '', cost: D.cost, ...w };
   if (busy(w)) return bad('Стена занята', w);
   if (D.max && r && have(r, t) >= D.max) return bad('Тут уже есть: ' + D.name, w);
   if (t === 'door' && (thingAt(f, w.x, w.z) || thingAt(f, w.x + w.dx, w.z + w.dz))) return bad('Сначала убери вещи', w);
@@ -520,13 +583,14 @@ export function wallThingAt(f, px, pz) {
   let b = null, bd = .75; for (const w of s.wall) if (w.f === f) for (const p of wallPieces(w)) { const through = ITEMS[w.t].through ? 0 : .12, d = Math.hypot(p.x + .5 + p.dx * (.5 - through) - px, p.z + .5 + p.dz * (.5 - through) - pz); if (d < bd) { bd = d; b = w; } } return b;
 }
 // After every change: what lost its wall finds a new one, or its price comes back.
+let lostNow = [];
 function settle() {
-  let back = 0; const lost = [];
+  let back = 0; lostNow = [];
   for (const i of [...s.items]) if (ITEMS[i.t].back && !backSides(i.f, i.x, i.z, i.t, i.rot).every(e => hasWall(...e))) {
-    const p = without(i.id, () => itemPlan(i.t, i.f, i.x, i.z, true)); if (p.ok && Math.hypot(p.x - i.x, p.z - i.z) < 9) Object.assign(i, { x: p.x, z: p.z, rot: p.rot }); else { back += ITEMS[i.t].cost; s.items = s.items.filter(q => q !== i); lost.push(i.id); }
+    const p = without(i.id, () => itemPlan(i.t, i.f, i.x, i.z, true)); if (p.ok && Math.hypot(p.x - i.x, p.z - i.z) < 9) Object.assign(i, { x: p.x, z: p.z, rot: p.rot }); else { back += ITEMS[i.t].cost; s.items = s.items.filter(q => q !== i); lostNow.push(i.t); }
     rebuild();
   }
-  const gone = s.wall.filter(w => !wallCanHold(w)); if (gone.length) { back += sum(gone.map(w => ITEMS[w.t].cost)); s.wall = s.wall.filter(w => !gone.includes(w)); rebuild(); }
+  const gone = s.wall.filter(w => !wallCanHold(w)); if (gone.length) { lostNow.push(...gone.map(w => w.t)); back += sum(gone.map(w => ITEMS[w.t].cost)); s.wall = s.wall.filter(w => !gone.includes(w)); rebuild(); }
   return back;
 }
 
@@ -535,12 +599,13 @@ function settle() {
 export function movePlan(id, f, x, z, rot) {
   const d = s.doors.find(q => q.id === id); if (d) { // the entrance: the answer looks like that of a wall thing, and has e as in doorPlan
     const p = f ? no('Вход бывает только внизу') : doorPlan(x, z, id), to = p.e && { x: p.e.x, z: p.e.z, dx: p.e.dx, dz: p.e.dz };
-    if (p.ok && !doorsDo(s.doors.map(q => q === d ? to : q))) { p.ok = false; p.msg = 'Комнатам нужен этот вход'; }
+    if (to && ['x', 'z', 'dx', 'dz'].every(k => to[k] === d[k])) { p.ok = true; p.msg = ''; } else if (p.ok && !doorsDo(s.doors.map(q => q === d ? to : q))) { p.ok = false; p.msg = 'Комнатам нужен этот вход'; }
     return { ...p, t: 'door', f: 0, cost: 0, ...to };
   }
   const w = s.wall.find(q => q.id === id), i = s.items.find(q => q.id === id), o = s.out.find(q => q.id === id), it = w || i || o; if (!it) return { ...no(''), x, z, cost: 0 };
   if (o && f !== 0) return { ...no('Ставь это на улице'), x, z, rot: o.rot || 0, cost: 0 };
-  const p = without(id, () => w ? wallThingPlan(w.t, f, x, z, true) : i ? itemPlan(i.t, f, x, z, true, rot ?? (ITEMS[i.t].back ? undefined : i.rot)) : outPlan(o.t, x, z, true, rot ?? o.rot));
+  if (!w && x === it.x && z === it.z && f === (it.f ?? 0) && (rot ?? (it.rot || 0)) === (it.rot || 0)) return { ok: true, msg: '', f, x, z, rot: it.rot || 0, cost: 0 }; // back where it was
+  const p = without(id, () => w ? wallThingPlan(w.t, f, x, z, true, w) : i ? itemPlan(i.t, f, x, z, true, rot ?? (ITEMS[i.t].back ? undefined : i.rot)) : outPlan(o.t, x, z, true, rot ?? o.rot));
   return { ...p, cost: 0 };
 }
 export function moveThing(id, f, x, z, rot) {
@@ -553,7 +618,7 @@ export function moveThing(id, f, x, z, rot) {
 /* ---------- outside ---------- */
 export function outPlan(t, x, z, free, rot) {
   const D = OUT[t]; rot = D.road || D.paint ? 0 : rot || 0; const [w, d] = dims(t, rot); x = Math.max(0, Math.min(x, GX - w)); z = D.road && z >= GZ - d - 5 ? GZ - d : Math.max(0, Math.min(z, GZ - d)); // beside the road it goes to the road
-  const bad = msg => ({ ok: false, msg, x, z, rot, cost: D.cost }); let b = '';
+  const bad = msg => ({ ok: false, msg, f: 0, x, z, rot, cost: D.cost }); let b = '';
   if (D.road && z !== GZ - d) return bad('Ставь у дороги');
   if (t === 'path') { if (isFloor(0, x, z) || s.paths[x + ',' + z]) b = 'Место занято'; }
   else each(x, z, w, d, (a, c) => {
@@ -561,7 +626,7 @@ export function outPlan(t, x, z, free, rot) {
     else if (s.doors.some(d => d.x + d.dx === a && d.z + d.dz === c)) b = 'Не загораживай вход';
   });
   if (!free) b ||= broke(D.cost); if (b) return bad(b);
-  return { ok: true, msg: '', x, z, rot, cost: D.cost };
+  return { ok: true, msg: '', f: 0, x, z, rot, cost: D.cost };
 }
 // The nearest place where it can stand: { x, z, w, h }, or null.
 export function nearestOut(t, x, z) {
@@ -704,8 +769,16 @@ function take(p) {
 const SKIN = ['#ffd9b8', '#f6c39a', '#e0a878', '#b97f55', '#8d5a3b'], HAIR = ['#3b2a20', '#6b4426', '#a8672f', '#e0b04f', '#c7522a', '#22222b'];
 const SHIRT = ['#ed695c', '#579adc', '#f9ca56', '#61b873', '#ac88d4', '#f7a1b8', '#50b7b7', '#f8a05b'], PANTS = ['#41598d', '#4d4d68', '#98684b', '#387e7e'];
 function look(girl) { return { skin: pick(SKIN), hair: pick(HAIR), style: girl ? pick([1, 2]) : pick([0, 0, 3]), shirt: pick(SHIRT), pants: pick(PANTS), skirt: girl && Math.random() < .6 ? 1 : 0 }; }
-function kid(taken = []) { const g = Math.random() < .5, all = g ? NAMES.girl : NAMES.boy, free = all.filter(n => !taken.includes(n)); return { id: s.id++, name: pick(free.length ? free : all), look: look(g), like: pick(LIKES) }; }
-function teacher(subj) { const w = Math.random() < .6, skill = pick([1, 1, 2, 2, 3]); return { id: s.id++, name: pick(w ? NAMES.woman : NAMES.man), subj, skill, pay: 30 + skill * 20, look: look(w) }; }
+function kid(taken = []) { const g = Math.random() < .5, all = g ? NAMES.girl : NAMES.boy, free = all.filter(n => !taken.includes(n)), name = pick(free.length ? free : all); return { id: s.id++, name, look: look(g), like: pick(LIKES) }; }
+// No two adults of one school have the same name. Also not one who was just sent away: undo may bring that one back.
+const adults = () => [...s.teachers, ...s.workers, ...s.cands, ...Object.values(s.next || {}), ...undoStack.map(u => u.who?.t).filter(Boolean)];
+function adultName(w, taken = adults().map(a => a.name)) {
+  const all = w ? NAMES.woman : NAMES.man, free = all.filter(n => !taken.includes(n)); if (free.length) return pick(free);
+  for (const a of 'АБВГДЕКЛМНПРСТ') for (const n of all) if (!taken.includes(n + ' ' + a + '.')) return n + ' ' + a + '.'; return pick(all);
+}
+function teacher(subj) { const w = Math.random() < .6, skill = pick([1, 1, 2, 2, 3]), name = adultName(w); return { id: s.id++, name, subj, skill, pay: 30 + skill * 20, look: look(w) }; }
+// Older saves have namesakes: the later one gets another name.
+function rename() { const seen = []; for (const a of adults()) { if (seen.includes(a.name)) a.name = adultName([1, 2].includes(a.look?.style), [...seen, ...adults().map(q => q.name)]); seen.push(a.name); } }
 export const subjects = () => Object.keys(SUBJ).filter(k => k !== 'work' || unlocked('work'));
 const WAIT = 4; // at most so many applicants
 function applicant() { // the subject that is rarest among teachers and applicants
@@ -725,16 +798,27 @@ export const canHireWorker = role => working(role).length < helpersWanted(role);
 // Who would come: the card shows this very person. Kept until hired; then it is the one who works here, until another is wanted.
 export function nextWorker(role) {
   const all = s.next ||= {}, here = working(role); if (here.length && !canHireWorker(role)) return here.at(-1); if (all[role]) return all[role];
-  const w = Math.random() < .5, l = look(w); l.shirt = { washer: '#8ecfe9', cook: '#f9f6f2', cleaner: '#f8a05b', rektor: '#41598d' }[role]; l.skirt = 0; if (role === 'cook') l.hat = 1;
-  return all[role] = { role, name: pick((w ? NAMES.woman : NAMES.man).filter(n => !here.some(h => h.name === n))), look: l };
+  const w = Math.random() < .5, name = adultName(w), l = look(w); l.shirt = { washer: '#8ecfe9', cook: '#f9f6f2', cleaner: '#f8a05b', rektor: '#41598d' }[role]; l.skirt = 0; if (role === 'cook') l.hat = 1;
+  return all[role] = { role, name, look: l };
 }
 export function hireWorker(role) {
   if (!canHireWorker(role)) return no(helpersWanted(role) || working(role).length ? 'Больше не нужно' : role === 'cleaner' ? 'Тут и так чисто' : role === 'rektor' ? 'Сначала кабинет' : 'Сначала кухня');
   const id = s.id++; s.workers.push({ id, ...nextWorker(role) }); delete s.next[role]; return { ok: true, id };
 }
+function gone(t) {
+  s.teachers = s.teachers.filter(q => q.id !== t.id); s.workers = s.workers.filter(q => q.id !== t.id);
+  for (const c of s.classes) c.plan = c.plan.map(p => p?.t === t.id ? null : p); enough(); return { ok: true, msg: 'Больше не работает: ' + t.name };
+}
+// undo() right after it brings the person back with all the lessons.
 export function fire(id) {
-  s.teachers = s.teachers.filter(t => t.id !== id); s.workers = s.workers.filter(t => t.id !== id);
-  for (const c of s.classes) c.plan = c.plan.map(p => p?.t === id ? null : p); enough();
+  const list = s.teachers.some(t => t.id === id) ? s.teachers : s.workers, at = list.findIndex(t => t.id === id), t = list[at]; if (!t) return no('');
+  step({ who: { t, at, lessons: s.classes.flatMap(c => c.plan.map((p, i) => p?.t === id ? [c.id, i] : null).filter(Boolean)) } }); return gone(t);
+}
+// The way for the child to change the plan, one place at a time: p is { k: 'lesson', t }, { k } or null. It can be undone.
+export function setPlan(c, i, p) {
+  c = s.classes.find(q => q === c || q.id === c); if (!c || !(i >= 0 && i < SLOTS)) return no(''); const was = c.plan[i] || null, t = p?.k === 'lesson' && teacherById(p.t);
+  if (p?.k === 'lesson') { if (!t) return no(''); const can = canTeach(c, i, t); if (!can.ok) return can; }
+  if (was?.k !== p?.k || was?.t !== p?.t) { c.plan[i] = p || null; step({ plan: { cls: c.id, i, was, now: c.plan[i] } }); } return { ok: true, msg: '' };
 }
 // A room where a class can live.
 export const isHome = r => !!ROOMS[r?.type]?.seats;
@@ -755,7 +839,7 @@ export function openClass(r, grade) {
   const c = newClass(r, grade), n = seatsIn(r); for (const k of waiting(grade).slice(0, n)) sit(k, c); while (c.kids.length < n) c.kids.push(kid(c.kids.map(k => k.name))); return c;
 }
 // The children stand first in the queue again, so the same faces come back.
-export function closeClass(c) { if (!s.classes.includes(c)) return; s.classes = s.classes.filter(k => k !== c); toQueue(c.kids, c.grade, true); }
+export function closeClass(c) { if (!s.classes.includes(c)) return; s.classes = s.classes.filter(k => k !== c); toQueue(c.kids, c.grade, true); undoStack = undoStack.filter(u => u.plan?.cls !== c.id); redoStack = redoStack.filter(r => r.u.plan?.cls !== c.id); }
 const seatsIn = r => { const [t, each] = ROOMS[r.type].seats; return Math.min(CLASS_MAX, have(r, t) * each); };
 // Only takes away: who has lost the desk stands first in the queue again. Gives these children.
 export function syncKids(c) { const out = c.kids.splice(seatsIn(home(c))); toQueue(out, c.grade, true); return out; }
@@ -810,7 +894,7 @@ function seatFor(target, grade) {
   const r = s.rooms.find(q => q.id === target.room), c = target.cls ? s.classes.find(q => q.id === target.cls) : r && classOf(r); if (!c && !r) return no('');
   if (c && c.grade !== grade || !c && !lives(r, grade)) return no(grade === 0 ? 'Выбери нулевой класс' : c && c.grade ? `Выбери ${grade} класс` : 'Выбери обычный класс');
   if (c) return places(c).free ? { c } : no(`В ${className(c)} мест нет`);
-  return !furnished(r) ? no('Сначала обставь класс') : !linked(r) ? no('Нужна дверь в класс') : nextLetter(grade) ? { r } : no('Уже 4 таких класса');
+  return !furnished(r) ? no('Сначала поставь мебель') : !linked(r) ? no('Нужна дверь в класс') : nextLetter(grade) ? { r } : no('Уже 4 таких класса');
 }
 // target: a tab of kidTabs(), or just { cls } or { room }. The first child opens the class. The answer has the id of the class.
 export function accept(kidId, target) {
@@ -881,15 +965,18 @@ export function mood(c) {
   if (s.un.g2 && !ready('wc')) add(-10, '🚽', 'Нет туалета');
   add(Math.min(10, [...s.out, ...s.items, ...s.wall].filter(i => (ITEMS[i.t] || OUT[i.t]).decor).length), '🌷', 'В школе красиво');
   add(Math.min(6, decorIn(c) * 2), '🖼️', 'Уютный класс');
-  if (!have(home(c), 'window')) add(-6, '🪟', 'В классе темно');
+  if (!have(home(c), 'window') && outerRoom(home(c))) add(-6, '🪟', 'В классе темно');
   if (s.litter.length > CLEAN) add(-Math.min(25, s.litter.length * 1.5), '🗑️', 'Много мусора');
   return { list: r, target: Math.max(0, Math.min(100, 48 + sum(r.map(e => e.d)))), lessons };
 }
 const lessonsOf = c => c.plan.map(p => p?.k === 'lesson' && teacherById(p.t)).filter(Boolean);
-export function smartTarget(c, t = lessonsOf(c)) { if (!t.length) return 0;
-  const kinds = new Set(t.map(e => e.subj)).size, play = c.plan.filter(p => p?.k === 'play').length; // the smallest learn by playing too, and a fourth lesson teaches them nothing
-  return Math.min(100, (isF(c) ? Math.min(3, kinds) * 13 + Math.min(2, play) * 8 : kinds * 13) + sum(t.map(e => e.skill)) / t.length * 11 + c.happy * .3 + (c.plan.some(p => p?.k === 'lunch') && kitchen() ? FOOD[s.food].smart : 0) + (ready('rektor') && s.workers.some(w => w.role === 'rektor') ? 5 : 0));
-}
+// What a class learns towards, without the part that joy adds. The smallest learn by playing too, and a fourth lesson teaches them nothing.
+const learning = (c, t = lessonsOf(c)) => {
+  const kinds = new Set(t.map(e => e.subj)).size, play = c.plan.filter(p => p?.k === 'play').length; if (!t.length) return -99;
+  return (isF(c) ? Math.min(3, kinds) * 13 + Math.min(2, play) * 8 : kinds * 14) + sum(t.map(e => e.skill)) / t.length * 11 + (c.plan.some(p => p?.k === 'lunch') && kitchen() ? FOOD[s.food].smart : 0) + (ready('rektor') && s.workers.some(w => w.role === 'rektor') ? 5 : 0);
+};
+export const smartTarget = c => Math.max(0, Math.min(100, learning(c) + c.happy * .3));
+const PACE = .6; // so much of the way to its target a class goes in a day
 export const mark = c => 1 + c.smart / 25; // 1..5, exact. For the screen use stars.
 const whole = v => Math.max(1, Math.min(5, Math.round(v)));
 export const stars = c => whole(mark(c));
@@ -898,22 +985,31 @@ export const happyStars = c => whole(1 + c.happy / 25);
 export const avgHappyStars = () => s.classes.length ? whole(1 + avgHappy() / 25) : 0;
 export const avgMark = () => s.classes.length ? sum(s.classes.map(mark)) / s.classes.length : 0;
 export const avgHappy = () => s.classes.length ? sum(s.classes.map(c => c.happy)) / s.classes.length : 60;
-export const DAY_MIN = 200, CLEAN = 3; // least coins a day brings; litter that still counts as clean
+export const DAY_MIN = 100, GOOD_DAY = 200, CLEAN = 3; // least coins a day brings; below a good day the commune pays three quarters of what is missing; litter that still counts as clean
 export function endDay() {
-  const rows = s.classes.map(c => { const m = mood(c), was = c.smart, before = stars(c); c.happy += (m.target - c.happy) * .6; c.smart += (smartTarget(c) - c.smart) * .4; return { c, mood: m.list, up: c.smart - was, stars: stars(c), more: stars(c) - before }; });
+  const rows = s.classes.map(c => { const m = mood(c), was = c.smart, before = stars(c); c.happy += (m.target - c.happy) * PACE; c.smart += (smartTarget(c) - c.smart) * PACE; return { c, mood: m.list, up: c.smart - was, stars: stars(c), more: stars(c) - before }; });
   const eaters = kitchen() ? sum(s.classes.filter(c => c.plan.some(p => p?.k === 'lunch')).map(c => c.kids.length)) : 0;
-  let state = 200 + kids() * 30; const bonus = Math.max(0, avgStars() - 2) * 50;
+  let state = 200 + kids() * 35; const bonus = Math.max(0, avgStars() - 2) * 50;
   const pay = sum(s.teachers.map(t => t.pay)) + sum(s.workers.map(w => WORKERS[w.role].pay)), food = eaters * foodCost();
-  const help = Math.max(0, DAY_MIN - (state + bonus - pay - food)); state += help; // every day brings something, whatever was hired
+  const net = state + bonus - pay - food, help = net < GOOD_DAY ? Math.max(DAY_MIN, Math.round(GOOD_DAY - (GOOD_DAY - net) / 4)) - net : 0; state += help; // whoever is hired costs a little, but every day brings something
   s.money += state + bonus - pay - food; s.day++; s.today = s.min = null; s.clean = s.litter.length <= CLEAN ? (s.clean || 0) + 1 : 0; const back = s.classes.flatMap(c => syncKids(c)), { joined, left } = eveningKids(), seen = new Set(s.cands); morningCands(); clearUndo();
   return { joined, left, back, rows, state, bonus, pay, food, help, news: news(), hint: hintF(), came: s.cands.filter(t => !seen.has(t)).length };
 }
+// Is there an outer wall, so that a window can be hung?
 const outerRoom = q => Object.keys(q.cells).some(k => { const [x, z] = split(k); return DIRS.some(([dx, dz]) => !isFloor(q.f, x + dx, z + dz)); });
 const many = n => n === 1 ? 'учителя' : 'учителей';
+// For the room q, which nobody can walk to. `for` is q; room and f are where the door goes, that may be elsewhere.
+function doorTip(q) {
+  const w = wayDoor(q), at = s.rooms.find(r => r.id === (w?.room || q.id)), more = { for: q.id, room: at.id, f: at.f };
+  if (w?.msg) return w.at ? ['door', '🚪', w.msg, ['room', busyRoom(w.at, q)], { ...more, room: busyRoom(w.at, q), f: w.f, at: w.at }] : ['door', '🚪', w.msg, ['build', 'floor'], { ...more, f: w.f }];
+  return ['door', '🚪', at.f !== q.f ? 'Нужна дверь у лестницы' : (doorsOf(at).length ? 'Нужна ещё дверь: ' : 'Нужна дверь: ') + (classOf(at) ? className(classOf(at)) : ROOMS[at.type].name), ['walls', 'door'], more];
+}
+const busyRoom = ({ f, x, z, dx, dz }, q) => (roomAt(f, x, z) || roomAt(f, x + dx, z + dz) || q).id;
+const cutOff = () => advice().find(a => a.key === 'door' && furnished(s.rooms.find(q => q.id === a.for))); // a finished room without a way
 // What is wrong now and what to do, worst first: [{ key, icon, text, point, cls?, room? }].
 export function advice() {
   const r = [], add = (key, icon, text, point, more) => r.push({ key, icon, text, point, ...more });
-  for (const q of [...s.rooms].sort((a, b) => !!classOf(b) - !!classOf(a))) if (q.type !== 'stairs' && !linked(q)) add('door', '🚪', 'Нужна дверь: ' + (classOf(q) ? className(classOf(q)) : ROOMS[q.type].name), ['walls', 'door'], { room: q.id });
+  for (const q of [...s.rooms].sort((a, b) => !!classOf(b) - !!classOf(a))) if (q.type !== 'stairs' && !linked(q)) add(...doorTip(q));
   for (const c of s.classes) if (c.kids.length > seatsIn(home(c))) add('seats', '🪑', seatHint(c), ['items', ROOMS[home(c).type].seats[0]], { cls: c.id, room: c.room });
   if (s.classes.length) {
     const poorOnes = s.classes.filter(c => goodDay(c) < least(c)).sort((a, b) => goodDay(a) - goodDay(b)), c = poorOnes[0];
@@ -921,7 +1017,7 @@ export function advice() {
     // Teachers are missing only when nobody is free to give the third lesson; else the plan is the trouble.
     const stuck = poorOnes.some(c => goodDay(c) + c.plan.filter((p, i) => p?.k !== 'lesson' && s.teachers.some(t => canTeach(c, i, t).ok)).length < least(c));
     const few = stuck ? Math.max(1, want - can) : 0; // one for each class, and one to spare
-    const lessons = () => c && add('lessons', '📚', (goodDay(c) ? 'Мало уроков: ' : 'Нет уроков: ') + className(c), ['plan'], { cls: c.id });
+    const lessons = () => c && add('lessons', '📚', (goodDay(c) ? 'Мало уроков: ' : 'Нет уроков: ') + className(c), ['plan'], { cls: c.id, ...slotOf(freeing(c)) });
     const hire = () => { // never asks for the impossible
       const fit = s.cands.filter(t => s.classes.some(c => c.grade >= (SUBJ[t.subj].min || 0) && (!SUBJ[t.subj].room || c.grade < 5 || ready(SUBJ[t.subj].room)))).length, k = Math.min(few, fit);
       if (k) add('teachers', '🧑‍🏫', `Найми ещё ${k} ${many(k)}`, ['people']); else add('teachers', '🧑‍🏫', 'Завтра придут новые учителя', ['day']);
@@ -934,11 +1030,11 @@ export function advice() {
       else if (!count('canteen')) add('lunch', '🍽️', 'Нет обеда. Построй столовую', ['rooms', 'canteen']);
       else if (!count('dish') && !count('kitchen')) add('lunch', '🍽️', 'Нет обеда. Построй кухню', ['rooms', 'dish']);
       else if (ready('canteen') && (ready('dish') || ready('kitchen')) && !kitchen()) add('lunch', WORKERS[cook].icon, cook === 'cook' ? 'Нет обеда. Найми повара' : 'Нет обеда. Найми мойщика', ['people', cook]);
-      if (hungry) add('lunch', '🍽️', 'Поставь обед: ' + className(hungry), ['plan'], { cls: hungry.id });
+      if (hungry) add('lunch', '🍽️', 'Поставь обед: ' + className(hungry), ['plan'], { cls: hungry.id, ...slotOf(placeFor(hungry, { k: 'lunch' })) });
     }
   }
   if (s.litter.length > CLEAN && unlocked('cleaner') && !s.workers.some(w => w.role === 'cleaner')) add('litter', '🧹', 'Много мусора. Найми уборщика', ['people', 'cleaner']);
-  for (const q of s.rooms) if (tooTight(q)) add('tight', ROOMS[q.type].icon, TIGHT, ['room', q.id], { room: q.id }); else if (!furnished(q)) add('room', ROOMS[q.type].icon, 'Обставь: ' + ROOMS[q.type].name, ['items', Object.keys(ROOMS[q.type].need).find(t => have(q, t) < ROOMS[q.type].need[t])], { room: q.id });
+  for (const q of s.rooms) if (tooTight(q)) add('tight', ROOMS[q.type].icon, TIGHT, ['room', q.id], { room: q.id }); else if (!furnished(q)) add('room', ROOMS[q.type].icon, 'Поставь мебель: ' + ROOMS[q.type].name, ['items', Object.keys(ROOMS[q.type].need).find(t => have(q, t) < ROOMS[q.type].need[t])], { room: q.id });
   for (const c of s.classes) { const q = home(c); if (!have(q, 'window') && outerRoom(q)) add('window', '🪟', 'Повесь окно: ' + className(c), ['walls', 'window'], { cls: c.id, room: q.id }); }
   if (s.classes.length && unlocked('wc') && !count('wc')) add('wc', '🚽', 'Построй туалет', ['rooms', 'wc']);
   return r.map(floorFirst);
@@ -957,52 +1053,79 @@ function news() {
 function hintF() {
   if (s.toldF || s.day < 4 || !unlocked('fklass') || !s.classes.length) return null; s.toldF = 1; return count('fklass') ? null : { icon: ROOMS.fklass.icon, text: 'Можно построить нулевой класс', point: ['rooms', 'fklass'] };
 }
+const withPlan = (c, plan, fn, extra) => { const was = c.plan, T = s.teachers; c.plan = plan; if (extra) s.teachers = [...T, extra]; try { return fn(); } finally { c.plan = was; s.teachers = T; } };
+const joyOf = c => 48 + sum(mood(c).list.map(e => e.d)); // like the target of mood, without the ends of the scale
+// The best place in the plan for one more thing: an empty one, else rest, else one that is there twice. { i, to: the plan then } or null.
+// only(p): which places may be taken. extra: a teacher who is not hired yet.
+function placeFor(c, what, only = () => true, extra) {
+  const P = c.plan, plays = P.filter(p => p?.k === 'play').length, t = what.k === 'lesson' && (extra || teacherById(what.t)); let best = null;
+  P.forEach((p, i) => {
+    const twice = p?.k === 'lesson' && subjAt(c, i) && P.some((_, j) => j !== i && subjAt(c, j) === subjAt(c, i)), more = p?.k === 'play' && plays > 1 && !isF(c);
+    if (!only(p) || !(!p || p.k === 'free' && what.k !== 'free' || twice || what.k !== 'play' && more || what.k !== 'lesson' && p.k === 'lesson') || t && !canTeach(c, i, t).ok) return;
+    const to = P.map((q, j) => j === i ? what : q), v = (!p ? 200 : p.k === 'free' ? 100 : 0) + withPlan(c, to, () => joyOf(c) + learning(c), extra); if (!best || v > best.v) best = { v, i, to };
+  });
+  return best;
+}
+const slotOf = p => p ? { slot: p.i ?? p } : {};
+const freeing = c => { for (const ok of [p => !p, p => p?.k === 'free']) { const i = c.plan.findIndex(ok); if (i >= 0) return { i }; } return null; }; // the first place that waits for something
+const change = (c, i, name, text) => c.plan[i] ? `Поменяй место ${i + 1}: ${name}` : text;
 const canDo = p => unlocked('c:' + p[0]) && (!p[1] || unlocked(p[1]));
 // Everything that would make a class happier now: { d: points, icon, text, point, cls?, room? }.
 function happier(c) {
   const r = [], name = className(c), n = k => c.plan.filter(p => p?.k === k).length, tip = k => advice().find(a => a.key === k), add = (d, icon, text, point, more) => { if (d > 0 && canDo(point)) r.push({ d, icon, text, point, ...more }); };
-  const plan = { cls: c.id }, spare = c.plan.some(p => !p || p.k === 'free'), play = n('play'), games = sum(s.out.map(o => OUT[o.t].play ? 3 : 0));
-  if (!play) add((isF(c) ? 26 : 30) + Math.min(12, games), '🛝', 'Добавь игры: ' + name, ['plan'], plan); else if (isF(c) && play < 2) add(18, '🛝', 'Добавь ещё игры: ' + name, ['plan'], plan); else if (play < 2 && spare) add(12, '🛝', 'Добавь ещё игры: ' + name, ['plan'], plan);
+  const put = (d, icon, name, text, what, only) => { const p = placeFor(c, what, only); if (p) add(d, icon, change(c, p.i, name, text), ['plan'], { cls: c.id, slot: p.i, to: p.to }); };
+  const spare = c.plan.some(p => !p || p.k === 'free'), play = n('play'), games = sum(s.out.map(o => OUT[o.t].play ? 3 : 0));
+  const game = { k: 'play' }; if (!play) put((isF(c) ? 26 : 30) + Math.min(12, games), '🛝', 'Игры', 'Добавь игры: ' + name, game); else if (isF(c) && play < 2 || play < 2 && spare) put(isF(c) ? 18 : 12, '🛝', 'Игры', 'Добавь ещё игры: ' + name, game);
   const toy = Object.keys(OUT).find(k => OUT[k].play && OUT[k].cost <= s.money && canDo(['out', k]) && !outs(o => o.t === k)); if (play && games < 12 && toy) add(3, '🎠', 'Построй: ' + OUT[toy].name, ['out', toy]);
-  if (!n('lunch')) add(kitchen() ? 30 + FOOD[s.food].joy : 22, '🍽️', 'Добавь обед: ' + name, ['plan'], plan);
-  else if (!kitchen()) { const a = tip('lunch'); if (a) add(8 + FOOD[s.food].joy, a.icon, a.text, a.point, a.cls ? { cls: a.cls } : {}); else { const q = s.rooms.find(q => ['canteen', 'dish', 'kitchen'].includes(q.type) && !furnished(q)); if (q) add(8 + FOOD[s.food].joy, ROOMS[q.type].icon, 'Обставь: ' + ROOMS[q.type].name, ['items'], { room: q.id }); } }
-  else { const best = Object.keys(FOOD).sort((a, b) => FOOD[b].joy - FOOD[a].joy)[0]; add(FOOD[best].joy - FOOD[s.food].joy, FOOD[best].icon, 'Дай на обед: ' + FOOD[best].name, ['rooms', 'canteen'], { room: readyRooms('canteen')[0].id }); }
+  if (!n('lunch')) put(kitchen() ? 30 + FOOD[s.food].joy : 22, '🍽️', 'Обед', 'Добавь обед: ' + name, { k: 'lunch' });
+  else if (!kitchen()) { const a = tip('lunch'); if (a) add(8 + FOOD[s.food].joy, a.icon, a.text, a.point, a.cls ? { cls: a.cls } : {}); else { const q = s.rooms.find(q => ['canteen', 'dish', 'kitchen'].includes(q.type) && !furnished(q)); if (q) add(8 + FOOD[s.food].joy, ROOMS[q.type].icon, 'Поставь мебель: ' + ROOMS[q.type].name, ['items'], { room: q.id }); } }
+  else { const best = Object.keys(FOOD).sort((a, b) => FOOD[b].joy - FOOD[a].joy)[0]; add(FOOD[best].joy - FOOD[s.food].joy, FOOD[best].icon, 'Дай на обед: ' + FOOD[best].name, ['rooms', 'canteen'], { room: readyRooms('canteen')[0].id, learn: FOOD[best].smart - FOOD[s.food].smart }); }
   if (crowded(c)) add(8, '🪑', 'Тесно. Построй ещё столовую', ['rooms', 'canteen']);
-  let run = 0, max = 0; c.plan.forEach(p => { run = p?.k === 'lesson' ? run + 1 : 0; max = Math.max(max, run); }); if (planHint(c)) add(4, '🛝', 'Замени урок игрой: ' + name, ['plan'], plan); else if (max > 3) add(12, '😌', 'Поставь отдых между уроками', ['plan'], plan);
-  if (s.un.g2 && !ready('wc')) { const q = s.rooms.find(q => q.type === 'wc'); add(10, '🚽', q ? 'Обставь туалет' : 'Построй туалет', ['rooms', 'wc'], q ? { room: q.id } : {}); }
+  let run = 0, max = 0; c.plan.forEach(p => { run = p?.k === 'lesson' ? run + 1 : 0; max = Math.max(max, run); }); if (planHint(c)) put(4, '🛝', 'Игры', '', game, p => p?.k === 'lesson'); else if (max > 3) put(12, '😌', 'Отдых', '', { k: 'free' }, p => p?.k === 'lesson');
+  if (s.un.g2 && !ready('wc')) { const q = s.rooms.find(q => q.type === 'wc'); add(10, '🚽', q ? 'Поставь мебель в туалет' : 'Построй туалет', ['rooms', 'wc'], q ? { room: q.id } : {}); }
   const pretty = [...s.out, ...s.items, ...s.wall].filter(i => (ITEMS[i.t] || OUT[i.t]).decor).length, own = decorIn(c), q = home(c);
-  if (own < 3) add(6 - own * 2 + Math.max(0, Math.min(10, pretty + 3 - own) - pretty), '🖼️', 'Укрась класс ' + name, ['walls', 'poster']); else add(10 - pretty, '🌷', 'Укрась школу', ['walls', 'poster']);
+  if (own < 3) add(6 - own * 2 + Math.max(0, Math.min(10, pretty + 3 - own) - pretty), '🖼️', 'Укрась класс ' + name, ['walls', 'poster'], { room: q.id }); else add(10 - pretty, '🌷', 'Укрась школу', ['walls', 'poster']);
   if (!have(q, 'window') && outerRoom(q)) add(6, '🪟', 'Повесь окно: ' + name, ['walls', 'window'], { room: q.id });
-  if (s.litter.length > CLEAN) add(Math.min(25, s.litter.length * 1.5), '🧹', canHireWorker('cleaner') ? 'Много мусора. Найми уборщика' : 'Поставь ещё урну', canHireWorker('cleaner') ? ['people', 'cleaner'] : ['out', 'obin']);
+  if (s.litter.length > CLEAN) add(Math.min(25, s.litter.length * 1.5), '🧹', canHireWorker('cleaner') ? 'Много мусора. Найми уборщика' : 'Поставь ещё мусорку', canHireWorker('cleaner') ? ['people', 'cleaner'] : ['out', 'obin']);
   return r;
 }
-// Everything that would teach a class more: v is what its smartTarget would become.
+// Everything that would teach a class more. joy, learn: how much is added to its two targets; to: the plan then; extra: the teacher to hire.
 function smarter(c) {
-  const r = [], T = lessonsOf(c), old = smartTarget(c), subj = new Set(T.map(t => t.subj)), add = (v, icon, text, point, more) => { if (v > old && canDo(point)) r.push({ v, icon, text, point, ...more }); };
-  const twice = i => { const t = subjAt(c, i); return t && c.plan.filter((_, j) => subjAt(c, j) === t).length > 1; }, places = c.plan.map((p, i) => i).filter(i => (!c.plan[i] || c.plan[i].k === 'free') && !(isF(c) && T.length > 2) || twice(i));
-  const put = (t, i) => smartTarget(c, [...c.plan.map((p, j) => j !== i && p?.k === 'lesson' ? teacherById(p.t) : null).filter(Boolean), t]);
-  const fits = t => c.grade >= (SUBJ[t.subj].min || 0) && (!SUBJ[t.subj].room || c.grade < 5 || ready(SUBJ[t.subj].room)), fresh = l => l.filter(t => !subj.has(t.subj) && fits(t)).sort((a, b) => b.skill - a.skill);
-  const have = fresh(s.teachers).find(t => places.some(i => canTeach(c, i, t).ok)); if (have) add(put(have, places.find(i => canTeach(c, i, have).ok)), SUBJ[have.subj].icon, 'Добавь урок: ' + SUBJ[have.subj].name, ['plan'], { cls: c.id });
-  else if (places.length) { const t = fresh(s.cands)[0]; if (t) add(put(t, places[0]), SUBJ[t.subj].icon, 'Найми учителя: ' + SUBJ[t.subj].name, ['people']); }
-  if (kitchen() && c.plan.some(p => p?.k === 'lunch')) { const best = Object.keys(FOOD).sort((a, b) => FOOD[b].smart - FOOD[a].smart)[0]; add(old + FOOD[best].smart - FOOD[s.food].smart, FOOD[best].icon, 'Дай на обед: ' + FOOD[best].name, ['rooms', 'canteen'], { room: readyRooms('canteen')[0].id }); }
-  if (T.length && !ready('rektor')) { const q = s.rooms.find(q => q.type === 'rektor'); add(old + 5, '👔', q ? 'Обставь кабинет директора' : 'Построй кабинет директора', ['rooms', 'rektor'], q ? { room: q.id } : {}); } else if (T.length && canHireWorker('rektor')) add(old + 5, '👔', 'Найми директора', ['people', 'rektor']);
-  if (T.length) for (const { d, ...e } of happier(c)) add(old + (isF(c) && /игры/.test(e.text) ? 8 : 0) + Math.min(d, 100 - mood(c).target) * .3, e.icon, e.text, e.point, { cls: e.cls, room: e.room });
-  return r;
+  const r = [], T = lessonsOf(c), subj = new Set(T.map(t => t.subj)), add = (icon, text, point, more) => { if (canDo(point)) r.push({ icon, text, point, ...more }); };
+  const fits = t => !subj.has(t.subj) && c.grade >= (SUBJ[t.subj].min || 0) && (!SUBJ[t.subj].room || c.grade < 5 || ready(SUBJ[t.subj].room)), full = isF(c) && T.length > 2;
+  for (const t of full ? [] : s.teachers.filter(fits)) { const p = placeFor(c, { k: 'lesson', t: t.id }), n = SUBJ[t.subj].name; if (p) add(SUBJ[t.subj].icon, change(c, p.i, n, 'Добавь урок: ' + n), ['plan'], { cls: c.id, slot: p.i, to: p.to }); }
+  if (!r.length && !full) for (const t of s.cands.filter(fits)) { const p = placeFor(c, { k: 'lesson', t: t.id }, undefined, t); if (p) add(SUBJ[t.subj].icon, 'Найми учителя: ' + SUBJ[t.subj].name, ['people'], { to: p.to, extra: t }); }
+  if (kitchen() && c.plan.some(p => p?.k === 'lunch')) { const best = Object.keys(FOOD).sort((a, b) => FOOD[b].smart - FOOD[a].smart)[0]; if (best !== s.food) add(FOOD[best].icon, 'Дай на обед: ' + FOOD[best].name, ['rooms', 'canteen'], { room: readyRooms('canteen')[0].id, learn: FOOD[best].smart - FOOD[s.food].smart, joy: FOOD[best].joy - FOOD[s.food].joy }); }
+  if (!ready('rektor')) { const q = s.rooms.find(q => q.type === 'rektor'); add('👔', q ? 'Поставь мебель в кабинет директора' : 'Построй кабинет директора', ['rooms', 'rektor'], { learn: 5, ...(q ? { room: q.id } : {}) }); } else if (canHireWorker('rektor')) add('👔', 'Найми директора', ['people', 'rektor'], { learn: 5 });
+  return [...r, ...happier(c)];
 }
-// The way to one more star: { of: class id, kind: 'smart' | 'happy', star: 4, icon, text, point?, cls?, room?, soon? }, or null when all have five.
-// soon: nothing is missing, the star comes by itself in a day or two.
+// The days to come as endDay() counts them: { days: till `want` is reached (99: never so), end: what it is after two days }.
+function ahead(c, kind, want, joy = 0, learn = 0) {
+  const J = Math.max(0, Math.min(100, joyOf(c) + joy)), L = learning(c) + learn; let h = c.happy, v = c.smart, days = 99, end = 0;
+  for (let i = 1; i < 10; i++) { h += (J - h) * PACE; v += (Math.max(0, Math.min(100, L + h * .3)) - v) * PACE; const is = kind === 'smart' ? v : h; if (i === 2) end = is; if (is >= want) days = Math.min(days, i); }
+  return { days, end };
+}
+const effort = e => e.point[0] === 'plan' || e.learn !== undefined && e.point[1] === 'canteen' ? 0 : e.point[0] === 'people' ? 1 : e.point[0] === 'rooms' && !e.room ? s.money < 400 ? 9 : 3 : 2;
+// What brings a class its next star, by the very sums of the evening: { of, kind, star, icon, text, ... , days }, soon when it comes by itself, or null.
+function way(c, kind) {
+  const n = kind === 'smart' ? stars(c) : happyStars(c), want = (n - .5) * 25, base = { of: c.id, kind, star: n + 1 }, now = ahead(c, kind, want); if (n > 4) return null;
+  if (now.days <= 2) return { ...base, icon: '⭐', text: 'Скоро новая звезда! Так держать', soon: true, days: now.days };
+  const best = (kind === 'smart' ? smarter(c) : happier(c)).map(e => ({ e, k: effort(e), ...(e.to ? withPlan(c, e.to, () => ahead(c, kind, want), e.extra) : ahead(c, kind, want, e.joy ?? e.d ?? 0, e.learn || 0)) }))
+    .filter(e => e.days < now.days || e.end > now.end + .1).sort((a, b) => (a.k > 8) - (b.k > 8) || a.days - b.days || (a.days < 99 ? a.k - b.k : 0) || b.end - a.end)[0];
+  if (best) { const { d, to, extra, joy, learn, ...e } = best.e; for (const q of ['cls', 'room']) if (!e[q]) delete e[q]; return floorFirst({ ...base, ...e, days: best.days }); }
+  return now.days < 99 ? { ...base, icon: '⭐', text: 'Так держать! Звезда близко', soon: true, days: now.days } : null;
+}
+// The way to one more star: { of: class id, kind: 'smart' | 'happy', star: 4, icon, text, days, point?, cls?, room?, f?, slot?, soon? }, or null when all have five.
+// soon: nothing is missing, the star comes by itself. slot: which place of the plan (from 0). days: how long it takes when this is done, 99: one more thing will be needed.
+// A finished room nobody can walk to comes before everything: { key: 'door', icon, text, point, room, f }.
 export function nextStep() {
+  const shut = s.rooms.some(q => !linked(q)) && cutOff(); if (shut) return shut;
   const all = s.classes.flatMap(c => [{ c, kind: 'smart', is: c.smart, n: stars(c) }, { c, kind: 'happy', is: c.happy, n: happyStars(c) }]).filter(e => e.n < 5).sort((a, b) => a.n - b.n || (a.kind === 'happy') - (b.kind === 'happy') || b.is - a.is);
-  let late = null;
-  for (const { c, kind, is, n } of all) {
-    const want = (n - .5) * 25, k = kind === 'smart' ? .4 : .6, days = to => { let v = is, i = 0; while (v < want && i++ < 9) v += (to - v) * k; return v >= want ? i : 99; };
-    const to = kind === 'smart' ? smartTarget(c) : mood(c).target, base = { of: c.id, kind, star: n + 1 }, wait = days(to);
-    if (wait <= 2) return { ...base, icon: '⭐', text: 'Скоро новая звезда! Так держать', soon: true };
-    const list = (kind === 'smart' ? smarter(c) : happier(c).map(({ d, ...e }) => ({ v: Math.min(100, to + d), ...e }))).map(e => ({ ...e, days: days(e.v) })).sort((a, b) => a.days - b.days || b.v - a.v);
-    if (list.length) { const { v, days: _, ...e } = list[0]; for (const q of ['cls', 'room']) if (!e[q]) delete e[q]; return floorFirst({ ...base, ...e }); }
-    if (wait < 99) late ||= { ...base, icon: '⭐', text: 'Так держать! Звезда близко', soon: true };
-  }
-  return late;
+  let late = null; for (const { c, kind } of all) { const w = way(c, kind); if (w && (!w.soon || w.days <= 2)) return w; late ||= w; } return late;
+}
+// The same for the learning of one class, with msg for the board. Without c: of the class nearest to five stars.
+export function smartHint(c = [...s.classes].sort((a, b) => b.smart - a.smart)[0]) {
+  if (!c || stars(c) > 4) return null; const w = way(c, 'smart') || { of: c.id, kind: 'smart', star: stars(c) + 1, icon: '🧑‍🏫', text: 'Завтра придут новые учителя', soon: true, days: 99 }; return { msg: w.text, ...w };
 }
 
 export function litterChance() {
@@ -1037,9 +1160,9 @@ export function planReady(c) {
 // What the morning asks about before the day begins, or null. The child may begin all the same.
 export function dayCheck() {
   if (!s.classes.length) return floorFirst({ key: 'class', icon: '🏫', text: 'Нет ни одного класса', point: ['rooms', 'class'] });
-  const f = s.floors.findIndex((_, f) => cells(f) && !wallsDone(f)); if (f >= 0) return { key: 'walls', icon: '🏫', text: 'Подними все стены', point: ['build', 'wall'], f };
-  const all = advice(), door = all.find(a => a.key === 'door' && s.classes.some(c => c.room === a.room)); if (door) return door;
-  const c = s.classes.find(c => !planReady(c).ok); if (!c) return null;
+  const f = s.floors.findIndex((_, f) => cells(f) && !wallsDone(f)); if (f >= 0) return { key: 'walls', icon: '🏫', text: 'Подними все стены', point: ['build', 'wall'], f, at: wallGap(f) };
+  const all = advice(), door = all.find(a => a.key === 'door' && s.classes.some(c => c.room === a.for)); if (door) return door;
+  const c = s.classes.find(c => !planReady(c).ok); if (!c) return cutOff() || null;
   return all.find(a => /lessons|teachers/.test(a.key) && a.point[0] !== 'day') || { key: 'plan', icon: '📅', text: planReady(c).msg + ': ' + className(c), point: ['plan'], cls: c.id };
 }
 // Windows in the walls of a class. Where no class touches an outer wall, any window will do.
@@ -1047,11 +1170,11 @@ export function classWindows() {
   const all = s.wall.filter(w => w.t === 'window'), own = all.filter(w => isHome(roomAt(w.f, w.x, w.z))).length; if (own > 1) return own;
   return sum(s.rooms.filter(isHome).flatMap(r => Object.keys(r.cells).map(k => { const [x, z] = split(k); return DIRS.filter(([dx, dz]) => !isFloor(r.f, x + dx, z + dz)).length; }))) < 2 ? all.length : own;
 }
-const self = { planReady, classWindows, cells, wallsDone, count, ready, outs, avgMark, kids, stars, avgStars, avgHappyStars, advice, linked, decorIn };
+const self = { smartHint, planReady, classWindows, cells, wallsDone, count, ready, outs, avgMark, kids, stars, avgStars, avgHappyStars, advice, linked, decorIn };
 export const task = () => TASKS[s.task];
 export function progress() { const t = task(); if (!t) return null; const [a, b] = t.check(s, self); return { a: Math.min(a, b), b, done: a >= b }; }
 export function claim() {
-  if (!progress()?.done) return 0; const pay = task().pay, known = taking(); s.money += pay; s.task++;
+  if (!progress()?.done) return 0; const pay = task().pay, known = taking(); s.money += pay; s.task++; clearUndo();
   while (task()?.skip?.(s)) { task().unlock.forEach(k => s.un[k] = 1); s.task++; }
   task()?.unlock.forEach(k => s.un[k] = 1); task()?.start?.(s); s.at = task()?.text; enough(); siblings(known); enoughKids(); return pay;
 }

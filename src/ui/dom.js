@@ -3,6 +3,7 @@ const full = 'fill="currentColor"', STAR = 'M12 3.500l2.600 5.400 5.900.800-4.30
 const star = c => `<svg class="ic star ${c}" viewBox="0 0 24 24"><path d="${STAR}"/></svg>`, go = [0, 1, 2].map(i => `M${2 + i * 7} 7.500l5 4.500-5 4.500z`);
 const floorPic = (one, two) => `<svg class="ic wide" viewBox="0 0 48 32"><rect x="2" y="4" width="${two ? 21 : 26}" height="24" rx="5" fill="#dcb27a"/>${one}</svg>`, dots = c => `<rect x="${c ? 30 : 28}" y="5" width="16" height="22" rx="5" fill="none" stroke="var(--${c ? 'no' : 'yes'})" stroke-width="3" stroke-dasharray="5 4"/>`;
 export const icon = {
+  moon: '<svg class="ic sun" viewBox="0 0 24 24"><path d="M20 14.500A8.600 8.600 0 1 1 10 3.600a7 7 0 0 0 10 10.900z" fill="var(--sun)" stroke="var(--sun)" stroke-width="2" stroke-linejoin="round"/></svg>',
   sun: '<svg class="ic sun" viewBox="0 0 24 24"><g stroke="var(--sun)" stroke-width="3" stroke-linecap="round"><path d="M12 1.800v2.400M12 19.800v2.400M1.800 12h2.400M19.800 12h2.400M4.800 4.800l1.700 1.700M17.500 17.500l1.700 1.700M4.800 19.200l1.700-1.700M17.500 6.500l1.700-1.700"/></g><circle cx="12" cy="12" r="5.800" fill="var(--sun)"/></svg>',
   coin: '<i class="coin"></i>', star: star(''), nostar: star('no'),
   sound: line(p('M4 9.500v5h3.500L12 18V6L7.500 9.500z', full) + p('M16 9.500a4 4 0 0 1 0 5M18.700 7a8 8 0 0 1 0 10')), mute: line(p('M4 9.500v5h3.500L12 18V6L7.500 9.500z', full) + p('M16.500 9.500l4.500 5M21 9.500l-4.500 5')),

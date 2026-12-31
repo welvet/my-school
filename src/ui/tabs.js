@@ -1,6 +1,7 @@
 // What stands on which shelf. No page needed, so it is tested in test/tabs.test.js and test/go.test.js. A thing: [tool, key, how many are there, how many are needed].
 import { ROOMS, ITEMS, OUT } from '../data.js';
 import * as L from '../logic.js';
+import { noDoor } from './go.js';
 // The yard by kinds, each fits on one page. A new thing without a kind goes to the games, the roads or the garden.
 export const YARD = [['Игры', 'swing', 'sandbox swing slide carousel trampoline hopscotch bigchess'], ['Спорт', 'basket', 'stadium rink climb balls basket goal'], ['Сад', 'tree', 'tree flowers vegbed pond fountain seat obin'],
   ['Звери', 'dog', 'dog hedgehog beehotel birdbath moose'], ['Праздник', 'icecream', 'picnic icecream maypole flagpole snowlantern gnome'], ['Дороги', 'busstop', 'path busstop truck cars bikerack postbox']];
@@ -9,7 +10,7 @@ export const SHELF = { build: [['floor', 'floor'], ['wall', 'wall'], ['door', 'd
 // The shelf of a room by tabs: { key: [things] }. Without a room only what fits everywhere. A thing is on one tab, only the door is on two.
 export function roomTabs(r) {
   const need = r ? L.needs(r) : {}, wall = k => ITEMS[k].place === 'wall', tool = k => wall(k) ? 'hang' : 'item', fits = k => !need[k] && (k === 'door' || L.unlocked(k)) && (!ITEMS[k].rooms || r && ITEMS[k].rooms.includes(r.type)), all = Object.keys(ITEMS).filter(fits), own = k => r && ITEMS[k].rooms?.length < 2 ? 1 : 0;
-  return { ...(r ? { need: [['hang', 'door', Math.min(1, L.doorsOf(r).length), 1], ...Object.entries(need).map(([k, n]) => [tool(k), k, L.have(r, k), n])] } : {}),
+  return { ...(r ? { need: [['hang', 'door', ...(noDoor(r) ? [L.doorsOf(r).length, L.doorsOf(r).length + 1] : [1, 1])], ...Object.entries(need).map(([k, n]) => [tool(k), k, L.have(r, k), n])] } : {}),
     items: all.filter(k => !wall(k)).sort((a, b) => own(b) - own(a)).map(k => ['item', k]), walls: all.filter(wall).sort((a, b) => (b === 'window') - (a === 'window')).map(k => ['hang', k]), ...(r?.type === 'canteen' ? { food: [] } : {}) };
 }
 export function tabOf(tabs, key, room) {

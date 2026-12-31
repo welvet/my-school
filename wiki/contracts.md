@@ -294,3 +294,28 @@ Ids everywhere (class, room, child), never objects. Every refusal is `{ ok: fals
 - `s.classes`, `kidTabs()` and the evening rows are always in the order FA, 1A, 1B, 2A.
 - Evening of an F class with one game: «Дети играли» (good) and «Хотят ещё поиграть» (a minus). The sum is as before.
 <!-- rules -->
+
+## version 9: after the second playtest (rules)
+- `L.smartHint(c?)`: null (five stars, no class) or `{ msg, text, icon, of, kind, star, days, point?, cls?, room?, f?, slot?, soon? }`. Without c: the class nearest to five stars. `days`: evenings till the star when this is done, 99 when one more thing will be needed. `nextStep()` has the same fields.
+- The task «5 звёзд за учёбу» wants one class with five stars. A class goes 60 % of the way to its target each day (was 40 %).
+- `slot` (from 0) in advice, nextStep and smartHint: the place of the plan to fill or change. Full plan: «Поменяй место 6: Рисование».
+- `f` in advice, nextStep, dayCheck, smartHint: the storey to open; missing for plan, people, day, and where any storey will do. All plans of building carry `f`.
+- `at: { f, x, z, dx, dz }` in a refusal «Сначала подними все стены» and in dayCheck `walls`: a missing piece of wall. `L.wallGap(f)` gives the same or null.
+- `L.setPlan(c, i, p)`: the way for the child to change the plan, an undo step. `L.fire(id)` gives `{ ok, msg }` and is an undo step too: undo brings the person back with all lessons.
+- The undo list begins anew after an evening and after `claim()`. `undoMsg()` is «Дальше нельзя» when it is empty.
+- A window that hangs stays when floor comes behind it (an inner wall may have a window); new ones only go on outer walls. What really loses its wall: `lost: [names]`, `lostMsg` in floorPlan, roomPlan, fitPlan, sidesPlan («Уберу: окно», the coins counted in `cost`) and in the answer of the building («Убрано: окно»).
+- No two adults of one school have one name. Skin and hair colour are free for every name; only the hair style goes with the name.
+- Money: 35 coins a child. A day that would bring less than 200 gets three quarters of what is missing, never less than `DAY_MIN` = 100.
+<!-- rules -->
+
+- `movePlan` / `moveThing`: the old place of the thing in the hand is always good and changes nothing (no undo step), also for a window in an inner wall; elsewhere the usual rules. `wallThingPlan` has a last argument `own`, the thing itself while it is moved.
+<!-- rules -->
+
+- `L.wayDoor(room)`: null when one can walk there or the school has no entrance; `{ x, z }` for the next door towards the way (the first, when it takes several); `{ msg, at? }` when no door can: `at { f, x, z, dx, dz }` is the wall whose place is taken by a thing.
+- advice (key `door`) says «Нужна ещё дверь: Класс», or that msg with point ['room', id] and `at`, or ['build', 'floor'] for «Нужен коридор…». A finished room without a way comes first in `nextStep()` (then it has key `door` and no of, kind, star) and in `dayCheck()` after the plan.
+- Upstairs a floor or a room behind the stairs, where no door could lead, is refused.
+<!-- rules -->
+
+- `wayDoor(room)` also looks at the other storeys: `{ x, z, f, room }`, room: whose wall gets the door, on storey f (it may be on a storey below, by the stairs). Without a door: `{ msg, f, at? }`, f: the storey where something is to be done. Advice of key `door`, nextStep and dayCheck carry that room and f, and `for`: the room nobody can walk to. Text then: «Нужна дверь у лестницы».
+- New stairs need a way from the entrance to the cell in front, else «Сначала сделай сюда дверь». Such a place counts in roomFits/needFloor: floor is not what is missing.
+<!-- rules -->

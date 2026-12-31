@@ -13,7 +13,7 @@ import { touch, jump, T as TOUCH, createBits } from './world/touch.js'; import {
 import { createSky } from './world/sky.js';
 import { guests } from './world/guests.js';
 import { emojiMat } from './world/signs.js';
-import { createBoards } from './world/chalk.js'; import { createHand } from './world/hand.js'; import { onWall, TURN } from './world/hang.js';
+import { createBoards } from './world/chalk.js'; import { createHand } from './world/hand.js'; import { onWall, TURN, inside, low as sliced } from './world/hang.js';
 
 const PITCH = 52 * Math.PI / 180, MIN = 13, MAX = 74, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 export function createWorld(canvas) {
@@ -60,7 +60,7 @@ export function createWorld(canvas) {
   // the wall thing whose picture is under the mouse; the one nearest to the child wins
   function hungAt(px, py, f) {
     let best = null; for (const w of L.s.wall) if (w.f === f && !(best && best.z > w.z)) {
-      const inner = L.isFloor(f, w.x + w.dx, w.z + w.dz), low = w.t === 'window' && w.dz >= 0, m = onWall(w, f * FH, inner, inner ? IN : FRONT), g = model(w.t); if (!g.boundingBox) g.computeBoundingBox(); const { min: a, max: b } = g.boundingBox, q = [1e9, -1e9, 1e9, -1e9];
+      const inner = inside(w), low = sliced(w), m = onWall(w, f * FH, inner, inner ? IN : FRONT), g = model(w.t); if (!g.boundingBox) g.computeBoundingBox(); const { min: a, max: b } = g.boundingBox, q = [1e9, -1e9, 1e9, -1e9];
       for (const X of [a.x, b.x]) for (const Y of low ? [w.dz ? .4 : .7, w.dz ? .65 : 1] : [a.y, b.y]) for (const Z of [a.z, b.z]) { const p = V.set(X, Y, Z).applyMatrix4(m), s = project(p.x, p.y, p.z); q[0] = Math.min(q[0], s.px); q[1] = Math.max(q[1], s.px); q[2] = Math.min(q[2], s.py); q[3] = Math.max(q[3], s.py); }
       if (px > q[0] - 3 && px < q[1] + 3 && py > q[2] - 3 && py < q[3] + 3) best = w;
     } return best;
@@ -142,6 +142,8 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
   // the thing in the hand, if it changes the wall behind it
   const against = ({ key: t, plan: p, f = 0 }) => { const D = ITEMS[t]; return !D || p.e || p.x == null || !(D.place === 'wall' ? p.dx != null : D.hang) ? '' : JSON.stringify({ id: 'held', t, f, x: p.x, z: p.z, bad: !p.ok, ...D.place === 'wall' ? { dx: p.dx, dz: p.dz } : { rot: p.rot || 0 } }); };
   function ghost(g) {
+    // where no wall can take it, a wall thing is shown red at its old place and does not vanish from the hand
+    if (g?.tool === 'move' && g.plan && !g.plan.ok && g.plan.dx == null) { const w = L.s.wall.find(q => q.id === g.id && q.f === (g.f || 0)); if (w) g = { ...g, plan: { ...g.plan, x: w.x, z: w.z, dx: w.dx, dz: w.dz } }; }
     const sig = g && g.plan ? JSON.stringify([g, last.x, last.z, L.version]) : ''; gridOn = !!g && ['floor', 'room', 'shrink', 'out', 'item', 'wall', 'move'].includes(g.tool) && (g.f || 0) === 0; liftNow = g?.tool === 'move' ? g.id ?? g.plan?.id ?? null : null; if (sig === handSig) return; handSig = sig; openNow = sig ? between(g) : ''; heldNow = sig ? against(g) : '';
     hand.show(sig ? g : null, last);
   }
@@ -166,7 +168,7 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
   /* ---------- a frame ---------- */
   const out = {
     get view() { return view; },
-    setView(v) { const was = view; view = v; building.setView(v); handSig = ''; ghost(null); if (was === v || !L.s) return;
+    setView(v) { const was = view; view = v; building.setView(v); handSig = null; ghost(null); if (was === v || !L.s) return;
       if (v === 'out') { back = { x: goal.x, z: goal.z, d: goal.d }; fit(); back.fit = { x: goal.x, z: goal.z, d: goal.d }; } // the whole school, then back to where the child was
       else if (was === 'out' && back) { if (Math.abs(goal.x - back.fit.x) + Math.abs(goal.z - back.fit.z) + Math.abs(goal.d - back.fit.d) < 1) { goal.x = back.x; goal.z = back.z; goal.d = back.d; } back = null; } },
     render(dt, sim) {
