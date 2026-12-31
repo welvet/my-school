@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GX, GZ, isFloor, thingAt, s } from '../logic.js';
 import { height, water } from '../ground.js';
+import { createNeighbours } from './neighbours.js';
 import { model, parts, motion, pose, townsfolk, MAT } from './art.js';
 import { Batch, solid, at, shade, col, outMat, landMat, snow, time } from './mesh.js';
 import { C, LOOK, calm } from './look.js';
@@ -10,6 +11,7 @@ import { soft } from './art.js';
 import { PLACES, SIDE, stream, inStream } from './street.js';
 const rnd = (seed => () => (seed = seed * 16807 % 2147483647) / 2147483647)(4242), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const noise = (x, z) => .5 + .25 * Math.sin(x * .31 + z * .17) + .25 * Math.sin(x * .13 - z * .37 + 2);
+const blend = (a, c, k) => col(a).clone().lerp(col(c), k);
 const X0 = -58, X1 = 102, Z0 = -58, Z1 = 66, ASPHALT = C.asphalt, PAVE = C.pavement, GRAVEL = C.path, KERB = C.birch, LINE = C.line, WHITE = C.white;
 const GRASS = LOOK.grass.map(col), LAWN = LOOK.lawn.map(col), SOIL = col(C.soil), mixed = new THREE.Color();
 // Where the grass is left to grow: above 0 it is wilder, darker, full of tufts and flowers. The same sum runs in the shader of the land.
@@ -68,6 +70,11 @@ export function createPlace(scene) {
   for (let i = 0; i < 6; i++) mark(20.5 + i * .72, 34.5, .42, 4.5, .014);
   const sx = (SIDE.x0 + SIDE.x1) / 2, sw = SIDE.x1 - SIDE.x0; // the side road, its own pavement, a square before the station
   strip([[sx, 32.05], [sx, SIDE.z0]], sw, ASPHALT, .05, KERB, true); strip([[sx + 1, -11.2], [26, -11.2]], 2.9, GRAVEL, .045, shade(GRAVEL, .88)); for (let z = 26; z > -8; z -= 3) mark(sx, z + .7, .15, 1.4, .05 + lay(sx, z + .7)); for (let i = 0; i < 4; i++) mark(SIDE.x0 + .48 + i * .85, 29, .46, 1.3, .06);
+  strip([[SIDE.x1 + 1.4, 18.6], [76, 18.6]], 1.3, GRAVEL, .05); // a lane between the houses
+  // the asphalt is not new: paler where the wheels go, mended here and there, sand along the kerb
+  const spot = (x, z, rx, rz, c, y) => { const n = flat.n, k = col(c), q = Math.abs(x * 7.3) % 6; flat.vert(x, y, z, 0, 1, 0, k); for (let i = 0; i < 16; i++) { const a = i / 8 * Math.PI, r = 1 + .13 * Math.sin(a * 3 + q) + .08 * Math.sin(a * 5 + q * 2); flat.vert(x + Math.cos(a) * rx * r, y, z + Math.sin(a) * rz * r, 0, 1, 0, k); flat.idx.push(n, n + 1 + (i + 1) % 16, n + 1 + i); } };
+  for (let x = X0 + 2, i = 0; x < X1; x += 3.1, i++) { const h = Math.abs(Math.sin(i * 12.9) * 437.5) % 1, side = i % 2 ? 32.12 : 36.9; if (x < SIDE.x0 - 2.5 || x > SIDE.x1 + 2.5 || i % 2 === 0) spot(x + h * 2, side, .9 + h * .9, .16 + h * .12, blend(ASPHALT, C.sand, .32), .0125); if (i % 3 === 0) spot(x + h, 33 + h * 3, .6 + h * .5, .4 + h * .2, shade(ASPHALT, i % 2 ? .93 : 1.06), .0115); }
+  for (const x of [13.8, 30.6]) b.geo(keep('road:skola', () => model('road:skola').clone().scale(1, .12, 1.25)), at(x, .014, x < 20 ? 33.3 : 35.75)); // the word before the crossing, for whoever drives towards it
   strip([[SIDE.x1 + 1, 30], [SIDE.x1 + 1, -4]], 1.1, PAVE, .05); for (const l of [[[-40, -1.6], [-6.1, -1.6]], [[-3, -1.6], [45.8, -1.75]]]) strip(l, 1.25, ASPHALT, .035, KERB); // the cycle path behind the school
   strip([[-8.4, 30], [-8.3, 20], [-8.6, 15.4], [-16, 15.2], [-16, 14]], 1.1, GRAVEL); strip([[-8.5, 16], [-8.2, 4], [-7.6, -1.4]], 1.1, GRAVEL); strip([[-22, 15.2], [-32, 14.6], [-32, 13]], 1.1, GRAVEL); strip([[-16, 15.2], [-22, 15.2]], 1.1, GRAVEL);
   rect(X0, -19.4, X1, -16.4, .015, shade(C.rock, .95)); for (let x = X0; x < X1; x += .9) pad(b, .38, .08, 2.1, x + .17, .005, -17.9, C.woodDark, { r: .03, R: .06, n: 1, nR: 1 }); for (const z of [-18.45, -17.3]) for (let x = X0; x < X1; x += 20) bar(b, [x, .13, z], [Math.min(X1, x + 20), .13, z], .06, C.metal, 6);
@@ -93,7 +100,8 @@ export function createPlace(scene) {
     if (parts(key).length) { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; g.userData.key = key; for (const q of parts(key)) { const m = new THREE.Mesh(q.geometry, MAT); m.castShadow = true; m.userData.p = q; g.add(m); } scene.add(g); alive.push(g); }
     if (!/villa/.test(key)) continue; const l = Math.cos(rot), t = Math.sin(rot), put2 = (k, u, v, r = 0, s = 1) => { const a = x + u * l + v * t, e = z - u * t + v * l; put(k, a, e, rot + r, s); keep_(a - .6, e - .6, a + .6, e + .6); }, i = nCar;
     const front = d / 2 + .15; for (let u = -w / 2 + .5; u < w / 2; u++) if (Math.abs(u) > .8 && !(u > w / 2 - 2.2)) put2('hedge', u, front); // hedge with a gate, and a place for the car
-    { const u = w / 2 - .9, a = x + u * l + (d / 2 - 1.6) * t, e = z - u * t + (d / 2 - 1.6) * l, a2 = x + u * l + (d / 2 + 1) * t, e2 = z - u * t + (d / 2 + 1) * l; if (z > -20) { strip([[a, e], [a2, e2]], 1.5, GRAVEL, .1); auto(a, e, rot + (i % 3 ? 0 : Math.PI)); } }
+    { const u = w / 2 - .9, a = x + u * l + (d / 2 - 1.6) * t, e = z - u * t + (d / 2 - 1.6) * l, to = z > 40 ? z - 39.1 : t < -.9 ? x - 51.6 : z > 20 ? 30.2 - z : x > 60 ? z > 5 ? 18.4 - z : 5 : Math.abs(z) - 2.36, a2 = x + u * l + to * t, e2 = z - u * t + to * l; if (z > -20) { strip(x > 60 && Math.abs(z) < 5 ? [[a, e], [a2, e2], [63, e2 + .5], [63, 18.4]] : [[a, e], [a2, e2]], 1.4, GRAVEL, .085, null, true); // as far as the road it belongs to
+ auto(a, e, rot + (i % 3 ? 0 : Math.PI)); } }
     put2('mailboxes', .2 - w / 2 + 1, d / 2 + .62, 0, .8); const back = z > 40 ? -1 : garden ? -1 : 0; if (!back) continue;
     // behind the house: apple trees, a shed, and whatever this family likes
     const gz = -d / 2 - .8; put2('appletree', -w / 2 + 1.1, gz + .3, i, .9); if (z > 40) { put2('appletree', w / 2 - 1, gz - 2.2, i * 2, 1); put2(i % 2 ? 'trampoline' : 'shed', -.6, gz - 1.6, Math.PI); for (let u = -w / 2 + .5; u < w / 2; u++) put2('hedge', u, gz - 4.4); for (const q of [-1, 1]) for (let v = -4; v < 0; v++) put2('hedge', q * w / 2, gz + v, Math.PI / 2); put2('bicycle', 1.6, gz - .6, 1.2); } else if (i % 2) put2('shed', w / 2 - 1.3, gz + .4); else put2('trampoline', w / 2 - 1.3, gz + .2);
@@ -108,7 +116,7 @@ export function createPlace(scene) {
   const ok = (x, z, d) => !(x > -1.4 && x < GX + 1.4 && z > -1.4 && z < 31) && !(z > 28.6 && z < 40.6) && !(z > -20.8 && z < -15.4) && !(inStream(z) && Math.abs(x - stream(z)) < 1 + d) && far(x, z, d);
   const scatter = (n, x0, z0, x1, z1, keys, d, k0 = .8, k1 = 1.35) => { for (let i = 0; i < n; i++) { const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (!ok(x, z, d)) continue; keep_(x - .3, z - .3, x + .3, z + .3); const key = keys[Math.floor(rnd() * keys.length)], k = k0 + rnd() * (k1 - k0); put(key, x, z, rnd() * 6.28, k, null, height(x, z) - .06 * k); } };
   // rocks smoothed by the ice, half sunk in the grass, as everywhere in Täby
-  for (const [x, z, k] of [[-9.5, 4.5, 1.1], [-7.4, 9, .7], [-24, 17.5, 1.7], [-22.6, 18.6, 1], [52, -13, 1.2], [63, 6, 1.6], [64.4, 7.2, .9], [20, -24, 2.4], [22.6, -23, 1.5], [36, -25, 2.8], [39, -24, 1.6], [2, -24, 2], [-20, -26, 2.6], [-1, 47.5, 1.3], [10.5, 53, 1.8], [30.6, 52, 1.6], [51.4, 52, 1.9], [8.9, -13.6, .8]]) { put('rock', x, z, x, k, null, height(x, z) - .16 * k); keep_(x - k, z - k * .7, x + k, z + k * .7); }
+  for (const [x, z, k] of [[-9.5, 4.5, 1.1], [-7.4, 9, .7], [-24, 17.5, 1.7], [-22.6, 18.6, 1], [52, -13, 1.2], [77, 6, 1.6], [78.4, 7.2, .9], [20, -24, 2.4], [22.6, -23, 1.5], [36, -25, 2.8], [39, -24, 1.6], [2, -24, 2], [-20, -26, 2.6], [-1, 47.5, 1.3], [10.5, 53, 1.8], [30.6, 52, 1.6], [51.4, 52, 1.9], [8.9, -13.6, .8]]) { put('rock', x, z, x, k, null, height(x, z) - .16 * k); keep_(x - k, z - k * .7, x + k, z + k * .7); }
   scatter(330, X0, -56, X1, -21, ['pine', 'pine', 'pine', 'birch', 'rock'], 1, 1, 1.7); scatter(110, X0, -15, X1, -2, ['birch', 'pine', 'birch'], .8, .7, 1.1); scatter(80, X0, -2, -7, 28.6, ['birch', 'pine', 'birch', 'rock'], .9); scatter(60, 62, -2, X1, 28, ['birch', 'pine', 'birch', 'rock'], .9); scatter(150, X0, 50, X1, 65, ['birch', 'pine', 'pine'], 1.1, .9, 1.5); scatter(40, X0, 40.6, X1, 50, ['birch', 'appletree'], .8, .7, 1);
   for (let i = 0; i < 2600; i++) { const x = -30 + rnd() * 100, z = -15 + rnd() * 66, k = wild(x, z); if (k < .05 + rnd() * .5 || !ok(x, z, .25)) continue; const y = height(x, z); chunk(x, z, 'rock').geo(i % 14 ? TUFT2 : FLOWER, at(x, y - .01, z, (rnd() - .5) * .7, .8 + rnd() * .8), i % 14 ? shade(LOOK.tuft[i % 2], .94 + rnd() * .1) : BLOOMS[Math.floor(noise(z, x) * 3.99)]); }
 
@@ -121,7 +129,7 @@ export function createPlace(scene) {
 
   /* ---------- what moves ---------- */
   const train = new THREE.Mesh(model('train'), MAT); train.castShadow = true; train.rotation.y = Math.PI / 2; train.position.set(-95, .1, -17.9); scene.add(train); let wait = 4, speed = 13; const STOP = PLACES.find(p => p.key === 'station').x;
-  const folk = PLACES.filter(p => /tennis|shop|bakery|kiosk|station|crane/.test(p.key));
+  const around = createNeighbours(scene), folk = PLACES.filter(p => /tennis|shop|bakery|kiosk|station|crane/.test(p.key));
   return { casters,
     grid,
     refresh() {
@@ -129,7 +137,7 @@ export function createPlace(scene) {
 for (const [mesh, l] of [[tufts, spots2], [flowers, blooms]]) { l.forEach((p, i) => { const x = Math.floor(p.x), z = Math.floor(p.z), near = [[0, 0], [.3, 0], [-.3, 0], [0, .3], [0, -.3]].some(([a, c]) => { const X = Math.floor(p.x + a), Z = Math.floor(p.z + c); return isFloor(0, X, Z) || thingAt(0, X, Z) || s.paths[X + ',' + Z]; }); mesh.setMatrixAt(i, m.copy(at(p.x, height(p.x, p.z) - .01, p.z, p.r, near ? 0 : p.k))); }); mesh.instanceMatrix.needsUpdate = true; }
     },
     // the people of the shops, the station and the tennis court; they are not in the simulation
-    folk: t => folk.flatMap(p => townsfolk(p.key, t, p.x, p.z, p.rot)),
+    folk: t => folk.flatMap(p => townsfolk(p.key, t, p.x, p.z, p.rot)).concat(around(t)),
     update(dt, t, near = 30) {
       tufts.visible = flowers.visible = snow.value < .4;
       for (const g of alive) { const m = motion(g.userData.key, t); for (const o of g.children) pose(o, o.userData.p, m?.[o.userData.p.name]); }

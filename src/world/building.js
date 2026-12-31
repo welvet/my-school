@@ -78,10 +78,30 @@ function floorTiles(b, f, y) {
   const st = L.s.stairs; slab(b, f, y);
   for (const k in L.s.floors[f].cells) {
     const [x, z] = split(k); if (f && st && x === st.x && z === st.z + 1) continue;
-    const r = L.roomAt(f, x, z), k2 = (x + z) % 2 ? 1 : .965;
+    const r = L.roomAt(f, x, z), k2 = (x + z) % 2 ? 1 : .955;
     b.piece('t' + k, x + .5, y, z + .5, TILE); if (r) face(b, [[x, y + .005, z], [x + 1, y + .005, z], [x + 1, y + .005, z + 1], [x, y + .005, z + 1]], [UP, UP, UP, UP], [col(ROOM_FLOOR.corridor)]), b.now.b = b.n; else tile(b, x, z, y + TOP, shade(ROOM_FLOOR.corridor, k2));
     if (r) { b.piece(`t${k}:${r.type}`, x + .5, y + .02, z + .5, TILE); tile(b, x, z, y + TOP + .01, shade(ROOM_FLOOR[r.type], k2)); } // new colour lands on top of the old floor
   }
+  const hall = (x, z) => L.isFloor(f, x, z) && !L.roomAt(f, x, z); inlay(b, 'h' + f, L.s.floors[f].cells, hall, y + TOP + .012, .3, .13, INLAY);
+  for (const id in L.s.floors[f].cells) { const [x, z] = split(id); if (!hall(x, z) || !hall(x - 1, z) || !hall(x, z - 1) || !hall(x - 1, z - 1)) continue; const q = .15, h = y + TOP + .012; b.piece('o' + id, x, y, z, TILE); face(b, [[x - q, h, z], [x, h, z - q], [x + q, h, z], [x, h, z + q]], [UP, UP, UP, UP], [INLAY]); b.now.b = b.n; }
+  for (const r of L.s.rooms) if (r.f === f && r.type === 'gym') court(b, r, y + TOP + .022);
+}
+const INLAY = col(ROOM_FLOOR.corridor).clone().lerp(col(P.wood), .42);
+// A line that follows the edge of an area of any shape, off away from it
+function inlay(b, key, cells, has, y, off, w, c) {
+  const k = [col(c)]; for (const id in cells) { const [x, z] = split(id); if (!has(x, z)) continue; b.piece('i' + key + id, x + .5, y, z + .5, TILE);
+    for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) if (!has(x + dx, z + dz)) { const [tx, tz] = [Math.abs(dz), Math.abs(dx)], end = s => .5 + (has(x + tx * s, z + tz * s) ? has(x + tx * s + dx, z + tz * s + dz) ? off + w / 2 : 0 : w / 2 - off), m = .5 - off, X = x + .5 + dx * m, Z = z + .5 + dz * m;
+      const [x0, x1, z0, z1] = dz ? [X - end(-1), X + end(1), Z - w / 2, Z + w / 2] : [X - w / 2, X + w / 2, Z - end(-1), Z + end(1)]; face(b, [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [UP, UP, UP, UP], k); } b.now.b = b.n; }
+}
+// The lines of a sports hall: round the edge, a coloured circle where there is most room, and a line through it
+function court(b, r, y) {
+  const has = (x, z) => !!r.cells[x + ',' + z], line = shade(C.white, .97), room = (x, z) => { let d = 9; for (let a = Math.floor(x) - 9; a <= x + 9; a++) for (let c = Math.floor(z) - 9; c <= z + 9; c++) if (!has(a, c)) d = Math.min(d, Math.hypot(Math.max(a - x, 0, x - a - 1), Math.max(c - z, 0, z - c - 1))); return d; };
+  inlay(b, r.id, r.cells, has, y, .3, .075, line); const ids = Object.keys(r.cells).map(split), mx = ids.reduce((a, p) => a + p[0] + .5, 0) / ids.length, mz = ids.reduce((a, p) => a + p[1] + .5, 0) / ids.length;
+  let best = null; for (const [x, z] of ids) for (const u of [0, .5]) for (const v of [0, .5]) { const X = x + u, Z = z + v, d = room(X, Z), score = Math.min(d, 2) - Math.hypot(X - mx, Z - mz) * .1; if (!best || score > best.score) best = { X, Z, d, score }; }
+  const { X, Z, d } = best, R = Math.min(1.35, d - .5); if (R < .45) return; b.piece('court' + r.id, X, y, Z, TILE); const disc = (r0, r1, h, c) => { for (let i = 0; i < 36; i++) { const p = (q, r) => [X + Math.cos(q / 18 * Math.PI) * r, h, Z + Math.sin(q / 18 * Math.PI) * r]; face(b, [p(i, r0), p(i, r1), p(i + 1, r1), p(i + 1, r0)], [UP, UP, UP, UP], [col(c)]); } };
+  disc(0, R - .03, y, col(P.teal).clone().lerp(col(C.white), .16)); disc(R - .04, R + .04, y + .004, line);
+  let run = [0, 0]; const wide = Math.max(...ids.map(p => p[0])) - Math.min(...ids.map(p => p[0])) >= Math.max(...ids.map(p => p[1])) - Math.min(...ids.map(p => p[1])), step = (s, q) => wide ? has(Math.floor(X - 1e-3), Math.floor(Z + s * q)) && has(Math.floor(X + 1e-3), Math.floor(Z + s * q)) : has(Math.floor(X + s * q), Math.floor(Z - 1e-3)) && has(Math.floor(X + s * q), Math.floor(Z + 1e-3));
+  run = [-1, 1].map(s => { let q = 0; while (step(s, q + .05)) q += .05; return q - .3; }); const h = .0375, box = (a, c, e, g) => face(b, [[a, y + .008, c], [e, y + .008, c], [e, y + .008, g], [a, y + .008, g]], [UP, UP, UP, UP], [col(line)]); if (wide) box(X - h, Z - run[0], X + h, Z + run[1]); else box(X - run[0], Z - h, X + run[1], Z + h); b.now.b = b.n;
 }
 // Walls between rooms, with a post wherever they meet, turn, end or change height.
 function roomWalls(b, f, y, on, outside) {
@@ -148,8 +168,10 @@ function deck(b, f) {
 export const SLOPE = .5, CAP = 7; const TIPPED = new THREE.Matrix4().makeRotationX(-.3), EAVE = .42, ROW = .92, LIFT = .2, TILT = new THREE.Matrix4(), LEAN = new THREE.Matrix4().makeRotationX(Math.atan(SLOPE));
 // Fat rows of tiles. d: how far in from the eaves. Every row begins with a round nose and grows thin towards the next one.
 const NOSE = [[0, 0, 1], [.03, LIFT * .55, .9], [.09, LIFT * .88, .6], [.18, LIFT, 0], [1, 0, 0]].map(([t, h, n]) => [t * ROW, h, n]); // [d in the row, height, how much it looks down the slope]
-// Clay tiles are never all alike: five shades, laid without a pattern
-const CLAY = [.94, .98, 1.01, 1.05].map(k => shade(C.tile, k)).concat(col(C.tile).clone().lerp(col(P.brick), .4)), clay = (row, u) => { const h = Math.abs(Math.sin(row * 12.99 + u * 37.7) * 43758.5) % 1; return CLAY[h < .3 ? row % 2 ? 3 : 0 : h < .55 ? 1 : h < .75 ? 2 : h < .88 ? 3 : 4]; };
+// The lower edge of every row is made of round scales, BROAD wide, half a scale further in every second row. swell: how far the edge draws back at u; corners: where a scale is cut into flat strips.
+const BROAD = .8, DEEP = .3, ARC = 6, swell = (u, row) => { const t = ((u / BROAD + (row & 1) / 2) % 1 + 1) % 1 * 2 - 1; return DEEP * (1 - Math.sqrt(Math.max(0, 1 - t * t))); };
+const corners = (lo, hi, row) => { const out = [lo], o = (row & 1) / 2, n = Math.floor(lo / BROAD + o) - 1; for (let i = n; (i - o) * BROAD < hi; i++) for (let j = 0; j < ARC; j++) { const u = (i - o + .5 - Math.cos(j / ARC * Math.PI) / 2) * BROAD; if (u > lo + 1e-3 && u < hi - 1e-3) out.push(u); } out.push(hi); return out; };
+const MOSS = col(LOOK.lawn[0]), CAPS = shade(C.tile, .86), TILES = [shade(C.tile, 1.03), shade(C.tile, .93)], FOLD = TILES.map(c => shade(c, .78));
 function roof(b, f, cap) {
   const y = (f + 1) * FH + .1, F = (x, z) => L.isFloor(f, x, z), open = (x, z) => F(x, z) && !L.isFloor(f + 1, x, z), R = Math.ceil(cap) + 1, memo = new Map();
   const dist = (px, pz) => { const id = px * 1000 + pz; if (memo.has(id)) return memo.get(id); let d = cap; for (let z = Math.floor(pz) - R; z <= pz + R; z++) for (let x = Math.floor(px) - R; x <= px + R; x++) if (!F(x, z)) d = Math.min(d, Math.max(x - px, px - x - 1, z - pz, pz - z - 1, 0)); memo.set(id, d); return d; };
@@ -157,33 +179,38 @@ function roof(b, f, cap) {
   const vert = (px, pz) => { const d = dist(px, pz); if (d > 0) return [px, pz, d];
     let ox = 0, oz = 0; for (const [a, c] of [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]]) if (F(Math.floor(px + a), Math.floor(pz + c))) { ox -= a; oz -= c; }
     return [px + Math.sign(Math.round(ox * 8)) * EAVE, pz + Math.sign(Math.round(oz * 8)) * EAVE, -EAVE]; };
-  // cuts a triangle along the rows and lifts it
-  const slate = (A, B, D, cx, cz) => { const det = (B[0] - A[0]) * (D[1] - A[1]) - (D[0] - A[0]) * (B[1] - A[1]); if (Math.abs(det) < 1e-6) return; const gx = ((B[2] - A[2]) * (D[1] - A[1]) - (D[2] - A[2]) * (B[1] - A[1])) / det, gz = ((D[2] - A[2]) * (B[0] - A[0]) - (B[2] - A[2]) * (D[0] - A[0])) / det, lo = Math.min(A[2], B[2], D[2]) + EAVE, hi = Math.max(A[2], B[2], D[2]) + EAVE, g = Math.hypot(gx, gz);
-    const half = (P, v, up) => { const out = []; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], a = (p[2] - v) * up, c = (q[2] - v) * up; if (a >= 0) out.push(p); if (a >= 0 !== c >= 0 && Math.abs(a - c) > 1e-9) { const t = a / (a - c); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, v]); } } return out; };
-    if (hi - lo < 1e-4) { const c = col(C.tile), i = b.n; for (const p of [A, B, D]) b.vert(p[0], y + p[2] * SLOPE + .06, p[1], 0, 1, 0, c); det > 0 ? b.idx.push(i, i + 2, i + 1) : b.idx.push(i, i + 1, i + 2); return; }
-    for (let row = Math.floor(lo / ROW + 1e-4); row * ROW < hi - 1e-4; row++) { const c = clay(row, Math.abs(gx) > Math.abs(gz) ? cz : cx + 99), base = row * ROW - EAVE; for (let j = 0; j < 4; j++) { const [d0, h0, n0] = NOSE[j], [d1, h1, n1] = NOSE[j + 1], P = half(half([A, B, D], base + d0, 1), base + d1, -1); if (P.length < 3) continue; const i = b.n;
-      for (const p of P) { const t = Math.max(0, Math.min(1, (p[2] - base - d0) / (d1 - d0))), n = n0 + (n1 - n0) * t, down = (SLOPE - .08) * (1 - n) + n * 1.6, l = Math.hypot(down * g, 1); b.vert(p[0], y + p[2] * SLOPE + h0 + (h1 - h0) * t, p[1], -gx * down / l, 1 / l, -gz * down / l, c); }
-      for (let k = 1; k < P.length - 1; k++) det > 0 ? b.idx.push(i, i + k + 1, i + k) : b.idx.push(i, i + k, i + k + 1); } } };
-  let best = null; const m = middle(f), creases = []; b.piece('roof' + f, 0, y, 0, 0);
+  // cuts a triangle into scales and lifts them
+  const half = (P, w, up) => { const out = []; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], a = w(p) * up, c = w(q) * up; if (a >= 0) out.push(p); if (a >= 0 !== c >= 0 && Math.abs(a - c) > 1e-9) { const t = a / (a - c); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]); } } return out; };
+  const slate = (A, B, D) => { const det = (B[0] - A[0]) * (D[1] - A[1]) - (D[0] - A[0]) * (B[1] - A[1]); if (Math.abs(det) < 1e-6) return; const gx = ((B[2] - A[2]) * (D[1] - A[1]) - (D[2] - A[2]) * (B[1] - A[1])) / det, gz = ((D[2] - A[2]) * (B[0] - A[0]) - (B[2] - A[2]) * (D[0] - A[0])) / det, lo = Math.min(A[2], B[2], D[2]) + EAVE, hi = Math.max(A[2], B[2], D[2]) + EAVE, g = Math.hypot(gx, gz);
+    const fan = (P, lift, norm, tint) => { if (P.length < 3) return; const i = b.n; for (const p of P) b.vert(p[0], y + p[2] * SLOPE + lift(p), p[1], ...norm(p), tint(p)); for (let k = 1; k < P.length - 1; k++) det > 0 ? b.idx.push(i, i + k + 1, i + k) : b.idx.push(i, i + k, i + k + 1); };
+    if (hi - lo < 1e-4) return fan([A, B, D], () => .06, () => [0, 1, 0], () => MOSS); // where a roof would get too high it is flat and grass grows on it
+    const ax = Math.abs(gx) > Math.abs(gz) ? 1 : 0, u = p => p[ax], u0 = Math.min(u(A), u(B), u(D)), u1 = Math.max(u(A), u(B), u(D)), up = l => [-gx * SLOPE * l, 1, -gz * SLOPE * l];
+    if (lo < DEEP) fan(half([A, B, D], p => p[2] + EAVE - DEEP - .05, -1), () => -.02, () => up(1), () => FOLD[0]); // seen between the scales at the eaves
+    for (let row = Math.max(0, Math.floor((lo - DEEP) / ROW + 1e-4)); row * ROW < hi - 1e-4; row++) { const base = row * ROW - EAVE, cut = corners(u0, u1, row), c = TILES[row & 1], fold = FOLD[row & 1];
+      for (let s = 0; s < cut.length - 1; s++) { const a = cut[s], e = cut[s + 1], w0 = swell(a + 1e-5, row), w1 = swell(e - 1e-5, row), k = (w1 - w0) / (e - a), d = p => p[2] - base - w0 - (u(p) - a) * k, strip = half(half([A, B, D], p => u(p) - a, 1), p => u(p) - e, -1), v0 = swell(a + 1e-5, row + 1), v1 = swell(e - 1e-5, row + 1), end = p => p[2] - base - ROW - v0 - (u(p) - a) * (v1 - v0) / (e - a) - .02; if (strip.length < 3) continue;
+        const kk = v => { const t = Math.max(-1.6, Math.min(1.6, k * v)); return t; };
+        for (let j = 0; j < 4; j++) { const [d0, h0, n0] = NOSE[j], [d1, h1, n1] = NOSE[j + 1], last = j === 3; const P = half(half(strip, p => d(p) - d0, 1), last ? end : p => d(p) - d1, -1), T = p => Math.max(0, Math.min(1, (d(p) - d0) / (d1 - d0)));
+          fan(P, p => h0 + (h1 - h0) * T(p), p => { const t = T(p), n = n0 + (n1 - n0) * t, down = (SLOPE - .08) * (1 - n) + n * 1.6, q = kk(n), nx = -gx * down + (ax ? 0 : q * n), nz = -gz * down + (ax ? q * n : 0), l = Math.hypot(nx, 1, nz); return [nx / l, 1 / l, nz / l]; }, p => j === 0 && T(p) < .5 || last && T(p) > .9 ? fold : c); } } } };
+  let best = null; const m = middle(f), gate = L.s.doors[0] ? L.s.doors[0].x : 1e3, creases = []; b.piece('roof' + f, 0, y, 0, 0);
   const lie = (key, x, z, turn = 0) => b.geo(model(key), TILT.copy(at(x, y + dist(x, z) * SLOPE + .07, z, turn)).multiply(LEAN)); // on a slope that falls to the south, turned
   for (const k in L.s.floors[f].cells) { const [cx, cz] = split(k); if (!open(cx, cz)) continue;
     for (const [hx, hz] of [[0, 0], [.5, 0], [0, .5], [.5, .5]]) {
-      const x = cx + hx, z = cz + hz, p = [vert(x, z), vert(x + .5, z), vert(x + .5, z + .5), vert(x, z + .5)], main = Math.abs(p[0][2] - p[2][2]) >= Math.abs(p[1][2] - p[3][2]); if (main) { slate(p[0], p[3], p[2], x, z); slate(p[0], p[2], p[1], x, z); } else { slate(p[0], p[3], p[1], x, z); slate(p[1], p[3], p[2], x, z); }
+      const x = cx + hx, z = cz + hz, p = [vert(x, z), vert(x + .5, z), vert(x + .5, z + .5), vert(x, z + .5)], main = Math.abs(p[0][2] - p[2][2]) >= Math.abs(p[1][2] - p[3][2]); if (main) { slate(p[0], p[3], p[2]); slate(p[0], p[2], p[1]); } else { slate(p[0], p[3], p[1]); slate(p[1], p[3], p[2]); }
       if (p[1][2] + p[3][2] < p[0][2] + p[2][2] - .4) creases.push([p[0], p[2]]); else if (p[0][2] + p[2][2] < p[1][2] + p[3][2] - .4) creases.push([p[1], p[3]]); // hips
-      const top = (a, c, s, t) => { const v = (a[2] + c[2]) / 2; if (dist(s[0], s[1]) < v - .2 && dist(t[0], t[1]) < v - .2) creases.push([a, c]); }; top(p[0], p[1], [x + .25, z - .5], [x + .25, z + .5]); top(p[0], p[3], [x - .5, z + .25], [x + .5, z + .25]); // the ridge
+      const top = (a, c, s, t) => { const v = (a[2] + c[2]) / 2; if (dist(s[0], s[1]) < v - .2 && dist(t[0], t[1]) < v - .2) creases.push([a, c]); else if (v > cap - .01 && Math.min(dist(s[0], s[1]), dist(t[0], t[1])) < v - .2) creases.push([a, c]); }; top(p[0], p[1], [x + .25, z - .5], [x + .25, z + .5]); top(p[0], p[3], [x - .5, z + .25], [x + .5, z + .25]); // the ridge
     }
     for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) if (!F(cx + dx, cz + dz)) { // a fat white board under the eaves
       const [u, v] = ends({ x: cx, z: cz, dx, dz }), side = q => F(cx + (dz ? q : 0), cz + (dx ? q : 0)) ? 0 : EAVE, yy = y - EAVE * SLOPE, E = EAVE - .06, a = dz ? [u[0] - side(-1), u[1] + dz * E] : [u[0] + dx * E, u[1] - side(-1)], c = dz ? [v[0] + side(1), v[1] + dz * E] : [v[0] + dx * E, v[1] + side(1)], n = [dx, dz];
-      bar(b, [a[0], yy - .03, a[1]], [c[0], yy - .03, c[1]], .1, C.white, 8); const w = o => [[u[0] + dx * o, yy - .04, u[1] + dz * o], [v[0] + dx * o, yy - .04, v[1] + dz * o]], [p0, p1] = w(W / 2), [q0, q1] = w(E); face(b, [p0, p1, q1, q0], [[0, -1, 0], [0, -1, 0], [0, -1, 0], [0, -1, 0]], [col(shade(C.white, .82))]); }
-    const X = cx + .5, Z = cz + .5, d = dist(X, Z), south = dist(X, cz + 1) < dist(X, cz) - .9, north = dist(X, cz + 1) > dist(X, cz) + .9, side = cx - Math.floor(m.x);
-    if (south && dist(cx, cz + 1) > .9 && d > 1 && d < 4) { if (side > 2 && side < 8 && dist(cx + 1, cz + .5) >= d) { lie('school:solar', cx + .5, cz + .28); lie('school:solar', cx + .5, cz + .86); } else if (side < -2 && d > 1 && d < 2 && !(side % 3)) lie('school:skylight', X, Z); }
-    if (north && d > 1 && d < 2 && !(side % 4)) lie('school:skylight', X, Z, Math.PI); if (!(side % 5) && side && d > 2.4 && d < 3.5 && (south && side < 0)) b.geo(model('school:vent'), at(X, y + d * SLOPE, Z));
+      bar(b, [a[0], yy - .03, a[1]], [c[0], yy - .03, c[1]], .1, C.white, 8); if (dz > 0 && Math.abs(cx - gate) > 1 && Math.abs(cx - gate) < 6) b.geo(model('school:bunting'), at(cx + .5, yy - .1, cz + 1 + E + .1)); const w = o => [[u[0] + dx * o, yy - .04, u[1] + dz * o], [v[0] + dx * o, yy - .04, v[1] + dz * o]], [p0, p1] = w(W / 2), [q0, q1] = w(E); face(b, [p0, p1, q1, q0], [[0, -1, 0], [0, -1, 0], [0, -1, 0], [0, -1, 0]], [col(shade(C.white, .82))]); }
+    const X = cx + .5, Z = cz + .5, d = dist(X, Z); if (dist(cx, cz) + dist(cx + 1, cz + 1) + dist(cx + 1, cz) > cap * 3 - .01) for (const q of [0, 1]) { const h = Math.abs(Math.sin(cx * 12.9 + cz * 78.2 + q * 5) * 437.5) % 1; if (h > .45) b.geo(TUFT2, at(cx + .2 + h * .6, y + d * SLOPE + .05, cz + .2 + (h * 7 % 1) * .6, h * 6, .8 + h * .4), col(LOOK.tuft[q])); } const south = dist(X, cz + 1) < dist(X, cz) - .9, side = cx - Math.floor(m.x);
+    if (south && dist(cx, cz + 1) > .9 && d > 1 && d < 4) { if (side > 2 && side < 8 && dist(cx + 1, cz + .5) >= d) { lie('school:solar', cx + .5, cz + .28); lie('school:solar', cx + .5, cz + .86); } else if (side < -2 && d > 1 && d < 2 && !((side - 1) % 4)) b.geo(model('school:dormer'), at(X, y + d * SLOPE + .22, Z)); }
+    if (!(side % 5) && side && d > 2.4 && d < 3.5 && (south && side < 0)) b.geo(model('school:vent'), at(X, y + d * SLOPE, Z));
     if (!best || d > best.d + .01 || d > best.d - .01 && Math.abs(cx - m.x) < Math.abs(best.x - m.x)) best = { d, x: cx, z: cz };
   }
   // creases that go on in the same direction become one fat round bar
   const key = p => p[0].toFixed(2) + ',' + p[1].toFixed(2), from = new Map(creases.map(c => [key(c[0]) + dirOf(c), c])), used = new Set();
   function dirOf([a, c]) { return '|' + Math.sign(+(c[0] - a[0]).toFixed(2)) + Math.sign(+(c[1] - a[1]).toFixed(2)) + Math.sign(+(c[2] - a[2]).toFixed(2)); }
-  const into = new Set(creases.map(c => key(c[1]) + dirOf(c))); for (const c of creases) { const D = dirOf(c), id = key(c[0]) + D; if (used.has(id) || into.has(id)) continue; let e = c; used.add(id); for (let q; (q = from.get(key(e[1]) + D)) && !used.has(key(e[1]) + D);) { used.add(key(e[1]) + D); e = q; } const P = p => [p[0], y + p[2] * SLOPE + .05, p[1]]; bar(b, P(c[0]), P(e[1]), .15, shade(C.tile, 1.06), 9); }
+  const into = new Set(creases.map(c => key(c[1]) + dirOf(c))); for (const c of creases) { const D = dirOf(c), id = key(c[0]) + D; if (used.has(id) || into.has(id)) continue; let e = c; used.add(id); for (let q; (q = from.get(key(e[1]) + D)) && !used.has(key(e[1]) + D);) { used.add(key(e[1]) + D); e = q; } const P = p => [p[0], y + p[2] * SLOPE + .1, p[1]]; bar(b, P(c[0]), P(e[1]), .23, CAPS, 10); }
   if (best?.d > 2) { const x = best.x - 4, z = best.z; if (open(x, z) && dist(x + .5, z + .5) > 1.4) b.geo(model('school:chimney'), at(x + .5, y + dist(x + .5, z + .5) * SLOPE, z + .5)); }
   if (best) best.y = y + best.d * SLOPE; return best;
 }
@@ -195,14 +222,9 @@ function turret(b, p) { // a bell and a flag: a school is seen from far away
 // A gable over the entrance, with the school clock in it. Returns the clock's place.
 function gable(b, f) {
   const d = L.s.doors[0], { x, z, dx, dz } = d, along = q => [x + (dz ? q : 0), z + (dx ? q : 0)]; for (const q of [-2, -1, 0, 1, 2]) { const [a, c] = along(q); if (!L.isFloor(f, a, c) || L.isFloor(f, a + dx, c + dz)) return null; }
-  const y = (f + 1) * FH - .12, cx = x + .5 + dx * .5, cz = z + .5 + dz * .5, H = 1.3, w = 1.75, up = .5, o = EAVE + .06, P = (u, v, q) => [cx + dx * q + dz * u, y + v + (v < -.2 ? 0 : up), cz + dz * q - dx * u]; b.piece('gable', cx, y, cz, 0);
-  const wall = shade(C.out, 1.02), back = -(H + up + .3) / SLOPE, over = .3, k = H / w;
-  b.tri(P(-w, 0, o), P(w, 0, o), P(0, H, o), wall); b.quad(P(-w, -.3, o), P(w, -.3, o), P(w, 0, o), P(-w, 0, o), C.white); b.quad(P(w, -.3, o), P(-w, -.3, o), P(-w, -.3, W), P(w, -.3, W), C.white);
-  for (const q of [-1, 1]) { const side = (a, c, e, g, col) => q > 0 ? b.quad(a, c, e, g, col) : b.quad(g, e, c, a, col); side(P(q * w, -.3, o), P(q * w, -.3, 0), P(q * w, 0, 0), P(q * w, 0, o), wall);
-    for (let i = 0; i < 4; i++) { const a = i / 4, c = (i + 1) / 4, U = 1 + over / w, p = t => [q * w * U * (1 - t), H - w * U * (1 - t) * k + .1]; const [u0, v0] = p(a), [u1, v1] = p(c), tint = shade(C.tile, i % 2 ? 1.04 : .95), m = .12, um = u0 + (u1 - u0) * m, vm = v0 + (v1 - v0) * m; side(P(u0, v0, o + .28), P(u0, v0, back), P(um, vm + LIFT, back), P(um, vm + LIFT, o + .28), tint); side(P(um, vm + LIFT, o + .28), P(um, vm + LIFT, back), P(u1, v1, back), P(u1, v1, o + .28), tint); }
-    const p = t => [q * w * (1 + over / w) * (1 - t), H - w * (1 + over / w) * (1 - t) * k + .1], [e0, e1] = [p(0), p(1)]; bar(b, P(e0[0], e0[1] - .06, o + .27), P(e1[0], e1[1] - .02, o + .27), .11, C.white, 9); }
-  bar(b, P(0, H + .12, o + .3), P(0, H + .12, back + .3), .13, shade(C.tile, 1.06), 9);
-  if (!f) return true; const c = P(0, .32, o + .01); b.geo(model('school:clock'), at(...c, faceTo(dx, dz), 1.15)); return at(...c, faceTo(dx, dz), 1.15).clone(); // on the ground storey the porch would hide it
+  const X = x + .5 + dx * W / 2, Z = z + .5 + dz * W / 2, y = (f + 1) * FH, r = faceTo(dx, dz), out = q => [X + dx * q, Z + dz * q]; b.piece('gable', X, y, Z, 0);
+  if (!f) { b.geo(model('school:porchroof'), at(X, .0, Z, r)); return true; } // the roof of the porch runs up into the big one
+  b.geo(model('school:gable'), at(X, y - .12, Z, r)); const [a, c] = out(EAVE + .07), m = at(a, y + .72, c, r, 1.15); b.geo(model('school:clock'), m); return m.clone();
 }
 
 var opened = new Set(); // edges of walls that a growing room would lose, not drawn while the child draws it

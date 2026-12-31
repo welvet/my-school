@@ -6,9 +6,9 @@ export const T = .2, OVER = .045, CAPH = .17; // wall thickness, how far the cap
 const cache = new Map(), PI = Math.PI, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), U = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(1, 1, 1);
 export const keep = (k, f) => { let g = cache.get(k); if (!g) { g = f(); const N = g.attributes.normal, a = new Float32Array(N.count * 3).fill(1); if (g.userData.edge) for (let i = 0; i < N.count; i++) { const x = Math.abs(N.getX(i)), y = N.getY(i), z = Math.abs(N.getZ(i)); if (y > .25 && Math.max(x, y, z) < .97) a.fill(1.06, i * 3, i * 3 + 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); cache.set(k, g); } return g; };
 // A box with fat round edges, standing on y. o: r edge, R corners seen from above, open = no underside, ry, top
-export const pad = (b, w, h, d, x, y, z, c, o = {}) => b.geo(keep(`p${w.toFixed(3)},${h.toFixed(3)},${d.toFixed(3)},${JSON.stringify(o)}`, () => soft([w, d], h, { r: .045, R: .09, open: true, ...o }).translate(0, h / 2, 0)), at(x, y, z, o.ry || 0), c);
+export const pad = (b, w, h, d, x, y, z, c, o = {}) => b.geo(keep(`p${w.toFixed(3)},${h.toFixed(3)},${d.toFixed(3)},${JSON.stringify({ ...o, ry: 0 })}`, () => soft([w, d], h, { r: .045, R: .09, open: true, ...o }).translate(0, h / 2, 0)), at(x, y, z, o.ry || 0), c);
 // A round piece standing on y: r1 above, r2 below
-export const knob = (b, r1, r2, h, x, y, z, c, o = {}) => b.geo(keep(`k${r1},${r2},${h.toFixed(3)},${JSON.stringify(o)}`, () => puff(r1, r2, h, { seg: 14, ...o }).translate(0, h / 2, 0)), at(x, y, z), c);
+export const knob = (b, r1, r2, h, x, y, z, c, o = {}) => b.geo(keep(`k${r1},${r2},${h.toFixed(3)},${JSON.stringify({ ...o, ry: 0 })}`, () => puff(r1, r2, h, { seg: 14, ...o }).translate(0, h / 2, 0)), at(x, y, z), c);
 // A round bar between two points
 export function bar(b, p, q, r, c, seg = 7) { const A = new THREE.Vector3(...p), D = new THREE.Vector3(...q).sub(A), l = D.length(); b.geo(keep(`s${r},${l.toFixed(3)},${seg}`, () => sausage(r, r, l, seg, 2)), M.compose(A.addScaledVector(D, .5), Q.setFromUnitVectors(U, D.normalize()), S), c); }
 // one quad from four corners [x, y, z] with their normals

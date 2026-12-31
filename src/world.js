@@ -87,9 +87,10 @@ export function createWorld(canvas) {
   const way = (x, z) => !!L.s.paths[x + ',' + z] || L.isFloor(0, x, z), trodden = (x, z) => [way(x - 1, z), way(x + 1, z), way(x, z - 1), way(x, z + 1)].map(Number).join('');
   function paving(b, x, z) {
     const [w, e, n, s] = [way(x - 1, z), way(x + 1, z), way(x, z - 1), way(x, z + 1)], g = .04, x0 = x - (w ? 0 : g), x1 = x + 1 + (e ? 0 : g), z0 = z - (n ? 0 : g), z1 = z + 1 + (s ? 0 : g), R = .3, P = outline([[x0, z0, w || n ? .001 : R], [x1, z0, e || n ? .001 : R], [x1, z1, e || s ? .001 : R], [x0, z1, w || s ? .001 : R]], R), c = col(shade(C.path, .93)), a = b.n;
-    b.vert(x + .5, height(x + .5, z + .5) + .024, z + .5, 0, 1, 0, c); for (const [px, pz, nx, nz] of P) { b.vert(px, height(px, pz) + .024, pz, 0, 1, 0, c); const o = (nx > .5 && e || nx < -.5 && w || nz > .5 && s || nz < -.5 && n) ? 0 : .07; b.vert(px + nx * o, height(px, pz) - .02, pz + nz * o, nx * .8, .6, nz * .8, c); }
+    b.vert(x + .5, height(x + .5, z + .5) + .024, z + .5, 0, 1, 0, c); for (let [px, pz, nx, nz] of P) { const wob = Math.sin(px * 2.3 + pz * 1.7) * .06; if (n || s) px += wob; if (w || e) pz += wob; b.vert(px, height(px, pz) + .024, pz, 0, 1, 0, c); const o = (nx > .5 && e || nx < -.5 && w || nz > .5 && s || nz < -.5 && n) ? 0 : .07; b.vert(px + nx * o, height(px, pz) - .02, pz + nz * o, nx * .8, .6, nz * .8, c); }
     for (let i = 0; i < P.length; i++) { const p = a + 1 + i * 2, q = a + 1 + (i + 1) % P.length * 2; b.idx.push(a, q, p, p, q, p + 1, q, q + 1, p + 1); }
-    const k = (x * 3 + z) % 4; [[.3, .26, .5, .4], [.79, .26, .32, .4], [.21, .74, .32, .4], [.69, .74, .5, .4]].forEach(([u, v, W, D], i) => pad(b, W, .06, D, x + (k % 2 ? 1 - u : u), height(x + u, z + v) + .004, z + v, LOOK.stones[(i + k) % 4], { r: .024, R: .11, n: 1, nR: 2 })); b.now.b = b.n;
+    const h = q => Math.abs(Math.sin(x * 12.9 + z * 78.2 + q * 5.1) * 437.5) % 1, k = Math.floor(h(9) * 4); // no two stones lie alike
+    [[.27, .25, .4], [.75, .28, .3], [.24, .76, .3], [.7, .73, .42]].forEach(([u, v, W], i) => { const U = (k % 2 ? 1 - u : u) + (h(i) - .5) * .1, V = v + (h(i + 4) - .5) * .13; pad(b, W + Math.floor(h(i + 2) * 3) * .04, .06, .34 + Math.floor(h(i + 6) * 3) * .035, x + U, height(x + U, z + V) + .004, z + V, LOOK.stones[(i + k) % 4], { r: .024, R: .14, n: 1, nR: 3, ry: (h(i + 7) - .5) * .55 }); }); b.now.b = b.n;
   }
   function buildYard(animate) {
     const b = new Batch(), list = []; b.shade = new Shade();

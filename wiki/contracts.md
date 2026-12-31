@@ -215,3 +215,6 @@ world, round 2: world.surprises, poke(px, py), onSound(f). Things get their id a
 - people.js now reads `agent.gaze` (added to the head yaw, eased) and has the pose `bow` (1 second from the moment `anim` becomes `bow`).
 - People have two sets of shapes: when the camera is higher than 24 above the ground (`DISTANT`) everybody is drawn with about 40% fewer triangles. It switches by itself.
 <!-- people -->
+
+World, round three: neighbours (dog walker, cyclist, gardener, sweeper) live in src/world/neighbours.js and come with place.folk(t); decoration, not in the sim, not clickable. Signs draw 1.7 nearer than they hang (signs.js NEARER), so people pass behind them. palette roofRed and LOOK sun/shade/bounce/power/fill were retuned.
+<!-- world -->
