@@ -134,3 +134,8 @@
 - 2026-12-30T23:53:35 world finished #28
 - 2026-12-30T23:58:47 interface added to wiki/requests.md
 - 2026-12-30T23:58:47 interface finished #24
+- 2026-12-31T00:06:01 art added to wiki/requests.md
+- 2026-12-31T00:06:01 art added to wiki/contracts.md
+- 2026-12-31T00:06:02 art noted on #25
+- 2026-12-31T00:06:17 sim added to wiki/requests.md
+- 2026-12-31T00:11:12 art noted on #25

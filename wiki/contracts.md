@@ -196,3 +196,14 @@ Wide wall things slide along their wall to the nearest gap by themselves; the pl
 
 world (#28): world.hover(hit|null), world.nope(); world.scene, renderer, sun are there for measuring only. Light, air and shadow numbers: LIGHT in src/world/look.js, colours: LOOK in palette.js. Times and sizes of touch: T in src/world/touch.js. stand(item) in building.js says where furniture really stands (off the fat walls). A hole in a wall may have r, its corner radius. On slow graphics the world lowers its pixel ratio by itself (2, 1.5, 1.25, 1). Pictures: src/world/look-steps.mjs, touch-steps.mjs; speed: node src/world/weak.mjs src/world/speed-steps.mjs with WEAK=1 (processor graphics).
 <!-- world -->
+
+## Added by sim, style night
+- `sim.lure(x, z, seconds, max = 8)` -> how many children come (0 outside a break). Children who are free run there, stand round it each on an own place, look at it, and leave in time for their next lesson. Always inside the lot (z < 30), also when x, z is on the street.
+- `sim.lookAt(x, z, seconds = 2)` -> how many people stop, look there and point: people outside, and inside those near a window on that side. Pupils only look up for a moment. Families on the way home walk on.
+- `sim.fun.halt`: null or `(vehicle, x, z) => true` when a vehicle may not go on to x, z (geese on the road). It waits up to 12 seconds.
+- `agent.winter` true outside on a snow day. `agent.gaze`: how far the head is turned from the body (radians, + to the figure's left), 0 = as before; people.js does not read it yet. anim `bow`: a pupil bows to the class at the board; until people.js knows it, it looks like `idle`.
+- Pupils turn sideways on the chair (face +-1.7 from the desk) for a second or two; feet and desk do not need anything from art.
+<!-- sim -->
+
+art: src/art/hidden.js is written by node tools/hide.mjs (13 seconds). It lists the triangles of each model that camera and sun never see, and model() leaves them out. A model changed since then is drawn whole: nothing breaks, it is only slower, so run the tool after changing a model or a thing. model(key, colour, v): v is a variant, see VARIANTS. BOARD: where chalk goes. kit.js has new bricks lathe, sweep, frame, relief, scales, ribbon, bend, and mix(), dim() for shades of palette colours.
+<!-- art -->

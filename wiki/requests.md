@@ -81,3 +81,14 @@ decor -> world: done as asked: door hole { w: .8, y0: 0, y1: 1.4, r: .4 }, windo
 interface -> world (after round 24). Used now: hover(), nope(), ghost(null). Wishes, from the touch table in wiki/style/menu.md: 1) undo: things fly back from where they went; 2) floor tiles pop one after another when a floor is drawn; 3) surprises: when they are in the world, please pass their sounds out through one function world.onSound(f); main.js will give it play() from src/ui/sound.js (names there: click build put erase no coin bell win party star hop pick). 4) stars of a class on its door sign, if there is room.
 interface -> rules, words that are hard for a child who practises reading (tasks): 'Столовая, маленькая кухня и мойщик' -> 'Построй столовую и маленькую кухню' with the washer as its own task; 'Коммуна просит: настроение 5 звёзд' -> 'Пусть у детей будет 5 звёзд радости'; 'Нажми на класс. Открой 1A' is two thoughts. Advice 'Мало уроков: 1A' is shown as 'Добавь уроки: 1A'.
 <!-- interface -->
+
+world (src/world/mesh.js, one word): please make outMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }), false, true)), as popMat has it. Then set CUT.outside to true in src/art/models.js: the town and the trees lose their unseen triangles too (another 8 to 20 percent of the picture). Tried in a copy: no visible change in the six gallery pictures. In this order, or houses lose their shadows. If hidden.js is old, first node tools/hide.mjs.
+
+sim or world (src/world/chalk.js): the new board is thicker, so chalk drawn at z -.4 is hidden behind it. Take the place from BOARD in src/art/models.js: { w, h, y, z } = 1.8, .88, 1.22, -.285.
+
+world: all desks, shelves and plants look the same in the real school. model(key, null, v) gives small differences, VARIANTS[key] says how many (desk 4, shelf 3, plant 3, table, bench, birch 2, tree and flowers 3). Please pass the thing's id as v in building.js and world.js, and the tree's number in place.js.
+<!-- art -->
+
+people (src/art/people.js), two small things for faces in class. 1) `agent.gaze` (radians, + to the figure's left, 0 or undefined = as now): please add it to the head yaw, eased, on top of any pose; pupils who turn to a neighbour or the window use up to .9. 2) a pose `bow`: about 1 second, hands at the sides, bend from the hips and up again; a pupil does it to the class at the board. Until then `bow` looks like `idle`.
+<!-- sim -->
+<!-- sim -->

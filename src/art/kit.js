@@ -2,7 +2,7 @@
 // Everything is a soft shape: few triangles, but normals that turn smoothly over the bevel and stay flat on the faces.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { C } from './palette.js';
+import { C, calm } from './palette.js';
 import { write, width } from '../chalk-font.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), min = Math.min, max = Math.max;
 
@@ -17,7 +17,7 @@ export const STYLE = {
 // FAR.on: a house is big and never close, so it needs fewer steps. models.js switches it for the town
 export const FAR = { on: false };
 export const steps = r => FAR.on || r < .035 ? 1 : r < .16 ? 2 : r < .5 ? 3 : 4; // over an edge: the normals hide the rest
-export const turns = r => clamp(Math.ceil((FAR.on ? 5.2 : 8.2) * Math.sqrt(r)), 1, 8); // round a corner seen as an outline: here every step shows (less than half a pixel off at the nearest zoom)
+export const turns = r => clamp(Math.ceil((FAR.on ? 5.2 : 6.6) * Math.sqrt(r)), 1, 8); // round a corner seen as an outline: here every step shows (less than half a pixel off at the nearest zoom)
 
 /* ---------- shades of the palette: a model names palette colours and mixes them, it never brings its own ---------- */
 export const mix = (a, b, t = .5) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
@@ -85,7 +85,7 @@ export function sweep(section, path, closed = false) { const pos = [], idx = [],
   if (!closed) for (const [j, s] of [[0, 1], [M - 1, -1]]) { const n = pos.length / 3; for (let i = 0; i < N; i++) pos.push(...pos.slice((j * N + i) * 3, (j * N + i) * 3 + 3)); for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(section.map(q => new THREE.Vector2(...q)), [])) s > 0 ? idx.push(n + a, n + c, n + b) : idx.push(n + a, n + b, n + c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
 // A frame round a hole, facing south, its back at z 0: windows, doors, pictures. shape: [w, h] or points of the hole (x, y); w how wide the wood is, d how far it sticks out
-export function rim(shape, w = .13, d = .12, R = .14, nR) { if (!Array.isArray(shape[0])) { const [a, b] = shape; shape = [[-a / 2, -b / 2], [a / 2, -b / 2], [a / 2, b / 2], [-a / 2, b / 2]]; } const P = outline(shape, R, nR), S = [[0, 0], [0, d * .7], [w * .28, d], [w * .72, d], [w, d * .65], [w, 0]], N = P.length, K = S.length, pos = [], idx = [];
+export function rim(shape, w = .13, d = .12, R = .14, nR) { if (!Array.isArray(shape[0])) { const [a, b] = shape; shape = [[-a / 2, -b / 2], [a / 2, -b / 2], [a / 2, b / 2], [-a / 2, b / 2]]; } const P = outline(shape, R, nR), S = [[0, 0], [0, d * .7], ...(FAR.on ? [[w * .5, d]] : [[w * .28, d], [w * .72, d]]), [w, d * .65], [w, 0]], N = P.length, K = S.length, pos = [], idx = [];
   for (const [x, y, nx, ny] of P) for (const [o, z] of S) pos.push(x + nx * o, y + ny * o, z); for (let i = 0; i < N; i++) for (let j = 0; j < K - 1; j++) { const a = i * K + j, b = (i + 1) % N * K + j; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
 // One course of a roof: w along x, d deep, its lower edge (z = d) made of n round scales
@@ -115,7 +115,7 @@ export class Kit {
     for (const k in g.attributes) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
     const s = o.s ?? 1, m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ')), Array.isArray(s) ? V(...s) : V(s, s, s));
     let lo, hi; if (o.light) { g.computeBoundingBox(); lo = g.boundingBox.min.y; hi = g.boundingBox.max.y - lo; } const E = g.userData.edge && Array.from(g.attributes.normal.array), Y = o.light && Array.from({ length: g.attributes.position.count }, (_, i) => (g.attributes.position.getY(i) - lo) / hi);
-    g.applyMatrix4(m.premultiply(this.m)); const c = new THREE.Color(color), e = o.light && new THREE.Color(o.light), q = new THREE.Color(), n = g.attributes.position.count, a = new Float32Array(n * 3), N = g.attributes.normal;
+    g.applyMatrix4(m.premultiply(this.m)); const c = new THREE.Color(calm(color)), e = o.light && new THREE.Color(calm(o.light)), q = new THREE.Color(), n = g.attributes.position.count, a = new Float32Array(n * 3), N = g.attributes.normal;
     for (let i = 0; i < n; i++) { q.copy(c); if (e) q.lerp(e, clamp((Y[i] - .35) / .6, 0, 1)); const u = N.getY(i), k = 1 + (E && u > .25 && max(Math.abs(E[i * 3]), Math.abs(E[i * 3 + 1]), Math.abs(E[i * 3 + 2])) < .97 ? STYLE.sheen * (1 - .7 * min(q.r, q.g, q.b)) : 0); a.set([min(1, q.r * k), min(1, q.g * k), min(1, q.b * k)], i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.list.push(g); return this;
   }
@@ -127,7 +127,7 @@ export class Kit {
   ball(r, x, y, z, color, o = {}) { return this.add(o.rough ? smooth(new THREE.IcosahedronGeometry(r, o.rough - 1 || 1)) : new THREE.SphereGeometry(r, o.seg || 14, Math.round((o.seg || 14) * .7)), color, x, y, z, o); }
   ring(r, t, x, y, z, color, o = {}) { return this.add(new THREE.TorusGeometry(r, max(t, o.thin ? 0 : .012), o.thin ? o.seg || 4 : max(o.seg || 6, 6), o.n || 20, o.arc || PI * 2), color, x, y, z, o); }
   // Bar between two points, with round ends (o.open: no ends, when both are hidden). o.t2: thickness at the second point · o.own: exactly as thick as asked
-  bar(a, b, t, color, o = {}) { const A = V(...a), D = V(...b).sub(A), k = t2 => o.own || t2 < .009 ? t2 : max(t2 * STYLE.bar, STYLE.thin), l = D.length(), g = o.open ? new THREE.CylinderGeometry(k(o.t2 ?? t), k(t), l, o.seg || 7, 1, true) : o.square ? chamfer(k(t) * 2, l, k(t) * 2, k(t) * .5, [1, 1], { n: 1 }) : sausage(k(o.t2 ?? t), k(t), l, max(o.seg || 8, t < .009 ? 3 : 6), t < .03 ? 1 : 2);
+  bar(a, b, t, color, o = {}) { if (FAR.on) o = { ...o, seg: min(o.seg || 6, 6) }; const A = V(...a), D = V(...b).sub(A), k = t2 => o.own || t2 < .009 ? t2 : max(t2 * STYLE.bar, STYLE.thin), l = D.length(), g = o.open ? new THREE.CylinderGeometry(k(o.t2 ?? t), k(t), l, o.seg || 7, 1, true) : o.square ? chamfer(k(t) * 2, l, k(t) * 2, k(t) * .5, [1, 1], { n: 1 }) : sausage(k(o.t2 ?? t), k(t), l, max(o.seg || 8, t < .009 ? 3 : 6), t < .03 ? 1 : 2);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), D.normalize())); const c = A.addScaledVector(D, l / 2); return this.add(g, color, c.x, c.y, c.z); }
   // Triangular roof, ridge along x; y is the eaves
   prism(w, h, d, x, y, z, color, o = {}) { return this.add(cookie([[-d / 2, 0], [d / 2, 0], [0, h]], w, { r: o.r ?? .03, R: o.R ?? .05, n: 1, nR: 2 }).rotateY(PI / 2), color, x, y, z, o); }
@@ -143,11 +143,11 @@ export class Kit {
     const P = [[-w + r * .5, y1 - H, -.5, -.87]], n = 2; for (const s of [-1, 1]) for (let k = 0; k <= n; k++) { const t = (s < 0 ? k : n - k) / n * PI / 2; P.push([s * (w - r + r * Math.cos(t)), y1 - r + r * Math.sin(t), s * Math.cos(t), Math.sin(t)]); } P.push([w - r * .5, y1 - H, .5, -.87]); return this.add(strip(P, l), cap, (x0 + x1) / 2, 0, (z0 + z1) / 2, { ry: a }); }
   wallPost(x, z, y, h, T, color, cap, o = {}) { const over = o.over ?? .02, H = o.capH ?? .12, w = T / 2 + over; this.add(new THREE.CylinderGeometry(T / 2, T / 2, h - H + .01, o.seg || 16, 1, true), color, x, y + (h - H + .01) / 2, z); return this.add(puff(w, w, H, { seg: o.seg || 16, r: min(H * .49, w), n: 2 }), cap, x, y + h - H / 2, z); }
   // Fat leg from the ground up to a point, thinner below, with a rubber shoe
-  leg(x0, z0, x1, h, z1, t, color, foot) { this.bar([x0, t * .7, z0], [x1, h, z1], t * .82, color, { t2: t, own: 1, seg: 8, open: 1 }); if (foot) this.add(lathe([[t * 1.22, 0], [t * 1.28, t * .55], [t * 1.05, t * 1.35], [t * .5, t * 1.7]], 9), foot, x0, 0, z0); return this; }
+  leg(x0, z0, x1, h, z1, t, color, foot) { this.bar([x0, t * .7, z0], [x1, h, z1], t * .82, color, { t2: t, own: 1, seg: 7, open: 1 }); if (foot) this.add(lathe([[t * 1.26, 0], [t * 1.22, t * .9], [t * .6, t * 1.7]], 8), foot, x0, 0, z0); return this; }
   // A raised shape on a wall that looks south, z = the wall: window frames, panels, signs. shape: [w, h] or points; no back, so it is cheap
   relief(shape, t, x, y, z, color, o = {}) { const pts = Array.isArray(shape[0]) ? shape.map(([a, b, r]) => [a, -b, r]) : shape; return this.add(soft(pts, t, { r: min(.04, t * .48), rb: 0, open: 1, n: 1, ...o }).rotateX(PI / 2), color, x, y, z + t / 2, o); }
   frame(shape, x, y, z, color, o = {}) { return this.add(rim(shape, o.w, o.d, o.R, o.nR), color, x, y, z, o); }
-  lathe(points, x, y, z, color, o = {}) { return this.add(lathe(points, o.seg), color, x, y, z, o); }
+  lathe(points, x, y, z, color, o = {}) { return this.add(lathe(points, FAR.on ? max(7, Math.round((o.seg || 14) * .75)) : o.seg), color, x, y, z, o); }
   // Changes the shape of everything added since list was n long: fn(v) moves a point
   bend(n, fn) { const v = V(); for (const g of this.list.slice(n)) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { fn(v.fromBufferAttribute(p, i)); p.setXYZ(i, v.x, v.y, v.z); } } return this; }
   // Fat round letters on a wall that faces south. px: a fifth of a capital's height; o.fat thickness of the stroke

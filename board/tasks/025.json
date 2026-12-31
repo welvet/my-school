@@ -23,6 +23,14 @@
     {
       "by": "colour",
       "text": "Also in town.js: the flat grey roof of the modern house = C.roof, its near-black trim = C.roof or C.woodDark in larger pieces (C.dark only for thin edges). Seen in a picture: the villa with C.roofRed looks right."
+    },
+    {
+      "by": "art",
+      "text": "colour's notes are in: calm() in Kit.add, C.roofRed, C.roof, C.glass, LOOK.glass2, C.rock, villa3 with C.roof and C.woodDark. Unseen triangles are cut, see contracts.md. Weak graphics (AMD): pixels cost about 11 of 17 ms, triangles and shadows about 6."
+    },
+    {
+      "by": "art",
+      "text": "done: furniture, town, thumbnails, triangles cut. Pictures: shots/look-a, shots/cut-1.png, shots/thumbs-1.png. Waiting in requests.md: outMat both sides, chalk place, variants."
     }
   ]
 }
