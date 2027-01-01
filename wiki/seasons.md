@@ -55,6 +55,40 @@ Rules (src/logic.js, tables in src/data.js). Pure, no three, no texts elsewhere.
 - `L.feastReady()` -> `{ main, n, want: 5, done }`. `L.endDay()` closes every kind of day, its result has `kind`, `feast: { n, coins, star }` or null, `visits: [...]`, and `boxed: n`, how many decorations went into the box (0 but on the first morning of a season). `feast` also has `joy`; `visits: [{ cls, guest, ready, coins, happy, smart }]`. On the holiday `rows` is empty, `pay` and `food` are 0, `state` is 200, nobody joins or leaves the queue, applicants stay. Festival and holiday neither count nor break the clean days. `feast.coins` and the coins of visits are not part of `state`.
 - `L.side()` -> the small card, or null: `{ kind: 'guest'|'feast', icon, text, a, b, point, cls?, room?, f? }`; `point` is `['items' | 'walls', t]` for a guest, `['feast', t]` for the festival, null when all is there. `dayCheck()` is null on festival and holiday. A guest comes first, then the festival; the nearest day wins.
 - Choice events: `snow` only in winter, `lucia` no longer begins; none on days 10 to 12 or on a day with a visit.
-People (src/art/people.js): `a.wear`: 'autumn'|'winter'|'spring'|'summer' for outdoors, undefined = indoors. `a.costume`: 'bun'|'lucia'|'easter'|'midsummer', all day, over it nothing. `a.part` for a special one: 'crown', 'star', 'tomte'. `a.kind 'guest'` with `a.ref.role` = guest id. `a.winter` stays as long as anybody uses it.
+People: see "People" below.
 World: asks `L.calendar()`; `world.season(id, day)` only for the preview pages. Colours of a season change softly with the day.
 Sim: `sim.startDay()` looks at the kind of day itself. `sim.clock.kind`. Events `visit` `{ cls, guest, on }` and `feast` `{ step }` for sound and interface.
+
+## People
+src/art/people.js draws; src/art/wardrobe.js holds clothes, costumes, guests and carried things; src/art/feast-poses.js the poses. All fields may change at any time.
+- `a.wear`: 'autumn' | 'winter' | 'spring' | 'summer' outdoors, undefined indoors. `a.winter = true` still means winter when `a.wear` is empty. What somebody wears hangs on `a.look` only, so it stays the same from day to day.
+- `a.costume`: 'bun' | 'lucia' | 'easter' | 'midsummer', for children and grown-ups, indoors and out; goes before `a.wear`. `a.part`, with 'lucia': 'crown', 'star' (carries the star by itself), 'tomte' (a grown-up gets beard and sack). A bike helmet goes over every hat.
+- `a.hold`, a thing in the hand while standing, walking, running, in `parade`: 'candle', 'bun', 'gift', 'book', 'puppy', 'guitar', 'star', 'broom', 'flag', 'staff', 'flask', 'eggs', 'mushrooms' (baskets), 'medkit', 'hose'. undefined = what belongs to the costume or guest, false = nothing. Put away by itself when the hands are busy (tray, ball, bike) and mostly when seated.
+- Guest: `a.kind = 'guest'`, `a.ref = { role: id }`, `a.look = guestLook(id)` (face.js; `workerFace(id)` is the portrait). Each carries their thing. The pose of the show is `SHOW[id]` (people.js): doctor `heart`, firefighter `hose`, writer `read`, scientist `pour`, musician `drum`, vet `stroke`, ranger `horn`, astronaut `space`.
+
+Poses, `a.anim`. Place is `a.x a.y a.z`, direction `a.rot`; all stand on the floor unless it says otherwise. "Moves": sim moves the person, the legs follow the speed and stand still when it stops.
+
+| Pose | Needs from sim |
+|---|---|
+| `parade` | moves, one behind the other, about .8 apart; `hold` 'candle' or 'bun' |
+| `ring` | `a.ring = [left, right]`, the agents beside them (both must be in `ring` too); neighbours .5 to .75 apart; rot to the middle; moves along the circle. Left is the next one counter to the clock seen from above, when looking to the middle |
+| `frog` | on the spot or moving slowly; everybody hops at the same time |
+| `seek`, `find` | `seek` moves, `hold` 'eggs'; `find` 1.5 s from `a.age` 0 facing the egg, then the egg stays up. Hide the egg of the world at .45 s |
+| `fly` | riding a broom, hovers by itself; moves. Used with any costume, brings its broom |
+| `eat` with `hold` 'bun' | eats the bun, standing or seated |
+| `give`, `take` | two people face to face, about .75 apart. `give` with `hold` 'gift', `age` from 0. At the hand-over set `hold` false for the giver and 'gift' for the one in `take` |
+| `heart` | the patient .55 in front. The bag stands on the right |
+| `hose` | free space in front; the water is not drawn |
+| `read` | the class in front |
+| `pour` | rounds of 4 s from `a.age`; the puff comes at 2.2 s (sound, cloud) |
+| `drum` | the drum .5 in front; the guitar hangs on the back |
+| `stroke` | .6 free in front: brings the puppy, which stands on the floor |
+| `horn` | rounds of 3.4 s from `a.age`; sounds from .6 to 2.2 s |
+| `space` | .6 free all round, floats .2 above the floor |
+| `ski` | moves along rot; `a.slope` = angle of the ground in radians, down in front is plus: above .1 crouches. Skis and poles come along |
+| `sledge` | moves along rot, `a.slope` tilts it; when it stands still, holds on. Brings the sledge |
+| `kite` | stands or runs; `a.wind` = the way the wind blows, as rot. Kite about 1.5 away and 2.3 high |
+| `tube` | `a.y` = the water. Lies in the rubber ring |
+| `walk` with `hold` 'mushrooms' | nothing more |
+
+Cost: clothes and costumes cost about as much as the winter clothes did before, some .6 ms a frame more than indoor clothes (100 people, slow graphics card).
