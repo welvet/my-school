@@ -220,10 +220,10 @@ test('before the first class the coins for it cannot be wasted', () => {
   while (L.s.task < 9) { solve(); L.claim(); }
 });
 test('surprises: rare, always a free answer, survive saving', () => {
-  school({ all: true }); assert.equal(L.rollEvent(() => 0), null); have('class'); open(1); L.s.day = 5;
+  school({ all: true }); assert.equal(L.rollEvent(() => 0), null); have('class'); open(1); L.s.day = 21; L.load(copyOf(L.s)); // winter, after the guests: snow may fall
   for (const e of EVENTS) { assert.equal(e.choices.length, 2); assert.ok(e.choices.some(c => !(c.money < 0)), e.id); }
-  const seen = new Set(); for (let i = 0; i < 6; i++) { const e = L.rollEvent(() => 0); assert.ok(e); seen.add(e.id); L.load(JSON.parse(JSON.stringify(L.s))); assert.deepEqual(L.rollEvent(), e);
-    assert.ok(L.answerEvent(1).ok || L.answerEvent(0).ok); assert.equal(L.rollEvent(() => 0), null); L.s.day += 3; } assert.equal(seen.size, 6);
+  const seen = new Set(); for (let i = 0; i < 5; i++) { const e = L.rollEvent(() => 0); assert.ok(e); seen.add(e.id); L.load(JSON.parse(JSON.stringify(L.s))); assert.deepEqual(L.rollEvent(), e);
+    assert.ok(L.answerEvent(1).ok || L.answerEvent(0).ok); assert.equal(L.rollEvent(() => 0), null); L.s.ev.day -= 3; } assert.equal(seen.size, 5); assert.ok(seen.has('snow') && !seen.has('lucia'));
   L.s.money = 0; L.s.ev.now = 'window'; assert.ok(!L.answerEvent(0).ok); assert.ok(L.answerEvent(1).ok);
 });
 test('moving is free, keeps the rules, can be undone', () => {
@@ -324,7 +324,7 @@ test('the evening: what is new, and a true way to the next star', () => {
     Math.random = seeded(seed); school({ all: true, litter: 'none' }); staff(2 + seed % 3); const r = makeRoom('class', 0, 9, 7, 5, 5, seed % 2), c = L.openClass(r, 1); if (seed % 4) autoPlan(c);
     let e = L.endDay(); assert.ok(e.news.some(n => n.key === 'class' && n.n === 1) && e.news.some(n => n.key === 'desk')); assert.ok(e.came >= 1); ok(L.addOut('swing', 33, 6)); e = L.endDay(); assert.deepEqual(e.news.map(n => n.key), ['swing']); assert.deepEqual(L.endDay().news, []);
     for (let day = 0, promised = 0; day < 60; day++) {
-      const q = L.nextStep(); if (!q) break; seen.add(q.text.split(':')[0]); assert.ok(q.text.split(' ').length <= 5, q.text); assert.equal(q.of, c.id); const val = () => q.kind === 'smart' ? L.stars(c) : L.happyStars(c), goal = () => q.kind === 'smart' ? L.smartTarget(c) : L.mood(c).target; assert.equal(q.star, val() + 1);
+      const q = L.nextStep(); if (!q) break; seen.add(q.text.split(':')[0]); assert.ok(q.text.split(' ').length <= 5, q.text); assert.equal(q.of, c.id); const val = () => q.kind === 'smart' ? L.stars(c) : L.happyStars(c), goal = () => q.kind === 'smart' ? L.smartTarget(c) + L.mood(c).target * .1 : L.mood(c).target; assert.equal(q.star, val() + 1);
       if (q.soon) { let n = 0; while (val() < q.star && n++ < 9) L.endDay(); assert.ok(val() >= q.star, 'the promised star did not come'); promised++; continue; }
       assert.ok(q.point); const was = goal(), P = c.plan, put = v => { let i = P.findIndex(p => !p || p.k === 'free'); if (i < 0) i = P.findIndex((p, i) => p.k === 'lesson' && P.some((o, j) => j !== i && o?.k === 'lesson' && L.teacherById(o.t).subj === L.teacherById(p.t).subj)); if (i < 0) i = P.findIndex(p => p.k === 'lesson'); P[i] = v; };
       const t = q.text; let did = true; if (q.slot >= 0) { const T = L.s.teachers.find(T => t.endsWith(SUBJ[T.subj].name)); ok(L.setPlan(c, q.slot, T ? { k: 'lesson', t: T.id } : { k: /гр/.test(t) ? 'play' : /бед$|обед/.test(t) ? 'lunch' : 'free' })); } else if (/^Добавь (ещё )?игры/.test(t)) put({ k: 'play' }); else if (/^Добавь обед/.test(t)) put({ k: 'lunch' }); else if (/^Добавь урок/.test(t)) { const T = L.s.teachers.find(T => t.endsWith(SUBJ[T.subj].name)); put({ k: 'lesson', t: T.id }); } else if (/^Найми учителя/.test(t)) { const T = L.s.cands.find(T => t.endsWith(SUBJ[T.subj].name)); L.hire(T.id); assert.match(L.nextStep().text, /./); did = false; }
@@ -574,7 +574,7 @@ test('five stars for learning: the hint says what to do, and it is true', () => 
       for (let i = 0; i < 6; i++) {
         const v = L.version, was = JSON.stringify(L.s), h = L.smartHint(c()); assert.equal(JSON.stringify(L.s), was); assert.equal(L.version, v); assert.ok(h.msg && h.msg.split(' ').length <= 5, h.msg); assert.deepEqual([h.of, h.star, h.kind], [id, 5, 'smart']); assert.ok(h.soon || h.point, h.msg); kinds.add(h.msg.split(':')[0]);
         const did = follow(h); assert.notEqual(did, null, 'cannot follow: ' + h.msg);
-        if (h.days < 9 && (h.soon || h.slot >= 0 || h.point[1] === 'window')) { const now = JSON.stringify(L.s); for (let k = 1; k <= h.days; k++) { assert.ok(L.stars(c()) < 5, 'sooner than said'); L.endDay(); } assert.equal(L.stars(c()), 5, h.msg + ' was no true promise'); kept++; L.load(JSON.parse(now)); }
+        if (h.days < 9 && (h.soon || h.slot >= 0 || h.point[1] === 'window')) { const now = JSON.stringify(L.s); let gift = false; for (let k = 1; k <= h.days && !(gift && L.stars(c()) === 5); k++) { assert.ok(L.stars(c()) < 5, 'sooner than said'); if (L.endDay().visits.length) gift = true; } assert.equal(L.stars(c()), 5, h.msg + ' was no true promise'); kept++; L.load(JSON.parse(now)); }
         if (!did) break;
       }
       L.endDay();
@@ -664,7 +664,7 @@ test('a child or adult of any name may look any way; the hair style goes with th
 });
 test('money over 20 days: too many teachers cost a little, nobody gets stuck', () => {
   const run = (n, classes) => { Math.random = seeded(7); school({ all: true, litter: 'none' }); staff(n); for (let i = 0; i < classes; i++) autoPlan(L.openClass(makeRoom('class', 0, 9 + i * 6, 7, 5, 5), 1)); const m = L.s.money, days = []; for (let i = 0; i < 20; i++) { const was = L.s.money, e = L.endDay(); assert.equal(L.s.money, was + e.state + e.bonus - e.pay - e.food); assert.ok(L.s.money - was >= L.DAY_MIN && Number.isInteger(L.s.money)); days.push(L.s.money - was); } return (L.s.money - m) / 20; };
-  for (const k of [1, 2]) { const a = [4, 5, 6, 8, 12, 25].map(n => run(n, k)); console.log('coins a day,', k, 'classes, 4 5 6 8 12 25 teachers:', a.join(' ')); a.forEach((v, i) => { if (i && a[i - 1] > L.DAY_MIN) assert.ok(v < a[i - 1], 'one more must cost something'); assert.ok(v >= L.DAY_MIN); }); assert.ok(a[0] - a[1] >= 10 && a[0] - a[1] <= 100); }
+  for (const k of [1, 2]) { const a = [4, 5, 6, 8, 12, 25].map(n => run(n, k)); console.log('coins a day,', k, 'classes, 4 5 6 8 12 25 teachers:', a.join(' ')); const least = L.DAY_MIN + (L.GOOD_DAY - L.DAY_MIN) / 20; /* one of the 20 is a holiday */ a.forEach((v, i) => { if (i && a[i - 1] > least) assert.ok(v < a[i - 1], 'one more must cost something'); assert.ok(v >= L.DAY_MIN); }); assert.ok(a[0] - a[1] >= 10 && a[0] - a[1] <= 100); }
 });
 
 /* ---------- version 10: clean hands ---------- */
@@ -702,7 +702,7 @@ test('what can break: many things everywhere, few ways, short words', () => {
 });
 test('about one thing a day, in calm hours, never more than two, and nothing stops', () => {
   let n = 0, days = 0; const kinds = new Set(); for (let seed = 1; seed <= 8; seed++) { Math.random = seeded(seed); busySchool(); const rooms = L.s.rooms.map(r => [L.furnished(r), L.linked(r)]).join(); for (let i = 0; i < 2; i++) { assert.deepEqual(dayOf(), [], 'a quiet beginning'); L.endDay(); } let quiet = 0, two = 0;
-    for (let d = 0; d < 25; d++) { const l = dayOf(); days++; n += l.length; assert.ok(l.length <= 2); if (two) assert.equal(l.length, 0, 'a quiet day after two'); two = l.length === 2; quiet = l.length ? 0 : quiet + 1; assert.ok(quiet < 2, 'two quiet days'); for (const { m, b } of l) { assert.ok(m >= 540 && m <= 800, 'at ' + m); assert.ok(L.isBroken(b.it) && L.isBroken(b.id) && b.how && b.text); kinds.add(b.t); } if (l.length === 2) assert.ok(l[1].m - l[0].m >= 150); assert.equal(L.s.rooms.map(r => [L.furnished(r), L.linked(r)]).join(), rooms, 'a room stays ready'); for (const b of L.broken()) ok(L.fixed(b.id)); assert.equal(L.broken().length, 0); L.endDay(); } }
+    for (let d = 0; d < 25; d++) { if (L.calendar().kind !== 'school') { assert.deepEqual(dayOf(), [], 'festival and holidays'); L.endDay(); continue; } const l = dayOf(); days++; n += l.length; assert.ok(l.length <= 2); if (two) assert.equal(l.length, 0, 'a quiet day after two'); two = l.length === 2; quiet = l.length ? 0 : quiet + 1; assert.ok(quiet < 2, 'two quiet days'); for (const { m, b } of l) { assert.ok(m >= 540 && m <= 800, 'at ' + m); assert.ok(L.isBroken(b.it) && L.isBroken(b.id) && b.how && b.text); kinds.add(b.t); } if (l.length === 2) assert.ok(l[1].m - l[0].m >= 150); assert.equal(L.s.rooms.map(r => [L.furnished(r), L.linked(r)]).join(), rooms, 'a room stays ready'); for (const b of L.broken()) ok(L.fixed(b.id)); assert.equal(L.broken().length, 0); L.endDay(); } }
   assert.ok(n / days > .75 && n / days < 1.25, 'a day ' + n / days); assert.ok(kinds.size >= 7, [...kinds].join()); console.log('broken a day', (n / days).toFixed(2), 'kinds', kinds.size);
   busySchool(); L.s.mend.from = 1; for (let d = 0; d < 12; d++) { dayOf(); assert.ok(L.broken().length <= 2); L.endDay(); } assert.equal(L.broken().length, 2, 'nobody mends: two, not more');
   busySchool(); L.s.mend.from = 1; assert.deepEqual(dayOf(() => false), [], 'the simulation may say no'); assert.deepEqual(L.broken(), []); L.endDay(); assert.ok(dayOf(undefined, 700).every(q => q.m >= 700));

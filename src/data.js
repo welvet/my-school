@@ -62,16 +62,73 @@ export const OUT = {
 for (const o of Object.values(ITEMS)) o.place = 'floor'; for (const o of Object.values(OUT)) o.place = 'yard';
 // What a room needs is furniture, not decoration.
 const NEEDED = new Set(Object.values(ROOMS).flatMap(r => Object.keys(r.need)));
-for (const [k, T] of Object.entries(THINGS)) {
+/* Things of a festival or a guest. The only table of them: the file src/things/<key>.js brings the model and says the same name, cost, place, size and solid (test/seasons.test.js compares).
+   Until that file is there the game leaves the thing out. feast: its season, guest: its guest ('all': the sign), main: the one big thing in the yard.
+   They stand on no usual shelf. size as everywhere: [width, depth], on a wall [width]. solid: nobody walks through it. */
+const F = (feast, name, place, size, cost, more) => ({ feast, name, place, size, cost, ...more }), Q = (guest, name, place = 'floor', size = [1, 1], more = { solid: true }) => ({ guest, name, place, size, cost: 0, max: 1, rooms: ['class', 'fklass'], ...more }), solid = true;
+export const FESTIVE = {
+  giantbun:     F('autumn', 'Большая булочка', 'yard', [3, 3], 60, { solid, main: 1 }),  // a cinnamon bun as high as a child
+  bunstall:     F('autumn', 'Прилавок булочек', 'yard', [2, 1], 50, { solid }),
+  funnypumpkin: F('autumn', 'Смешная тыква', 'yard', [1, 1], 20, { solid }),
+  bunbasket:    F('autumn', 'Корзина булочек', 'floor', [1, 1], 30, { solid }),
+  leafgarland:  F('autumn', 'Гирлянда листьев', 'wall', [2], 25),
+  xmastree:     F('winter', 'Большая ёлка', 'yard', [3, 3], 60, { solid, main: 1 }),
+  santa:        F('winter', 'Санта Клаус', 'yard', [1, 1], 50, { solid }),
+  strawgoat:    F('winter', 'Соломенный козёл', 'yard', [2, 1], 40, { solid }),          // julbock, straw with red ribbons
+  gingerhouse:  F('winter', 'Пряничный домик', 'floor', [1, 1], 40, { solid }),
+  advent:       F('winter', 'Звезда', 'wall', [1], 25),                                  // adventsstjärna, a paper star that shines
+  bigegg:       F('spring', 'Большое яйцо', 'yard', [2, 2], 60, { solid, main: 1 }),
+  easterhare:   F('spring', 'Пасхальный заяц', 'yard', [1, 1], 40, { solid }),
+  feathertwigs: F('spring', 'Пасхальные ветки', 'floor', [1, 1], 30, { solid }),
+  chicks:       F('spring', 'Цыплята', 'floor', [1, 1], 30, { solid }),
+  egggarland:   F('spring', 'Гирлянда яиц', 'wall', [2], 25),
+  flowerarch:   F('summer', 'Цветочная арка', 'yard', [3, 1], 50),                       // one walks through it
+  bigfrog:      F('summer', 'Большая лягушка', 'yard', [2, 2], 40, { solid }),
+  berrycake:    F('summer', 'Клубничный торт', 'floor', [1, 1], 30, { solid }),
+  flowergarland: F('summer', 'Гирлянда цветов', 'wall', [2], 25),
+  sickbear:     Q('doctor', 'Мишка болеет'),                                             // a teddy in a little bed, to be made well
+  firehose:     Q('firefighter', 'Пожарный шланг'),
+  storychair:   Q('writer', 'Кресло сказок'),
+  labtable:     Q('scientist', 'Стол опытов'),
+  drumkit:      Q('musician', 'Барабаны'),
+  puppybed:     Q('vet', 'Домик щенка'),
+  foreststump:  Q('ranger', 'Лесной пень'),
+  rocket:       Q('astronaut', 'Ракета'),
+  welcome:      Q('all', 'Плакат гостю', 'wall', [2], {}),                               // the children's sign VÄLKOMMEN
+};
+// The year, 12 days a season: 1 to 10 school, 11 festival, 12 holidays. Guests come on days 2 to 7, from day 8 on one decorates. things: the main one first.
+const feast = (id, name, icon, main) => ({ id, name, icon, main, things: [main, ...Object.keys(FESTIVE).filter(k => FESTIVE[k].feast === id && k !== main)] });
+export const SEASON_DAYS = 12, FEAST_DAY = 11, DECORATE_FROM = 8, VISIT_DAYS = [2, 7], FEAST_GOAL = 5, FEAST_COINS = 200, VISIT_COINS = 60;
+export const SEASONS = [
+  { id: 'autumn', name: 'Осень', icon: '🍂', feast: feast('autumn', 'День булочек', '🧁', 'giantbun') },
+  { id: 'winter', name: 'Зима', icon: '❄️', feast: feast('winter', 'Люсия и Рождество', '🎄', 'xmastree') },
+  { id: 'spring', name: 'Весна', icon: '🌷', feast: feast('spring', 'Пасха', '🥚', 'bigegg') },
+  { id: 'summer', name: 'Лето', icon: '☀️', feast: feast('summer', 'Мидсоммар', '🌼', 'maypole') }, // the maypole is an ordinary thing too, so it never goes into the box
+];
+// thing: what the class puts up for this guest, beside the sign. Who comes again begins with the first.
+export const SIGN = 'welcome';
+export const GUESTS = [
+  { id: 'doctor', name: 'Врач', icon: '🩺', thing: 'sickbear' },
+  { id: 'firefighter', name: 'Пожарный', icon: '🚒', thing: 'firehose' },
+  { id: 'writer', name: 'Писатель', icon: '📚', thing: 'storychair' },
+  { id: 'scientist', name: 'Учёный', icon: '🔬', thing: 'labtable' },
+  { id: 'musician', name: 'Музыкант', icon: '🎸', thing: 'drumkit' },
+  { id: 'vet', name: 'Ветеринар', icon: '🐶', thing: 'puppybed' },
+  { id: 'ranger', name: 'Лесник', icon: '🌲', thing: 'foreststump' },
+  { id: 'astronaut', name: 'Космонавт', icon: '🚀', thing: 'rocket' },
+];
+export function addThing(k, T) {
   const { name, cost, place, size, rooms, back, max, solid, unlock, use, through, outer } = T, D = { name, cost, place, w: size[0], d: size[1] || 1, thing: 1, ...(through || NEEDED.has(k) ? {} : { decor: 1 }) };
   for (const [q, v] of Object.entries({ rooms, back, max, unlock, use, through, outer })) if (v !== undefined && v !== false) D[q] = v;
   if (place === 'floor' && !solid) D.flat = 1; if (place === 'yard' && solid) D.solid = 1;
+  const own = FESTIVE[k]; if (own) { for (const q of ['feast', 'guest', 'main']) if (own[q]) D[q] = own[q]; if (own.guest) { D.max = 1; D.rooms = own.rooms; delete D.decor; } }
   (place === 'yard' ? OUT : ITEMS)[k] = D;
 }
+for (const [k, T] of Object.entries(THINGS)) addThing(k, T);
 // many: one wants several of them, so it stays in the hand after a click. Everything else leaves the hand.
 for (const k of [...Object.values(ROOMS).flatMap(r => Object.keys(r.need).filter(t => r.need[t] > 1)), 'plant', 'window', 'poster', 'drawings', 'tree', 'flowers', 'path']) (ITEMS[k] || OUT[k]).many = 1;
 // What a child in the queue may like: one thing that children play with.
-export const LIKES = Object.entries({ ...ITEMS, ...OUT }).filter(([k, D]) => (THINGS[k]?.use || D.play) && !D.unlock && !NEEDED.has(k)).map(([k]) => k);
+export const LIKES = Object.entries({ ...ITEMS, ...OUT }).filter(([k, D]) => (THINGS[k]?.use || D.play) && !D.unlock && !FESTIVE[k] && !NEEDED.has(k)).map(([k]) => k);
 /* What can break and how it looks. how: the few ways the world knows: spray (little fountain), tilt (hangs askew), wobble, tumble (small things fall out), stuck, squeak, note (a false one).
    y: height of the spot above the floor, tool: 'hammer' or 'spanner', text: what one sees, broke: for the task and the evening. A thing in src/things may say it itself: breaks: { how, y, tool, text, broke }. */
 const B = (how, y, tool, text, broke) => ({ how, y, tool, text, broke });
@@ -195,14 +252,14 @@ export const TASKS = [
 ];
 // Where the tasks of a first-version save (33 of them) are now.
 export const V1_TASKS = [0, 1, 2, 3, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39];
-// Rare small choices. One choice is always free. money, happy and smart are added; no money field means free.
+// season: only then. old: begins no more, but a save may still ask it. Rare small choices. One choice is always free. money, happy and smart are added; no money field means free.
 export const EVENTS = [
-  { id: 'snow',   icon: '🌨️', text: 'Много снега!', choices: [{ icon: '⛄', text: 'Лепить', happy: 15, after: 'Во дворе снеговики' }, { icon: '📖', text: 'Учиться', smart: 6, after: 'В классах тепло' }] },
+  { id: 'snow', season: 'winter',  icon: '🌨️', text: 'Много снега!', choices: [{ icon: '⛄', text: 'Лепить', happy: 15, after: 'Во дворе снеговики' }, { icon: '📖', text: 'Учиться', smart: 6, after: 'В классах тепло' }] },
   { id: 'window', icon: '🪟', text: 'Мяч разбил окно', choices: [{ icon: '🔨', text: 'Чинить', money: -100, after: 'Окно как новое' }, { icon: '📦', text: 'Картон', happy: -8, after: 'Немного дует' }] },
   { id: 'buns',   icon: '🧁', text: 'Класс испёк булочки', choices: [{ icon: '🪙', text: 'Продать', money: 200, after: 'Родители всё купили' }, { icon: '😋', text: 'Съесть', happy: 12, after: 'Осталось 0 булочек' }] },
   { id: 'dog',    icon: '🐕', text: 'В школу пришла собака', choices: [{ icon: '🎾', text: 'Играть', happy: 14, smart: -3, after: 'Собака съела тетрадь' }, { icon: '🏠', text: 'Домой', money: 100, after: 'Хозяин сказал спасибо' }] },
   { id: 'moose',  icon: '🫎', text: 'Во дворе лось', choices: [{ icon: '👀', text: 'Смотреть', happy: 12, after: 'Лось смотрел в ответ' }, { icon: '✏️', text: 'Рисовать', smart: 6, after: 'Все нарисовали рога' }] },
-  { id: 'lucia',  icon: '🕯️', text: 'Скоро праздник Люсия', choices: [{ icon: '🎶', text: 'Праздник', money: -150, happy: 20, after: 'Дети пели со свечами' }, { icon: '📖', text: 'Уроки', smart: 4, after: 'Песню спели тихо' }] },
+  { id: 'lucia', old: 1, icon: '🕯️', text: 'Скоро праздник Люсия', choices: [{ icon: '🎶', text: 'Праздник', money: -150, happy: 20, after: 'Дети пели со свечами' }, { icon: '📖', text: 'Уроки', smart: 4, after: 'Песню спели тихо' }] },
 ];
 export const NAMES = {
   girl: ['Эльса', 'Альва', 'Майя', 'Вильма', 'Сага', 'Астрид', 'Фрейя', 'Алиса', 'Ингрид', 'Стина', 'Лейла', 'Нора', 'Эбба', 'Тува', 'Амина', 'Лив', 'Сельма', 'Юлия'],
