@@ -2,6 +2,8 @@
 import * as L from '../logic.js';
 import { missing, wanted } from './go.js';
 export const G = { L, sim: null, world: null, tool: null, tray: null, panel: null, arg: null, slot: 0, cls: null, dirty: false, started: false };
+// How fast the day goes: slow enough to watch the children, as it was made, twice that. A new game and a loaded one begin with the first; afterwards it stays as the player set it.
+export const SPEEDS = [.6, 1, 2];
 const KEY = 'my-school-1';
 export const saved = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s?.floors ? s : null; } catch { return null; } };
 export function save() { G.dirty = false; if (!G.started) return; const c = G.sim.clock; L.s.min = c.on ? Math.floor(c.min) : null; L.s.still = c.on && !c.speed ? 1 : 0; try { localStorage.setItem(KEY, JSON.stringify(L.s)); localStorage.setItem(KEY + '-undo', JSON.stringify(L.undoData().slice(-10))); } catch { localStorage.removeItem(KEY + '-undo'); } }

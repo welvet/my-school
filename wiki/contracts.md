@@ -477,3 +477,12 @@ Nothing new to call for building: `addFloor` anywhere on the ground begins a bui
 - A stroke of the eraser that takes nothing says why. A path drawn quickly has no gaps.
 - `advice()` key `far` is a small card in the evening («Туалет далеко. Можно построить ещё»), at most every third day (`s.seenFar`); it is never the big button.
 <!-- interface -->
+
+### Version 15, sim: slower days, the queue at the toilet, ways round the furniture
+- Speed: `SPEEDS = [.6, 1, 2]` in src/ui/game.js, the first is the default after loading and for a new game; later mornings keep what the player chose (`G.speed`). `clock.speed` may be any number. In the evening people go at `clock.speed` too, but never faster than 1; a feast always runs at 1. What is drawn for a thing in the sim must run on sim time (`dt * clock.speed`).
+- Toilet: everybody goes to the door first, then the line, then in. `wcLine(r)` is always outside: along the wall beside the door, on along the walls of the same corridor or room, in the last resort in the yard. A toilet is held until a sink is free, so inside there is one child to a toilet and one to a sink, never a second line. With a long line (toilets + 3) nobody else sets off.
+- Ways inside a room: src/ways.js. A point every quarter cell, its cost grows with how deep a body would be in a thing; where there is no free way people squeeze past beside it, slowly and turned sideways. Outside rooms (corridor, yard) people still go by cells.
+- `HULLS` in src/spots.js says what ground a thing really takes, `[x0, x1, z0, z1, soft]`. A new thing that does not fill its cells but for a rim needs a line there.
+- A place in front of a thing (a blackboard, say) moves to the nearest clear spot when other furniture stands on it.
+- test/bumps.js measures who walks through what, against the real models; the test holds the limits. Share of the walking time before and after, per cent. Through the middle: school .76 > .02, full class 1.28 > .01, village .82 > .03, tower .18 > .02. Body half in a thing or more: 2.2 > .8, 4.2 > 1.2, 2.7 > 1.7, .8 > .3. What is left are mostly ends of benches and chairs in rooms without any gap.
+<!-- sim -->

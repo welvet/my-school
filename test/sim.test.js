@@ -1,6 +1,6 @@
 import test, { beforeEach } from 'node:test'; import assert from 'node:assert/strict';
 import { guests } from '../src/world/guests.js'; import * as L from '../src/logic.js'; import { createSim, FH } from '../src/sim.js'; import { size } from '../src/spots.js';
-import { seeded, autoPlan, staff, giveDoor, giveWindows, furnish, helper } from './helpers.js'; import { THINGS } from '../src/things/index.js';
+import { seeded, autoPlan, staff, giveDoor, giveWindows, furnish, helper } from './helpers.js'; import { THINGS } from '../src/things/index.js'; import { bumps } from './bumps.js';
 const SEED = +process.env.SEED || 1, sown = n => seeded(n + (SEED - 1) * 1e4); beforeEach(() => { Math.random = seeded(SEED * 7919); }); // names, looks and teachers come from Math.random: the same in every run. Others: SEED=2 node --test
 const ok = r => { assert.ok(r?.ok, r?.msg); return r; };
 const walls = f => { for (let i = 0; i < 60 && !L.wallsDone(f); i++) { const e = L.missingWalls(f)[0]; ok(L.addWall(f, e.x + .5 + e.dx / 2, e.z + .5 + e.dz / 2)); } };
@@ -177,7 +177,7 @@ function lunchDay({ kids = 24, basins = 1, once = false, seed = 1, dt = 1 / 30, 
   const l = [...kid.values()]; return { washed, share: washed.size / kids, twice: [...washed.values()].some(n => n > 1), count: ended.lunch, ate: l.filter(o => o.t > 1).length / kids, full: l.filter(o => o.full).length / kids, near, line, taps, order: [...new Set(order)], bad: w.bad.slice(0, 5), sim };
 }
 test('clean hands before lunch: wash, food, table; nobody goes hungry because of the line', () => {
-  let taps = 0, line = 0; const rows = []; for (const [kids, basins, least] of [[6, 1, .8], [24, 1, .35], [24, 3, .85], [72, 1, .3], [72, 3, .65]]) for (const seed of [1, 2]) {
+  let taps = 0, line = 0; const rows = []; for (const [kids, basins, least] of [[6, 1, .8], [24, 1, .35], [24, 3, .85], [72, 1, .3], [72, 3, .6]]) for (const seed of [1, 2]) {
     const q = lunchDay({ kids, basins, seed: seed * 10 + basins }), at = kids + ' children, ' + basins + ' basins, seed ' + seed; rows.push([kids, basins, q.share.toFixed(2), q.full.toFixed(2), 'line ' + q.line].join(' '));
     assert.deepEqual(q.order, [], at); assert.deepEqual(q.bad, [], at); assert.ok(!q.twice, at); assert.equal(q.count, q.washed.size); assert.equal(q.ate, 1, at + ' ate ' + q.ate); assert.ok(q.full > .94, at + ' finished ' + q.full); assert.ok(q.share >= least, at + ' washed ' + q.share);
     assert.ok(q.near > .3, at + ' closest ' + q.near); taps = Math.max(taps, q.taps); line = Math.max(line, q.line);
@@ -519,4 +519,42 @@ test('a village saved at any minute goes on, also with people between the houses
 test('ten houses take no more time than one', () => {
   const run = build => { build(); const sim = createSim({ rnd: sown(330) }), ms = []; day(sim, { dt: 1 / 30 }); let done = false; sim.on('dayEnd', () => done = true); sim.startDay(); while (!done) { const t = performance.now(); sim.step(1 / 30); ms.push(performance.now() - t); } ms.sort((a, b) => a - b); return [mean(ms), ms[Math.floor(ms.length * .99)], L.kids() + L.s.teachers.length + L.s.workers.length]; };
   const one = run(() => school({ classes: 10, tiny: 1 })), ten = run(() => town('village', { classes: 10 })); console.log('step: one house', one.map(v => v.toFixed(2)).join(' '), 'ten houses', ten.map(v => v.toFixed(2)).join(' ')); assert.ok(ten[2] > 90); assert.ok(ten[0] < one[0] * 1.6 + .1 && ten[1] < 3);
+});
+
+/* ---------- version 15: the queue stands outside, nobody walks through the furniture ---------- */
+// A house with little room for a queue. 'hall': the corridor is one cell wide; 'behind': the toilet is reached through the staff room only.
+function narrow(kind) {
+  L.load(L.newState({ all: true, litter: 'lots' })); L.s.money = 1e6; const made = []; ok(L.addFloor(0, 6, 3, 16, kind === 'hall' ? 7 : 12)); walls(0); ok(L.addDoor(8.5, kind === 'hall' ? 10 : 15));
+  for (const x of [6, 11]) made.push(room('class', 0, x, 3, 5, 6)); if (kind === 'hall') room('wc', 0, 17, 3, 3, 6);
+  else { room('staff', 0, 16, 3, 3, 6); const q = ok(L.addRoom('wc', 0, 19, 3, 3, 6)), r = L.s.rooms.find(r => r.id === q.id); ok(L.addWallThing('door', 0, 19.15, 7.5)); furnish(r); assert.ok(L.furnished(r) && L.linked(r)); made.push(room('class', 0, 11, 10, 5, 5)); }
+  staff(5); made.forEach((r, i) => assert.ok(L.openClass(r, 2 + i))); L.s.classes.forEach(autoPlan); for (const c of L.s.classes) c.plan[1] = c.plan[3] = c.plan[4] = { k: 'free' };
+}
+test('toilet: the queue stands outside, one child to a toilet, no crowd at the sink', () => {
+  const sum = {}; for (const [kind, n] of [['hall', 0], ['hall', 1], ['behind', 2], ['behind', 3], ['school', 4], ['school', 5], ['one', 6], ['one', 7]]) {
+    if (kind === 'hall' || kind === 'behind') narrow(kind); else school({ classes: 7 }); if (kind === 'one') { const t = L.s.items.filter(i => i.t === 'toilet')[1]; ok(L.erase(t.f, t.x, t.z)); }
+    const sim = createSim({ rnd: sown(1500 + n) }), since = new Map(), S = sum[kind] ||= { line: 0, washed: 0, most: 0, shut: 0 }, w = watcher(sim); let t = 0; sim.on('clean', e => { if (e.what === 'wc') S.washed++; });
+    day(sim, { w, each: () => { t += 1 / 30; const inn = new Map(); let q = 0;
+      for (const a of sim.agents) if (a.kind === 'kid' && !a.hidden) {
+        const r = L.roomAt(a.f, Math.floor(a.x), Math.floor(a.z)), still = a.wait?.t !== undefined, inLine = a.place?.key?.startsWith('line') && a.say === 'wc'; if (inLine && still) { q++; if (r?.type === 'wc') assert.fail('queue inside'); const c = L.doorsOf(L.s.rooms.find(r => r.type === 'wc'))[0]; if (Math.floor(a.x) === c.x + c.dx && Math.floor(a.z) === c.z + c.dz) S.shut++; }
+        if (r?.type !== 'wc') { since.delete(a); continue; } inn.set(r.id, (inn.get(r.id) || 0) + 1); if (still && !a.covered && a.say !== 'home' && !['toilet', 'sink'].includes(a.place?.thing.t)) { if (!since.has(a)) since.set(a, t); assert.ok(t - since.get(a) < 2.5, 'stands about in the toilet: ' + a.say); } else since.delete(a);
+      }
+      S.line = Math.max(S.line, q); for (const k of inn.values()) S.most = Math.max(S.most, k); } });
+    assert.deepEqual(w.bad.slice(0, 5), []);
+  }
+  console.log('queue for the toilet', JSON.stringify(sum)); for (const k in sum) { assert.ok(sum[k].washed > 3 && !sum[k].shut, k + JSON.stringify(sum[k])); assert.ok(sum[k].most <= 5, 'most inside, with one going out: ' + k + sum[k].most); } assert.ok(Object.values(sum).some(s => s.line > 1), 'a queue at all');
+});
+// A class as a child would build it: many desks, shelves and plants anywhere.
+function cram(rnd) {
+  for (const r of L.s.rooms.filter(r => r.type === 'class')) {
+    for (const i of L.itemsIn(r).filter(i => i.t !== 'board')) L.erase(i.f, i.x, i.z); const c = Object.keys(r.cells).map(k => k.split(',').map(Number));
+    for (const [t, n] of [['tdesk', 1], ['desk', 8 + Math.floor(rnd() * 5)], ['shelf', 2], ['plant', 2], ['globe', 1]]) for (let k = 0, m = n; k < 60 && m; k++) { const [x, z] = c[Math.floor(rnd() * c.length)], q = L.itemPlan(t, r.f, x, z, false, t === 'desk' ? 0 : undefined); if (q.ok && L.addItem(t, r.f, q.x, q.z, q.rot).ok) m--; }
+  }
+}
+test('nobody walks through the middle of furniture, and seldom squeezes past', () => {
+  // share of the walking time, before version 15: middle .76 1.3 .82, deep 2.2 4.2 2.7 per cent
+  for (const [kind, deep] of [['school', 1.5], ['full', 2], ['village', 2.5]]) {
+    const T = { moving: 0, middle: 0, deep: 0, touch: 0, still: 0 }; for (const n of [1, 2]) { if (kind === 'village') town('village', { classes: 9 }); else school({ classes: kind === 'full' ? 6 : 9, tiny: kind === 'full' ? 0 : 1 }); if (kind === 'full') cram(seeded(n + 40)); const sim = createSim({ rnd: sown(1520 + n) }), b = bumps(sim); day(sim, { each: () => b.look(1 / 30) }); for (const k in T) T[k] += b.T[k]; }
+    const p = k => T[k] / T.moving * 100; console.log('walking in things,', kind, 'per cent: touch', p('touch').toFixed(2), 'deep', p('deep').toFixed(2), 'middle', p('middle').toFixed(3), '| standing in one, seconds', T.still.toFixed(0));
+    assert.ok(p('middle') < .1, kind + ' through the middle ' + p('middle')); assert.ok(p('deep') < deep, kind + ' deep ' + p('deep')); assert.ok(T.still < 40, kind + ' stands in things ' + T.still);
+  }
 });

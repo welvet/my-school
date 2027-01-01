@@ -28,6 +28,15 @@ export const PITCH = { x: 5.9, z: 3.3, goal: 1.1 };           // half length, ha
 export const CAR_X = [-3, -1, 1, 3];                           // four places on one car park
 export const LANE = { west: 33.3, east: 35.7 };                // z of the two lanes, Swedish right-hand traffic
 export const size = t => { const D = ITEMS[t] || OUT[t], T = THINGS[t]; return D?.w ? D : T ? { ...T, w: T.size[0], d: T.size[1] || 1 } : D; };
+// The ground a thing really takes, [x0, x1, z0, z1] round its centre, for walkers; a fifth value: a chair or a low edge, one brushes past it. What is not named here fills its cells but for a rim.
+const BACK = (w, z) => [[-w, w, -.42, z]], ROUND = r => [[-r, r, -r, r]], CHAIR = [-.22, .22, .05, .47, 1];
+export const HULLS = {
+  desk: [[-.45, .45, -.4, .1], CHAIR], bench: [[-.48, .48, -.4, .08], [-.2, .2, .08, .42, 1]], chair: [[-.25, .25, -.4, -.08], CHAIR], tdesk: [[-.48, .48, -.08, .48], [-.28, .28, -.47, -.08, 1]],
+  table: [[-.92, .92, -.43, .43], [-.9, .9, -.91, -.43, 1], [-.9, .9, .43, .91, 1]], lowtable: [[-.65, .65, -.65, .65], [-.22, .22, -.99, .99, 1], [-.99, .99, -.22, .22, 1]], piano: [[-.94, .94, -.4, .12], [-.45, .45, .2, .62, 1]], booknook: [[-.99, .99, -.91, -.25], [-.9, .9, -.22, .7, 1]],
+  shelf: BACK(.5, -.01), sink: BACK(.47, .13), toilet: BACK(.45, .26), counter: BACK(.5, .26), fridge: BACK(.45, .28), hoop: BACK(.5, .18), aquarium: BACK(.92, .28), globe: BACK(.5, .15), hamster: BACK(.49, .22), lucia: BACK(.47, .21), playkitchen: BACK(.96, .25), skeleton: BACK(.32, .22), volcano: BACK(.49, .23),
+  sofa: BACK(.97, .38), basin: BACK(.95, .43), foosball: [[-.69, .69, -.41, .41]], pingpong: [[-.94, .94, -.55, .55]], bin: ROUND(.22), cactus: ROUND(.35), robot: [],
+};
+export const hull = t => HULLS[t] || (([w, d]) => [[-w, w, -d, d]])([size(t).w / 2 - .05, size(t).d / 2 - .05]);
 // rot 0..3: quarter turns, 1 faces east. A thing on a wall (it has dx, dz) looks back into the room.
 export const angle = o => o.dx === undefined ? (o.rot || 0) * E : Math.atan2(-o.dx, -o.dz);
 export const dims = o => { const D = size(o.t); return (o.rot || 0) % 2 ? { w: D.d, d: D.w } : { w: D.w, d: D.d }; };

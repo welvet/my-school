@@ -1,6 +1,6 @@
 // Always on the screen: the purse, the day, the shelf with everything one can take, storeys, marks above rooms.
 import { ROOMS, ITEMS, OUT, PRICE, SUBJ, ACT, FOOD, WORKERS } from '../data.js';
-import { G, spotOf, aim, floorNow, paused, clearTray, showSchool, rem, homeRoom, goal } from './game.js';
+import { G, SPEEDS, spotOf, aim, floorNow, paused, clearTray, showSchool, rem, homeRoom, goal } from './game.js';
 import { el, put, btn, coins, num, icon, mark } from './dom.js';
 import { queue } from './kids.js';
 import { spanner, pic, who, DISH, helper, adult, planPic, undoPic, subj, ACT_PIC } from './pictures.js';
@@ -70,8 +70,9 @@ export function updateHud(dt) {
   const clock = G.sim.clock, a = aim(), T = G.tool, done = L.progress()?.done;
   if (money == null || Math.abs(s.money - money) < 1) money = s.money; else money += (s.money - money) * Math.min(1, dt * 7);
   put(top, `<div class="piece still purse">${icon.coin}<b>${num(money)}</b></div>`);
+  const pace = Math.max(0, SPEEDS.indexOf(clock.speed || G.speed));
   // the day: the clock with six lessons, stop and go, one button for how fast
-  const day = clock.on ? `<div class="piece still clock"><b class="time"></b><span>${Array.from({ length: 6 }, (_, i) => `<u class="${i < clock.slot ? 'gone' : i === clock.slot ? 'now' : ''}"></u>`).join('')}</span></div>` + btn('pause', 'round ' + (clock.speed ? '' : 'hot'), clock.speed ? icon.pause : icon.play) + btn('speed:' + ({ 1: 2, 2: 4, 4: 1 }[clock.speed || G.speed || 1]), 'round', icon.speed({ 1: 1, 2: 2, 4: 3 }[clock.speed || G.speed || 1]))
+  const day = clock.on ? `<div class="piece still clock"><b class="time"></b><span>${Array.from({ length: 6 }, (_, i) => `<u class="${i < clock.slot ? 'gone' : i === clock.slot ? 'now' : ''}"></u>`).join('')}</span></div>` + btn('pause', 'round ' + (clock.speed ? '' : 'hot'), clock.speed ? icon.pause : icon.play) + btn('speed:' + SPEEDS[(pace + 1) % 3], 'round', icon.speed(pace + 1))
     : G.eve ? btn('evening', 'day late hot', icon.moon + 'Вечер') : L.unlocked('day') ? btn('day', `day ${done || !s.classes.length ? '' : 'sky'} ${a[0] === 'day' ? 'hot' : ''}`, icon.sun + 'Начать день') : '';
   put(right, day + btn('menu', 'round', icon.menu));
   if (clock.on) { const e = right.querySelector('.time'), m = Math.floor(clock.min / 5) * 5, x = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; if (e.textContent !== x) e.textContent = x; }

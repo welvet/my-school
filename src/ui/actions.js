@@ -1,6 +1,6 @@
 // Everything a click can do. Buttons carry data-do="name:a:b".
 import { ROOMS, SUBJ, WORKERS } from '../data.js';
-import { G, save, saved, savedUndo, floorNow, showSchool, showSpot, spotOf, photo, goal, roomHere, homeRoom } from './game.js';
+import { G, SPEEDS, save, saved, savedUndo, floorNow, showSchool, showSpot, spotOf, photo, goal, roomHere, homeRoom } from './game.js';
 import { where, stairsDoor, shellFor, houses, workAt, FIRST } from './go.js'; import { size as newSize, entranceIn, firstFor } from './draft.js';
 import { el, put, nudge, btn } from './dom.js';
 import { art, who, adult, known, pic } from './pictures.js';
@@ -61,7 +61,7 @@ const faceOf = act => document.querySelector(`[data-do="${act}"]`)?.closest('.ca
 const toDesk = l => requestAnimationFrame(() => requestAnimationFrame(() => l.forEach(([a, id], i) => { const e = document.querySelector(`[data-do="ask:kid:${id}"] .face`), b = e?.getBoundingClientRect(); if (a && b) e.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 380, delay: i * 70, fill: 'backwards', easing: 'cubic-bezier(.3,.7,.3,1.15)' }); })));
 const shown = () => { G.oops = 0; G.sel = null; G.sim.sync(); G.dirty = true; if (floorNow() >= L.s.floors.length) G.world.setView(L.s.floors.length - 1); }; // after a step back or forth
 const change = () => { G.sim.sync(); G.dirty = true; };
-function begin(state, undo) { L.load(state, undo); workAt(); G.started = true; G.cls = G.hint = null; G.slot = 0; const min = state.min, still = state.still; show(null); G.sim.sync(); G.world.setView(0); showSchool(); G.refit = true; if (min) { G.sim.clock.speed = 1; G.sim.startDay({ min }); if (still) G.sim.clock.speed = 0; } save(); }
+function begin(state, undo) { L.load(state, undo); workAt(); G.started = true; G.cls = G.hint = null; G.slot = 0; const min = state.min, still = state.still; show(null); G.sim.sync(); G.world.setView(0); showSchool(); G.refit = true; G.sim.clock.speed = G.speed = SPEEDS[0]; if (min) { G.sim.startDay({ min }); if (still) G.sim.clock.speed = 0; } save(); }
 // What stands empty when a teacher goes.
 const lessonsLeft = id => { const n = L.s.classes.reduce((n, c) => n + c.plan.filter(p => p?.k === 'lesson' && p.t === id).length, 0); return !n ? '' : n === 1 ? '1 урок останется без учителя' : `${n} ${n < 5 ? 'урока' : 'уроков'} останутся без учителя`; };
 const asks = {
@@ -140,10 +140,10 @@ export const act = {
     G.event = L.rollEvent(); G.said = null; if (G.event) { play('coin'); G.dirty = true; return show('event'); } act.morning();
   },
   morning() { show(null); G.hint = null; G.world.setView(0); showSchool(26, true);
-    play('bell'); G.sim.clock.speed = 1; G.sim.startDay(); save(); },
+    play('bell'); G.sim.clock.speed = G.speed || SPEEDS[0]; G.sim.startDay(); save(); },
   answer(i) { const r = L.answerEvent(+i); if (!r.ok) { play('no'); return toast(r.msg); } play(r.money < 0 ? 'coin' : 'win'); G.said = r; G.dirty = true; },
   side(k) { G.side = k; G.page = null; play('click'); },
-  pause() { const c = G.sim.clock; if (c.speed) { G.speed = c.speed; c.speed = 0; } else c.speed = G.speed || 1; play('click'); },
+  pause() { const c = G.sim.clock; if (c.speed) { G.speed = c.speed; c.speed = 0; } else c.speed = G.speed || SPEEDS[0]; play('click'); },
   speed(n) { G.speed = +n; if (G.sim.clock.speed) G.sim.clock.speed = +n; play('click'); },
   food(k) { L.s.food = k; play('pick'); G.dirty = true; },
   toPlan(id) { play('click'); G.cls = +id; show('plan'); act.first(); },

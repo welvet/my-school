@@ -1,6 +1,7 @@
 // The scene of the title for a child who has no school yet: a school that could be built here, in the middle of a long break.
 // It is only a picture. begin() in actions.js always loads the child's own state, and nothing is saved before that.
 import * as L from '../logic.js';
+import { SPEEDS } from './game.js';
 const YARD = [['swing', 31, 6], ['slide', 35, 6], ['sandbox', 31, 11], ['carousel', 35, 11], ['hopscotch', 31, 16], ['tree', 7, 5], ['tree', 8, 13], ['tree', 39, 15], ['flowers', 16, 19], ['flowers', 25, 19], ['seat', 28, 19], ['bikerack', 11, 20], ['busstop', 12, 24], ['flagpole', 18, 20], ['tree', 27, 4], ['dog', 33, 19]];
 const ROOMS = [['class', 11, 5, 6, 6], ['class', 17, 5, 6, 6], ['canteen', 23, 5, 5, 6], ['class', 11, 12, 6, 5], ['class', 23, 12, 5, 5]];
 export function promise() {
@@ -15,4 +16,4 @@ export function promise() {
   for (const [k, x, z] of YARD) L.addOut(k, x, z);
 }
 // The break never ends behind the title.
-export function live(sim) { if (!sim.clock.on) { sim.startDay({ min: 602 }); sim.clock.speed = 1; } else if (sim.clock.min > 625) sim.clock.min = 603; }
+export function live(sim) { if (!sim.clock.on) { sim.startDay({ min: 602 }); sim.clock.speed = SPEEDS[0]; } else if (sim.clock.min > 625) sim.clock.min = 603; }

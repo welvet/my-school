@@ -38,7 +38,7 @@ export function createClouds(scene, floorAt) {
       }
       if (pokes.size) for (const [id, t] of pokes) if (T - t > 1) pokes.delete(id);
       // clean hands: the star pops up over the head, bubbles rise round it, all melts within a second; quicker when the day runs faster
-      joys = joys.filter(o => (o.t += dt * Math.max(1, sim?.clock?.speed || 1)) < 1.05 && !o.a.hidden); for (const { a, t } of joys) if (seen(a)) {
+      joys = joys.filter(o => (o.t += dt * (sim?.clock?.speed || 1)) < 1.05 && !o.a.hidden); for (const { a, t } of joys) if (seen(a)) {
         const up = back(t / .22), off = clamp((1.05 - t) / .24), y = a.y + personHeight(a) + .42 + t * .1; put(stars, a.x, y, a.z, .25 * up * off, .25 * up * off, -.75, 0, Math.sin(t * 7) * .16 * (1 - t));
         for (let i = 0; i < 5; i++) { const q = i * TAU / 5 + a.phase * 6, u = clamp((t - i * .05) / .85); if (u > 0) put(bubbles, a.x + Math.sin(q) * (.2 + .26 * u), y - .3 + u * .5 + (i % 2) * .1, a.z + Math.cos(q) * .16, (.05 + .02 * (i % 3)) * Math.sin(u * Math.PI) ** .5); }
       }
