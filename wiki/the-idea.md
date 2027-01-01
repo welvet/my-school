@@ -54,3 +54,6 @@ The look, the models and the music stay. What must change is the flow:
 - **Hiring gives no answer:** five cleaners were hired by accident, because nothing showed that it had worked.
 - **A strategy for the menus:** think at a high level first. Which actions are reached through which menus; draw the scheme; one menu is responsible for one thing and several branches lead to it; only then change the interface.
 - **The child wants to manage the pupils.** Children who live nearby want to come and stand in a queue. You see how many want to learn, accept some, and from that comes the decision to build another class, for example 1B beside 1A. A class must not fill itself out of thin air.
+
+## Later
+- Seasons, Swedish festivals with costumes and decorations, holidays, and a guest for every class once a season: `seasons`.
