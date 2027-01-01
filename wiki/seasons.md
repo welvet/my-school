@@ -101,3 +101,32 @@ The world asks `L.calendar()` itself every frame. Nothing is built again for a s
 - Whoever is outdoors (`!a.inside`) and has no `a.wear` of their own is dressed for the season in world.js while drawing; `a.costume` still goes first. sim need not set `a.wear`.
 - Day 12: src/world/holiday.js, drawn from the calendar alone. sim has to keep the school empty and the queue at the gate at home. Pickers, skiers, kites and runners look for a way round what is built; the hill for the sledges needs free lawn of about 6 by 9 cells and is left out if there is none. Surprises of that day: moosewalk, skier, hares, icecream.
 - Festival things on a wall that is drawn low hang down its front (hang.js).
+
+## Sim
+
+src/feast.js (festival), src/visit.js (guests), both started by src/sim.js. All times are seconds at speed 1; at the usual speed .6 a day takes 1.7 times as long.
+
+What the interface needs:
+
+- `sim.startDay({ min })` is the same for all three kinds of day; `sim.clock.kind` says `school`, `feast` or `holiday` also before the day begins. `sim.clock.slot` stays -1 on a festival until the way home (6) and on holidays all the time. `dayEnd` comes as always, its result has `kind`, `feast`, `visits`, `boxed`.
+- `sim.endNow()`: ends a holiday at once (true, `dayEnd` is sent inside the call). On any other day, or when no day runs, it does nothing and gives false. Left alone, holidays take 60 s, the clock goes from 7:30 to 14:30.
+- Event `feast` `{ step }`, in this order: `come` 31 s, `parade` 33, `dance` 25, `show` 27, `food` 19, `cheer` 6, `home` until the last child is gone; 180 to 210 s in all (a school day: about 235). A day loaded in the middle sends the step it begins with, then the rest. `sim.feast.step` is the step now, or null.
+- Event `visit` `{ cls, guest, on: true, ready }` when the guest begins, `{ cls, guest, on: false, ready, coins }` when it is over; `L.visited(cls)` has been called then, do not call it again. With the second event of a ready visit comes an `fx` with the coin.
+- `fx` events of guests carry `text` (at most four words, such as "Там лягушка!"). The world does not draw it; `sim.thought(id)` has the same words for whoever presses the person.
+- `sim.feast.plan?.m` `{ x, z }` is the middle of the dance, a good place for the camera; `sim.visits.list` `[{ cls, guest, slot, ready, a, step }]` are today's visits, `a` is the figure or null.
+
+Visits:
+
+- The first lesson of the class is then always in its own room, also when the plan says gym or music, because thing and sign hang there. `sim.visits.here(c, i)` is the visit of class c in lesson i; without one it is `L.lessonRoom(c, i)` as before.
+- The guest comes in time to wave at the door. Ready: children stand in half rings, `hello`, `show` (by turns or together, see SAY and `show()`), `joke`, `bye`; it starts when most children are there and ends before a class has to set off to another house. Children of a class with a guest in the first lesson come to school a little sooner. Not ready: eight seconds at the board, then the ordinary lesson.
+- The thing taken away in the middle of the show: the guest goes on at the board's side, nothing is lost.
+
+Festivals:
+
+- Costumes from the start of the day until the evening. Winter: one crown (if that child is late, another one takes it), one star boy and one little tomte for every 12 children, six at most, one grown-up tomte with the sack.
+- The middle is the main thing, or the widest free place near the entrance. Rings of 3.2 m and up, one in the other, each goes the other way round; where something stands in the way a ring is a piece of one and sways. Best for the player: four free cells round the main thing. If one place is too small, a second circle forms elsewhere.
+- Special: autumn a wave of buns and the best one; winter presents handed on from ring to ring; spring flying, then looking for eggs (`sim.feast.eggs`, drawn by src/world/eggs.js); summer the frog dance, where the parents hop along from where they stand.
+- Children look at the player's decorations, indoors too, while they wait and after eating. Nobody does anything else: no toilet, no canteen, nothing breaks.
+- Parents of grades F to 3 stay all the time and take their child home. Bicycles stand near the street on this day.
+
+One walks round the pole of `maypole` and through the middle of `flowerarch` (`HEART` in logic.js); before, people walked through both.

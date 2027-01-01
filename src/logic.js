@@ -11,6 +11,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
 
 export let s;              // the whole saved state
 export let version = 0;    // grows with every building change
+const HEART = { maypole: (x, z) => x === 1 && z === 1, flowerarch: (x, z) => x + z !== 1 }; // one walks round the pole and through the middle of the arch
 let edges = [], blocksB = [], bldG, linkG, floorG, roomG, itemG, solidG, blockG, doorSet, openSet, sideG, reachG, fields, wayG = new Map(), fitG = new Map(), undoStack = [], redoStack = [];
 
 // Things that break: now: [{ id, t, day, min, called?, by? }], lots: when today, n: how many today, from: the first day with lots, last: kinds lately, fixed: mended since the last evening, first: { id, t } of the task.
@@ -59,7 +60,7 @@ export function rebuild() {
   for (const r of s.rooms) r.door = doorsOf(r)[0] || null;
   for (const d of s.doors) { doorSet.add('0' + edgeKey(d.x, d.z, d.dx, d.dz)); sideG.set(sideKey(0, d.x, d.z, d.dx, d.dz), -1); }
   for (const i of s.items) { const D = ITEMS[i.t]; if (D.hang) for (const e of backSides(i.f, i.x, i.z, i.t, i.rot || 0)) sideG.set(sideKey(...e), i.id); each(i.x, i.z, ...dims(i.t, i.rot), (x, z) => { itemG[ci(i.f, x, z)] = i.id; if (!D.thin && !D.flat) solidG[ci(i.f, x, z)] = 1; }); }
-  for (const o of s.out) { const D = OUT[o.t]; each(o.x, o.z, ...dims(o.t, o.rot), (x, z) => { itemG[ci(0, x, z)] = o.id; if (D.solid || D.play && o.t !== 'stadium') solidG[ci(0, x, z)] = 1; }); }
+  for (const o of s.out) { const D = OUT[o.t]; each(o.x, o.z, ...dims(o.t, o.rot), (x, z) => { itemG[ci(0, x, z)] = o.id; if (D.solid || D.play && o.t !== 'stadium' || HEART[o.t]?.(x - o.x, z - o.z)) solidG[ci(0, x, z)] = 1; }); }
   sortOut(); s.stairs = (B => B ? { x: B.x, z: B.z } : null)(blocksB.flatMap(b => b.stairs)[0]); // kept for reading: the stairs of the main building, else the first there are
 }
 /* ---------- buildings: floor that hangs together on the ground, with everything above it ---------- */

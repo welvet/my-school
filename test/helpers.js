@@ -1,5 +1,5 @@
 // For tests and show pages only: the game itself never furnishes or plans for the child.
-import * as L from '../src/logic.js'; import { ROOMS, ITEMS } from '../src/data.js';
+import * as L from '../src/logic.js'; import { ROOMS, ITEMS, GUESTS, SIGN } from '../src/data.js';
 export const seeded = n => () => { n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const EXTRA = { class: { desk: 8, shelf: 1, plant: 1 }, fklass: { shelf: 1 }, wc: { toilet: 2 }, canteen: { table: 6, plant: 1 }, kitchen: { counter: 1 }, staff: { shelf: 1, plant: 1 }, gym: { mat: 3 }, music: { chair: 8, plant: 1 }, work: { bench: 8, shelf: 1 } };
 const SIDES = [[0, 1], [1, 0], [-1, 0], [0, -1]];
@@ -55,3 +55,12 @@ export function staff(n) { for (let i = 0; L.s.teachers.length < n; i++) { if (i
 
 // A helper for sure, also where the school does not want one: for tests and show pages about the work, not about hiring.
 export function helper(role) { const w = L.nextWorker(role), id = L.s.id++; L.s.workers.push({ ...w, id, role }); if (L.s.next) delete L.s.next[role]; return id; }
+
+// Makes today day `day` (1..12) of season q (0 autumn .. 3 summer), with nothing planned yet.
+export function when(q, day) { Object.assign(L.s.year, { from: L.s.day - q * 12 - day + 1, season: -1, visits: [], held: null }); }
+// A guest for class c today, with the thing and the sign put up, unless ready is false.
+export function invite(c, guest, ready = true) {
+  L.s.year.season = Math.floor((L.s.day - L.s.year.from) / 12); L.s.year.visits = [...L.s.year.visits.filter(v => v.now && v.cls !== c.id), { cls: c.id, guest, day: L.s.day, over: null, now: 1 }]; if (!ready) return; const r = L.s.rooms.find(r => r.id === c.room), t = GUESTS.find(g => g.id === guest).thing, cells = Object.keys(r.cells).map(k => k.split(',').map(Number)); let a, w = L.have(r, SIGN) ? { ok: 1 } : null;
+  for (let n = 0; n < 9 && !a?.ok; n++) { for (const [x, z] of cells) if (!a?.ok) a = L.addItem(t, r.f, x, z); if (!a?.ok) { const o = L.itemsIn(r).filter(i => !['desk', 'seat', 'board', 'tdesk'].includes(i.t)).pop(); if (!o) break; L.erase(o.f, o.x, o.z); } }
+  for (const [x, z] of cells) for (const [i, j] of [[.5, .05], [.5, .95], [.05, .5], [.95, .5]]) if (!w?.ok) w = L.addWallThing(SIGN, r.f, x + i, z + j); if (!a?.ok || !w?.ok) throw Error(`no room for the guest: ${a?.msg} ${w?.msg}`);
+}

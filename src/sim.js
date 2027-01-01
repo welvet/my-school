@@ -3,11 +3,11 @@
 //   yield 2.5           wait seconds
 //   yield place         walk there, gives back true or false (no way)
 //   yield fn            fn(dt) is called every step until it returns something truthy
-import * as L from './logic.js'; import { guests as surprise } from './world/guests.js'; import { SUBJ, FOOD, ROOMS } from './data.js';
+import * as L from './logic.js'; import { guests as surprise } from './world/guests.js'; import { SUBJ, FOOD, ROOMS, GUESTS, SEASONS } from './data.js';
 import { createGate, gatePlaces, parentLook } from './gate.js'; import { THINGS } from './things/index.js'; import { boards as texts, choose, silly, steps } from './chalk.js';
 import { CARS, C } from './art/palette.js';
 import { spotsAt, centre, size, dims, angle, at, back, SWING, CAROUSEL, SLIDE, PITCH, RINK, CLIMB, CAR_X, LANE } from './spots.js';
-import { createWays } from './ways.js';
+import { createWays } from './ways.js'; import { createVisits } from './visit.js'; import { createFeast } from './feast.js';
 export const FH = 2.2;
 const { GX, NZ, GZ, ci, cxyz } = L, PI = Math.PI, FL = GX * NZ;
 const NEAR = [[0, 1], [1, 0], [-1, 0], [0, -1]], AROUND = [...NEAR, [1, 1], [-1, 1], [1, -1], [-1, -1]];
@@ -20,7 +20,7 @@ const CAR_COLORS = CARS;
 
 export function createSim({ rnd = Math.random } = {}) {
   const agents = [], vehicles = [], guests = [], moving = {}, listeners = {};
-  const clock = { on: false, min: OPEN, slot: -1, speed: 1 };
+  const clock = { on: false, min: OPEN, slot: -1, speed: 1, get kind() { return L.s ? L.calendar().kind : 'school'; } }; // kind: 'school', 'feast' or 'holiday', also before the day begins
   const people = new Map();                 // object in s -> agent
   const busy = new Map();                   // slide id -> who is on it
   const chalk = new Map();                  // room id -> what is on the blackboard
@@ -28,7 +28,7 @@ export function createSim({ rnd = Math.random } = {}) {
   const covered = new Map();                // toilet id -> its cloud, see clouds()
   const washed = { wc: 0, lunch: 0 };       // children who washed their hands today
   const rooms = new Map();                  // class id -> { t: teacher at work, room }
-  let state = null, version = -1, count = '', G = null, budget = 0, inner = 0, seen = new Set(), time = 0, late = null, vid = 0, homeT = 0, party = 0, today = null, instant = false, eaters = null;
+  let state = null, version = -1, count = '', G = null, budget = 0, inner = 0, seen = new Set(), time = 0, late = null, vid = 0, homeT = 0, party = 0, today = null, instant = false, eaters = null, empty = false;
   const pick = a => a[Math.floor(rnd() * a.length)], rand = (a, b) => a + rnd() * (b - a), chance = p => rnd() < p;
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const emit = (n, v) => instant || (listeners[n] || []).forEach(f => f(v));
@@ -47,6 +47,7 @@ export function createSim({ rnd = Math.random } = {}) {
     const block = (t, f, o) => { const D = dims(o); for (let z = o.z; z < o.z + D.d; z++) for (let x = o.x; x < o.x + D.w; x++) G.solid[ci(f, x, z)] = t; };
     for (const i of L.s.items) { const D = size(i.t); if (!D.thin && !D.flat) block(1, i.f, i); }
     for (const o of L.s.out) if (o.t !== 'path') { const D = size(o.t); block(D.solid || D.play && o.t !== 'stadium' ? 1 : 2, 0, o); }
+    for (const o of L.s.out) if (o.t === 'maypole' || o.t === 'flowerarch') { const m = centre(o), mid = ci(0, Math.floor(m.x), Math.floor(m.z)); if (o.t === 'maypole') G.solid[mid] = 1; else { block(1, 0, o); G.solid[mid] = 2; } } // round the pole, through the middle of the arch
     for (const { r, free, cells, doors } of G.info.values()) for (const [x, z] of cells) if (!G.solid[ci(r.f, x, z)] && !doors.some(d => d.x === x && d.z === z)) free.push(ci(r.f, x, z));
     G.deeds = [...L.s.items, ...L.s.out, ...(L.s.wall || [])].filter(o => THINGS[o.t] && !THINGS[o.t].through && o.t !== 'basin'); // hands are washed before lunch, not for fun
     const line = new Set(L.s.queue?.length ? gatePlaces().flatMap(q => [0, .56].flatMap(d => [ci(0, Math.floor(q.x + d), GZ - 1), ci(0, Math.floor(q.x + d), GZ - 2)])) : []); for (const c of line) G.busy.add(c); // the queue stands here
@@ -258,7 +259,7 @@ export function createSim({ rnd = Math.random } = {}) {
       if (!a.seg) { const r = segment(a, g); if (r === 2) { a.anim = a.tray ? 'idle' : a.anim; return 0; } if (r) return r; }
       const s = a.seg, dx = s.x - a.x, dz = s.z - a.z, d = Math.hypot(dx, dz), step = s.stair !== undefined ? left * .75 : s.press > 1 ? left * .7 : left;
       if (s.tight === false && d < .34 && s.cell !== g.cell && cellAt(a.f, a.x, a.z) === s.cell) { a.cell = s.cell; a.y = s.y; a.seg = null; continue; } // near enough: goes on from where they are
-      if (d > .02) { a.face = Math.atan2(dx, dz); if (s.press > 1) a.face += a.face > 0 ? -.9 : .9; } /* sideways, the face to us */ a.anim = a.wheels ? 'ride' : a.v > 2.9 ? 'run' : 'walk';
+      if (d > .02) { a.face = Math.atan2(dx, dz); if (s.press > 1) a.face += a.face > 0 ? -.9 : .9; } /* sideways, the face to us */ a.anim = a.wheels ? 'ride' : a.gait || (a.v > 2.9 ? 'run' : 'walk');
       if (step < d) { a.x += dx / d * step; a.z += dz / d * step; if (s.stair !== undefined) { const k = 1 - (d - step) / s.len, u = s.f1 > s.stair ? k : 1 - k; a.y = (s.stair + Math.min(u * 1.6, .073 + .91 * u)) * FH; if (k > .5) a.f = s.f1; } else { a.y += (s.y - a.y) * Math.min(1, step / d); if (s.fine) a.cell = cellAt(a.f, a.x, a.z); } return 0; }
       a.x = s.x; a.z = s.z; a.y = s.y; a.cell = s.cell; a.f = cxyz(s.cell).f; a.seg = null; left -= d;
       if (left <= 0) return 0;
@@ -339,18 +340,19 @@ export function createSim({ rnd = Math.random } = {}) {
   }
   function decide(a) {
     a.listen = false;
-    if (a.leaving) return leaveForever(a); if (a.unwashed && clock.on && !a.hidden && !a.outside) return washUp(a); a.unwashed = 0; if (party > 0) return celebrate(a); if (a.kind === 'parent') return parent(a);
+    if (a.leaving) return leaveForever(a); if (a.unwashed && clock.on && !a.hidden && !a.outside) return washUp(a); a.unwashed = 0; if (party > 0) return celebrate(a); if (a.kind === 'parent') return parent(a); if (a.kind === 'guest') return visits.guest(a); if (empty) return away(a);
     if (a.kind === 'kid') {
       if (!clock.on) return away(a);
       if (a.gone) return clock.slot < 0 ? arrive(a) : away(a);
       if (a.outside) return arrive(a);
       if (clock.slot >= 6) return goHome(a);
+      if (feast.on) return feast.job(a);
       const c = a.c, i = a.early ?? clock.slot, p = i < 0 ? null : c.plan[i];
-      if (i < 0) return settle(a, c);
+      if (i < 0) return settle(a, c); const V = visits.on(c, i); if (V) return visits.attend(a, V);
       if (p?.k === 'lunch') return lunch(a, c); if (p?.k === 'play') return play(a, c); if (p?.k === 'free') return rest(a, c);
       return lesson(a, c, p, i);
     }
-    if (a.outside) return arrive(a);
+    if (a.gone) return away(a); if (a.outside) return arrive(a); if (feast.on) return feast.job(a); if (a.fetch && !a.line && a.early !== undefined && tillBell() > 8) { a.early = undefined; a.fetch = 0; a.far = false; } // was on the way to fetch a class when something was built: too early to stand in an empty room
     if (a.kind === 'worker') return { cleaner, cook, washer: cook, rektor: boss }[a.ref.role]?.(a) || idle(a);
     if (clock.on && clock.slot < 6) { const i = Math.max(0, a.early ?? clock.slot), c = L.s.classes.find(k => k.plan[i]?.t === a.ref.id && k.plan[i].k === 'lesson'); if (c) { const R = a.fetch && !a.line && tillBell() > 1 && L.s.classes.find(o => o.id === a.fetch), r = R && !marched.has(R.id) && (special(R, i - 1) || home(R)); if (r && houseOf(r) !== houseOf(nextRoom(c, i) || r)) return fetches(a, r); return teach(a, c, i); } if (clock.slot >= 0 && L.s.classes.some(k => k.plan[i]?.k === 'play') && chance(.6)) return watch(a); }
     return idle(a);
@@ -370,10 +372,10 @@ export function createSim({ rnd = Math.random } = {}) {
       const x = clamp((b && b.open ? b.x : s ? centre(s).x : 20) + (a.turnNo % 2 ? 1.6 : -.3), 1, GX - 1); put(a, x, NZ + .15); a.face = PI;
     } else if (a.car && !a.car.gone) {
       a.hidden = true; let n = 0; while (a.car && !a.car.parked && n++ < 80) yield .3; yield rand(.3, 1); if (a.car?.parked) put(a, a.car.x + .95, a.car.z + .3); else put(a, GX + 1.5, GZ + .6);
-    } else { a.hidden = true; yield a.kind === 'kid' ? rand(0, clock.slot < 0 ? 7 : 2) : clock.slot < 0 ? staffNo(a) * .7 + rand(0, .4) : rand(0, 1.5); const l = a.left ?? (a.kind === 'kid' ? chance(.5) : staffNo(a) % 2 === 0); put(a, l ? -1.5 : GX + 1.5, GZ + .5 + a.lz); }
+    } else { a.hidden = true; yield a.kind === 'kid' ? rand(0, clock.slot < 0 && !a.eager ? 7 : 2) : clock.slot < 0 ? staffNo(a) * .7 + rand(0, .4) : rand(0, 1.5); const l = a.left ?? (a.kind === 'kid' ? chance(.5) : staffNo(a) % 2 === 0); put(a, l ? -1.5 : GX + 1.5, GZ + .5 + a.lz); }
     a.hidden = false;
-    const c = a.c || clock.on && clock.slot < 0 && L.s.classes.find(k => k.plan[0]?.t === a.ref.id), r = c && home(c), isKid = a.kind === 'kid', hurry = isKid && (clock.slot >= 0 || chance(.25));
-    const g = a.kind === 'worker' || !r ? (L.s.doors.length ? hang(0) : outside()) : isKid ? seat(a, r, sitsAt(c)) : besideDoor(special(c, 0) || r);
+    const c = a.c || clock.on && clock.slot < 0 && L.s.classes.find(k => k.plan[0]?.t === a.ref.id), r = c && home(c), isKid = a.kind === 'kid', hurry = isKid && (clock.slot >= 0 || chance(.25) || a.eager);
+    const g = feast.on ? null : a.kind === 'worker' || !r ? (L.s.doors.length ? hang(0) : outside()) : isKid ? seat(a, r, sitsAt(c)) : besideDoor(special(c, 0) || r);
     if (g) yield go(a, g, hurry ? 3.5 : isKid ? a.pace * 1.15 : 2.5);
     a.outside = false; a.bag = false;
   }
@@ -409,7 +411,7 @@ export function createSim({ rnd = Math.random } = {}) {
   const ahead = (a, d, q = a.face) => ({ x: a.x + Math.sin(q) * d, z: a.z + Math.cos(q) * d });
   function spawnParent(k, phase) {
     const n = k.id, a = person('parent', { id: 3e5 + ++vid, role: 'parent', name: k.ref.name, look: parentLook(k.ref.look, n) }, null, 0);
-    people.delete(a.ref); Object.assign(a, { with: k.id, kid: k, stage: phase, trip: k.trip, size: 1.06 + n % 9 * .01, mood: 75, gone: false, left: n % 2 === 0, delay: rand(0, phase === 'come' ? clock.slot < 0 ? 5 : 1 : 4) });
+    people.delete(a.ref); Object.assign(a, { with: k.id, kid: k, stage: phase, trip: k.trip, size: 1.06 + n % 9 * .01, mood: 75, gone: false, left: n % 2 === 0, delay: rand(0, phase === 'come' ? clock.slot < 0 && !k.eager ? 5 : 1 : 4) });
     if (a.trip === 'bus' && phase === 'fetch') a.byFoot = true; a.push = a.trip === 'foot' && n % 4 === 0 && !L.isF(k.c) ? 'stroller' : undefined; k.parent = a; return a;
   }
   const helmet = (a, on) => { if (!!a.helmet !== on) { a.helmet = on; a.look = { ...a.look }; } }; // a new look: clothes are painted once per look
@@ -431,7 +433,7 @@ export function createSim({ rnd = Math.random } = {}) {
   function hugs(k, P, dt) { k.hand = P.hand = 0; if (k.anim === 'passenger') { k.anim = 'idle'; k.behind = null; } helmet(k, false); const q = ahead(P, .36); if (!clear(k.x, k.z, q.x, q.z) || pace(k, dt, q.x, q.z, 2.6)) { k.anim = P.warm ? 'hug' : 'wave'; k.close = true; } else k.anim = 'walk'; k.cell = cellAt(0, k.x, k.z); k.seg = null; k.off = false; k.face = P.face + PI; }
   function* brought(a) {
     let P = parentOf(a); if (a.hidden && (!P || P.stage !== 'come')) P = spawnParent(a, 'come'); if (!P) return; a.close = false; a.left = P.left; a.tied = true;
-    yield dt => { if (P.dead || P.stage === 'off') return true; if (P.hidden) return false; if (P.stage === 'come') stayBy(a, P, dt); else hugs(a, P, dt); return false; };
+    yield dt => { if (P.dead || P.stage === 'off' || P.stage === 'stay') return true; if (P.hidden) return false; if (P.stage === 'come') stayBy(a, P, dt); else hugs(a, P, dt); return false; };
     a.tied = false; a.behind = null; helmet(a, false); a.hand = 0; if (a.anim === 'passenger') a.anim = 'idle';
   }
   function* collected(a) {
@@ -450,6 +452,7 @@ export function createSim({ rnd = Math.random } = {}) {
   function vanish(a) { // both are off the picture
     const k = a.kid; if (a.stage === 'home' && !k.dead) { k.hidden = k.gone = k.outside = true; k.bag = false; helmet(k, false); k.behind = null; k.hand = 0; k.anim = 'idle'; } a.hidden = a.dead = true; if (a.auto) a.auto.go = true;
   }
+  const besideBike = b => { const l = [PI / 2, -PI / 2, PI, 0].map(q => ({ x: b.x + Math.sin(b.rot + q) * .55, z: b.z + Math.cos(b.rot + q) * .55 })).find(q => ground(q.x, q.z) && clear(q.x, q.z, b.x, b.z)); return l && { ...l, y: 0, cell: cellAt(0, l.x, l.z) }; };
   function* mount(a) { if (a.bike && !clear(a.x, a.z, a.bike.x, a.bike.z)) a.bike = null; if (a.bike) { const b = a.bike; a.anim = 'walk'; a.face = Math.atan2(b.x - a.x, b.z - a.z); yield dt => pace(a, dt, b.x, b.z, 2); a.cell = cellAt(0, a.x, a.z); a.face = a.rot = b.rot; a.bike = null; } a.wheels = true; helmet(a, true); a.anim = 'ride'; }
   function park(a) { if (!a.wheels) return; a.wheels = false; helmet(a, false); a.bike = { x: a.x, z: a.z, rot: a.rot }; const near = q => Math.min(1.2, ...agents.filter(o => o !== a && o !== a.kid && !o.hidden && !o.f).map(o => Math.hypot(o.x - q.x, o.z - q.z))), l = [PI / 2, -PI / 2, PI, 0].map(q => ahead(a, .55, a.rot + q)).filter(q => ground(q.x, q.z) && G.solid[cellAt(0, q.x, q.z)] !== 1); if (l.length) a.step = l.reduce((b, q) => near(q) > near(b) + .1 ? q : b); } // off the bicycle, not into somebody else
   function* appear(a) {
@@ -464,18 +467,18 @@ export function createSim({ rnd = Math.random } = {}) {
     a.hidden = false; if (both) { const s = Math.sin(a.rot), c = Math.cos(a.rot); put(k, a.x + (a.wheels ? 0 : c * .5), a.z - (a.wheels ? 0 : s * .5)); k.rot = k.face = a.rot; k.hidden = false; }
   }
   function* parent(a) {
-    const k = a.kid, fast = () => a.wheels ? 4.6 : 2.7; a.say = a.stage; a.off = false; if (a.hidden) yield* appear(a);
+    const k = a.kid, fast = () => a.wheels ? 4.6 : 2.7; a.say = a.stage; a.off = false; if (a.hidden) yield* appear(a); if (a.stage === 'stay') { if (feast.on && feast.step !== 'home') return yield* feast.job(a); a.stage = a.say = 'fetch'; a.here = true; }
     if (a.stage === 'come' || a.stage === 'fetch') {
-      if (!a.here) { const g = waitSpot(a); if (g) yield go(a, g, fast()); park(a); if (a.step) { const q = a.step; a.step = null; yield dt => pace(a, dt, q.x, q.z, 2); a.cell = cellAt(0, a.x, a.z); } const d = gateOf(k), q0 = d ? Math.atan2(d.x - a.x, d.z - a.z) : 0; a.face = [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, PI].map(e => q0 + e).find(q => { const p = ahead(a, .36, q); return ground(p.x, p.z) && !(guests.length && inGuest(p.x, p.z)); }) ?? 0; a.here = true; }
+      if (!a.here) { const g = feast.on && a.wheels && a.stage === 'come' && feast.rack(a) || waitSpot(a); if (g) yield go(a, g, fast()); park(a); if (a.step) { const q = a.step; a.step = null; yield dt => pace(a, dt, q.x, q.z, 2); a.cell = cellAt(0, a.x, a.z); } const d = gateOf(k), q0 = d ? Math.atan2(d.x - a.x, d.z - a.z) : 0; a.face = [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, PI].map(e => q0 + e).find(q => { const p = ahead(a, .36, q); return ground(p.x, p.z) && !(guests.length && inGuest(p.x, p.z)); }) ?? 0; a.here = true; }
       a.hand = 0; a.warm = chance(L.isF(k.c) ? .95 : .6); a.anim = 'idle';
       if (a.stage === 'come') a.stage = 'bye';
       else { while (a.stage === 'fetch' && !k.gone && !k.dead) { a.anim = k.say === 'home' && !k.hidden && !k.inside ? 'wave' : pick(['idle', 'idle', 'idle', 'point']); yield a.anim === 'wave' ? .5 : .8; } if (a.stage === 'fetch') a.stage = 'off'; }
     }
     if (a.stage === 'bye' || a.stage === 'meet') {
       k.close = false; for (let n = 0; n < 12 && !k.close && !k.dead; n++) { a.anim = 'idle'; yield .15; }
-      if (!k.dead) { a.anim = a.warm ? 'hug' : 'wave'; if (chance(.4)) fx(a.stage === 'bye' ? pick(['❤️', '👋', '😘']) : pick(['❤️', '🤗', '😄']), a); yield 1.3; } a.stage = a.stage === 'bye' ? 'off' : 'home'; a.say = a.stage; if (a.stage === 'off') { a.anim = 'wave'; yield 1.4; }
+      if (!k.dead) { a.anim = a.warm ? 'hug' : 'wave'; if (chance(.4)) fx(a.stage === 'bye' ? pick(['❤️', '👋', '😘']) : pick(['❤️', '🤗', '😄']), a); yield 1.3; } a.stage = a.stage === 'bye' ? feast.on && feast.step !== 'home' ? 'stay' : 'off' : 'home'; a.say = a.stage; if (a.stage === 'stay') { a.here = false; return; } if (a.stage === 'off') { a.anim = 'wave'; yield 1.4; }
     }
-    a.here = false; if (a.bike) yield* mount(a);
+    a.here = false; if (a.bike && Math.hypot(a.bike.x - a.x, a.bike.z - a.z) > 1) for (let n = 0; n < 2; n++) { const b = a.bike, c = besideBike(b); if (!c || (yield go(a, c, 2.7))) break; } /* it stands where they came in */ if (a.bike) yield* mount(a);
     if (a.stage === 'home' && a.trip === 'bus' && stop()) for (let i = 0; i < 40; i++) {
       const b = bus(); if (!b) { if (!clock.on || clock.slot > 5 && i > 8) break; a.anim = 'idle'; yield .5; continue; }
       const x = clamp(b.x + (k.turnNo % 2 ? 1.6 : -.3), 1, GX - 1); if (!(yield go(a, spot(ci(0, Math.floor(x), NZ - 1), { rot: 0 }), 2.9))) continue; let n = 0; while (bus() && !bus().open && n++ < 8) { a.anim = 'idle'; yield .4; } if (!bus()?.open || Math.abs(bus().x - x) > 2.4) continue;
@@ -499,7 +502,7 @@ export function createSim({ rnd = Math.random } = {}) {
     const spare = broke(l[a.n].thing) && a.c && l.find((p, i) => i >= a.c.kids.length && !broke(p.thing) && (!held.has(p.key) || held.get(p.key) === a)), p = spare || l[a.n]; release(a); held.set(p.key, a); return a.place = p; }
   const pupils = (c, r) => agents.filter(k => k.cls === c.id && k.listen && !k.hidden && (!r || !G.many || G.room[k.cell] === r.id)); // r: only those already in that room
   const near = (a, list) => { let b = null, d = 1e9; for (const o of list) if (o !== a) { const e = Math.hypot(o.x - a.x, o.z - a.z); if (e < d && o.f === a.f) { d = e; b = o; } } return b; };
-  const special = (c, i) => { const p = c.plan[i]; return p?.k === 'lesson' ? L.lessonRoom(c, i) : null; };
+  const special = (c, i) => { const p = c.plan[i]; return p?.k === 'lesson' && !visits.here(c, i) ? L.lessonRoom(c, i) : null; }; // a guest is received in the own room
   const swift = a => a.line ? a.line.v : a.hurry;
   function* lesson(a, c, p, i) {
     const S = p ? L.teacherById(p.t)?.subj : null, sp = special(c, i), r = sp || home(c); a.room = r?.id;
@@ -633,6 +636,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     if (!L.linked(r) && G.room[a.cell] !== r.id) { a.say = 'nodoor'; if (yield go(a, hang(a.f, houseAt(a.cell)), 2)) { a.anim = 'idle'; if (chance(.3)) fx('🚪', a); yield rand(2, 4); } else yield 1; return; }
     if (G.many && houseOf(r) !== houseAt(a.cell)) { a.say = 'lead'; if (!(yield go(a, besideDoor(r), swift(a)))) { yield .5; return; } a.say = 'teach'; } // from another house: to the door first, somebody may still be in
     if (taken(r, a)) { a.say = 'wait'; if (!(yield go(a, besideDoor(r), 3.8))) yield .5; while (taken(r, a)) { a.anim = 'idle'; yield .25; } a.say = 'teach'; }
+    { const V = visits.on(c, i); if (V) return yield* visits.host(a, V); }
     if (!(yield go(a, { ...main, key: 't' + a.id }, a.line ? a.line.v : clock.slot >= 0 || a.far ? 3.8 : 2.3))) { yield 1; return; }
     if (clock.slot < 0) for (;;) { a.anim = pick(['wave', 'idle', 'idle']); a.face = front; yield rand(2, 4); }
     const k = { t: a, guest: null, room: r.id }; rooms.set(c.id, k); a.anim = 'wave'; a.face = front; fx('👋', a); pupils(c, r).forEach(o => cue(o, 'quiet')); yield .8;
@@ -869,7 +873,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
   /* ---------- things children play with or look at ---------- */
   // A child may go to things outside, in corridors, in the own classroom and in shared rooms nobody has a lesson in.
   function welcome(a, p) {
-    const id = G.room[p.cell]; if (!id) return true; const type = G.info.get(id)?.r.type; if (a.kind !== 'kid') return ['staff', 'kitchen', 'dish', 'rektor', 'wc', 'stairs'].includes(type); if (type === 'wc' || type === 'stairs') return true;
+    const id = G.room[p.cell]; if (!id) return true; const type = G.info.get(id)?.r.type; if (feast.on) return !['kitchen', 'dish', 'stairs'].includes(type); if (a.kind !== 'kid') return ['staff', 'kitchen', 'dish', 'rektor', 'wc', 'stairs'].includes(type); if (type === 'wc' || type === 'stairs') return true;
     return L.isHome({ type }) ? a.c.room === id : ['canteen', 'gym', 'music', 'work'].includes(type) && ![...rooms.values()].some(k => k.room === id) && !agents.some(o => o.say === 'teach' && o.room === id);
   }
   const glances = new Map(); // how often each thing was looked at
@@ -912,9 +916,9 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     a.lured = null; a.mood = Math.min(100, a.mood + 5);
   }
   function lookAt(x, z, seconds = 2) {
-    if (!L.s) return 0; let n = 0; const wins = L.s.wall.filter(w => w.t === 'window' && !L.isFloor(w.f, w.x + w.dx, w.z + w.dz) && (x - w.x) * w.dx + (z - w.z) * w.dz > 0), room = new Map();
+    if (!L.s || feast.on) return 0; let n = 0; const wins = L.s.wall.filter(w => w.t === 'window' && !L.isFloor(w.f, w.x + w.dx, w.z + w.dz) && (x - w.x) * w.dx + (z - w.z) * w.dz > 0), room = new Map();
     for (const a of agents) {
-      if (a.hidden || a.over || a.on || a.off || a.tied || a.leaving || a.wait?.fn || a.kind === 'parent' && a.stage !== 'fetch' || a.outside && !a.inside && a.z > GZ || a.wait?.goal && !LEISURE.has(a.say) || looks.some(l => l.a === a)) continue;
+      if (a.hidden || a.over || a.on || a.off || a.tied || a.leaving || a.wait?.fn || a.kind === 'guest' || a.kind === 'parent' && a.stage !== 'fetch' || a.outside && !a.inside && a.z > GZ || a.wait?.goal && !LEISURE.has(a.say) || looks.some(l => l.a === a)) continue;
       const out = !a.inside, d = Math.hypot(x - a.x, z - a.z); if (out ? d > 24 : !wins.some(w => w.f === a.f && Math.hypot(w.x + .5 - a.x, w.z + .5 - a.z) < 2.6)) continue;
       const id = G.room[a.cell], q = Math.atan2(x - a.x, z - a.z); if (!out) { if (a.say === 'teach' || a.artist || (room.get(id) || 0) > 3) continue; room.set(id, (room.get(id) || 0) + 1); }
       if ((a.sit || a.floor) && Math.abs(turn(q - a.face)) > 1.8) continue; looks.push({ a, q, at: time + rand(0, .8), t: out ? seconds * rand(.6, 1) : Math.min(seconds, 2.2) }); n++;
@@ -930,7 +934,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     while (party > 0) { a.face = rand(-.7, .7); a.anim = pick(['cheer', 'cheer', 'jump', 'jump', 'wave']); if (chance(.22)) fx(pick(['🎉', '🎈', '🥳', '❤️', '⭐']), a); yield rand(1.2, 2.6); }
     if (a.kind === 'kid' && !clock.on) yield* goHome(a);
   }
-  function startParty(seconds = 40) { if (!L.s) return; if (L.s !== state || L.version !== version) sync(); party = seconds; for (const a of agents) if (!a.leaving && !a.dead) { release(a); if (a.kind === 'parent') { a.wheels = a.here = false; helmet(a, false); a.bike = null; if (a.stage === 'meet' || a.stage === 'home') a.stage = 'fetch'; if (a.hidden) { a.dead = true; continue; } } a.behind = null; helmet(a, false); setJob(a, null); } }
+  function startParty(seconds = 40) { if (!L.s) return; if (L.s !== state || L.version !== version) sync(); party = seconds; for (const a of agents) if (!a.leaving && !a.dead) { release(a); if (a.kind === 'guest') continue; if (a.kind === 'parent') { a.wheels = a.here = false; helmet(a, false); a.bike = null; if (a.stage === 'meet' || a.stage === 'home') a.stage = 'fetch'; if (a.hidden) { a.dead = true; continue; } } a.behind = null; helmet(a, false); setJob(a, null); } }
 
   /* ---------- the playground ---------- */
   // Better together: two friends of a class stick to each other, and a toy where somebody is already and a place is free counts ten times.
@@ -1097,7 +1101,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
   const atLeisure = k => k.kind === 'kid' && LEISURE.has(k.say) && ['play', 'free', 'lunch'].includes(k.c.plan[clock.slot]?.k) && k.early === undefined && !k.unwashed && !k.on && !k.off && !k.tied && !k.wait?.fn; // in a lunch only those who have eaten say so
   function snap(b) {
     emit('broke', { id: b.id, kind: b.t, how: b.how }); const c = centre(b.it); let n = 0;
-    for (const a of agents) if (!a.hidden && !a.outside && !a.leaving && a.f === b.f && a.kind !== 'parent' && !a.veil) {
+    for (const a of agents) if (!a.hidden && !a.outside && !a.leaving && a.f === b.f && a.kind !== 'parent' && a.kind !== 'guest' && !a.veil) {
       const at = a.place?.thing.id === b.id && !a.wait?.goal, idle = atLeisure(a); if (!at && !(idle && G.room[a.cell] === b.room && Math.hypot(a.x - c.x, a.z - c.z) < 1.9 && n < 3)) continue;
       n++; if (at && idle) { release(a); setJob(a, stepBack(a, c)); } else if (!a.over) { a.over = { anim: 'cheer', t: .9, was: a.anim, go: true, hop: true }; fx('😄', a); }
     }
@@ -1206,11 +1210,12 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     const l = []; for (let x = 3; x < GX - 1; x += 1.5) if (no.every(([c, r]) => Math.abs(c - x) >= r)) l.push(x); return l.length ? pick(l) : null;
   }
   function* family(v, P, x) {
-    const z = LANE.west; yield* roll(v, [[EAST, z], ...curve([x + 5, z], [x + 2.5, z], [x + 1.6, 31.9]), [x, 31.9]], { max: 8 }); v.parked = true; let t = 0; yield dt => v.go || !agents.includes(P) || (t += dt) > 150;
+    const z = LANE.west; yield* roll(v, [[EAST, z], ...curve([x + 5, z], [x + 2.5, z], [x + 1.6, 31.9]), [x, 31.9]], { max: 8 }); v.parked = true; let t = 0; yield dt => v.go || !agents.includes(P) || (t += dt) > (feast.on ? 400 : 150);
     yield .4; v.parked = false; v.kerb = 0; yield* roll(v, [[x, 31.9], ...curve([x - 1.6, 31.9], [x - 2.5, z], [x - 5, z]), [WEST, z]], { max: 8 });
   }
   function* passing(v) { yield* roll(v, line([WEST, LANE.east], [EAST, LANE.east]), { max: rand(7, 10) }); }
   function cars(fresh) { // every teacher with a place has a car; a new car park fills up at once
+    if (empty || clock.kind === 'holiday') return;
     const lots = things('cars'), teachers = agents.filter(a => a.kind === 'teacher' && !a.leaving && !a.dead);
     if (fresh) for (const v of vehicles) if (v.kind === 'car' && v.lot) v.gone = true;
     teachers.forEach((a, n) => {
@@ -1234,7 +1239,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
       face: 0, lx: rand(-.2, .2), lz: rand(-.2, .2), pace: kind === 'kid' ? rand(2, 2.6) : 2, fast: rand(3.1, 3.7), hurry: rand(3.4, 4.4), v: 2, outside: true, gone: kind === 'kid', sx: 0, sz: 0 };
     if (cls) a.mood = clamp(cls.happy + rand(-15, 15), 5, 100); put(a, -2, GZ + .5); agents.push(a); people.set(ref, a); return a;
   }
-  function wipe() { leavers = null; busy.clear(); covered.clear(); guests.length = 0; party = 0; today = null; agents.length = 0; vehicles.length = 0; people.clear(); held.clear(); rooms.clear(); for (const k in moving) delete moving[k]; late = null; }
+  function wipe() { leavers = null; empty = false; visits.clear(); feast.stop(); busy.clear(); covered.clear(); guests.length = 0; party = 0; today = null; agents.length = 0; vehicles.length = 0; people.clear(); held.clear(); rooms.clear(); for (const k in moving) delete moving[k]; late = null; }
   const tally = () => L.s.classes.length + ',' + L.s.classes.reduce((h, c) => c.kids.reduce((h, k) => (h * 31 + k.id) % 1e9, h + c.id), 7) + ',' + L.s.teachers.length + ',' + L.s.workers.length + ',' + (L.s.teachers.at(-1)?.id || 0) + ',' + (L.s.workers.at(-1)?.id || 0);
   function sync() {
     const fresh = L.s !== state; if (fresh) { state = L.s; chalk.clear(); wipe(); clock.on = false; clock.min = OPEN; clock.slot = -1; snapped = new Set(L.s.mend.now.map(b => b.id)); }
@@ -1288,33 +1293,46 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
   /* ---------- the clock ---------- */
   let fetched = false, called = false, trucked = false, homeBus = false, planOf = '';
   function startDay({ min = OPEN } = {}) {
-    if (clock.on) return; sync(); party = 0; covered.clear(); washed.wc = washed.lunch = 0; clock.on = true; clock.min = OPEN; clock.slot = -1; trucked = homeBus = false; held.clear(); rooms.clear(); chalk.clear(); planOf = '';
-    for (const a of agents) { a.place = null; a.on = a.sit = false; a.parent = a.behind = null; a.look4 = false; helmet(a, false); a.hand = 0; if (a.leaving || a.kind === 'parent') { a.dead = true; continue; } a.outside = true; a.hidden = true; a.loo = null; a.veil = a.covered = false; a.unwashed = 0; a.gone = false; a.off = false; a.tray = false; a.left = chance(.5); a.early = undefined; a.far = false; a.went = a.told = null; setJob(a, null); if (a.kind === 'kid') a.mood = clamp(a.c.happy + rand(-15, 15), 5, 100); }
-    sweep(); cars(true); for (const a of agents) if (a.car?.gone) a.car = null; cars();
+    if (clock.on) return; sync(); const kind = clock.kind; if (empty !== (kind === 'holiday')) shut(!empty); feast.stop(); visits.clear(); party = 0; covered.clear(); washed.wc = washed.lunch = 0; clock.on = true; clock.min = OPEN; clock.slot = -1; trucked = homeBus = false; held.clear(); rooms.clear(); chalk.clear(); planOf = '';
+    for (const a of agents) { a.place = null; a.on = a.sit = false; a.parent = a.behind = null; a.look4 = false; helmet(a, false); a.hand = 0; if (a.leaving || a.kind === 'parent' || a.kind === 'guest') { a.dead = true; continue; } a.outside = true; a.hidden = true; a.loo = null; a.veil = a.covered = false; a.unwashed = 0; a.gone = false; a.off = false; a.tray = false; a.left = chance(.5); a.early = undefined; a.far = false; a.went = a.told = null; setJob(a, null); if (a.kind === 'kid') a.mood = clamp(a.c.happy + rand(-15, 15), 5, 100); }
+    sweep(); if (kind === 'holiday') { for (const a of agents) a.gone = true; L.s.min = OPEN; if (min > OPEN) { clock.min = clamp(min, OPEN, REST); L.s.min = Math.round(clock.min); } return; }
+    cars(true); for (const a of agents) if (a.car?.gone) a.car = null; cars();
     if (min <= OPEN) for (const a of agents.filter(a => a.kind === 'kid')) fromGate(a);
     for (let i = vehicles.length - 1; i >= 0; i--) if (vehicles[i].gone || vehicles[i].kind === 'bus' || vehicles[i].kerb !== undefined) vehicles.splice(i, 1);
     if (stop() && L.kids()) spawn('bus', C.red, EAST, LANE.west, -PI / 2, v => busTrip(v, stop(), 'come'));
-    const kids = agents.filter(a => a.kind === 'kid'); late = kids.length > 5 ? pick(kids.filter(a => !small(a))) || null : null; L.s.min = OPEN; fetched = false;
+    const kids = agents.filter(a => a.kind === 'kid'); late = kids.length > 5 ? pick(kids.filter(a => !small(a))) || null : null; L.s.min = OPEN; fetched = false; if (kind === 'feast') { late = null; feast.start(OPEN, min > OPEN); } visits.plan(); for (const a of agents) a.eager = a.kind === 'kid' && !!visits.here(a.c, 0); // a guest first thing: they cannot wait
     if (min > OPEN) resume(clamp(min, OPEN, OVER + 5));
   }
   // The day goes on after loading: everybody is where they would be by now.
   function resume(min) {
+    if (feast.on) return resumeFeast(min);
     clock.min = min; clock.slot = min < FIRST ? -1 : Math.min(6, Math.floor((min - FIRST) / 60)); trucked = min >= 630; L.s.min = Math.round(min);
     for (let i = vehicles.length - 1; i >= 0; i--) if (vehicles[i].kind !== 'car') vehicles.splice(i, 1);
     for (const v of vehicles) if (v.lot) { const o = centre(v.lot); v.x = o.x + CAR_X[v.place]; v.z = o.z; v.rot = PI; v.parked = true; v.wait = { t: 1e9 }; }
     for (const a of agents) { place(a); a.gone = false; const r = a.c && home(a.c); if (r) { const g = seat(a, r, sitsAt(a.c)); put(a, g.x, g.z, r.f); a.cell = g.cell; a.at = g.key; } a.job = a.wait = null; }
     if (clock.slot === 6) return void (homeT = 0);
-    resumeBoards(); instant = true; try { for (const grown of [true, false]) for (let i = 0; i < 9; i++) for (const a of agents) if ((a.kind !== 'kid') === grown) run(a, .5); clouds(1); } finally { instant = false; }
+    visits.resume(); resumeBoards(); instant = true; try { for (const grown of [true, false]) for (let i = 0; i < 9; i++) for (const a of agents) if ((a.kind !== 'kid') === grown) run(a, .5); clouds(1); } finally { instant = false; }
     for (const a of agents) a.rot = a.face;
   }
+  function resumeFeast(min) {
+    clock.min = min; L.s.min = Math.round(min); for (let i = vehicles.length - 1; i >= 0; i--) if (vehicles[i].kind !== 'car') vehicles.splice(i, 1);
+    for (const a of agents) { place(a); a.gone = false; } sweep(); const step = feast.start(min); for (const a of agents.filter(small)) if (!parentOf(a)) { const P = spawnParent(a, 'come'); P.stage = 'stay'; P.trip = P.trip === 'bus' ? 'bus' : 'foot'; P.push = undefined; P.hidden = false; feast.dress(); }
+    if (step === 'home') { clock.slot = 6; homeT = 0; return; } instant = true; try { for (const grown of [true, false]) for (let i = 0; i < 6; i++) for (const a of agents) if ((a.kind !== 'kid') === grown) run(a, .5); } finally { instant = false; } for (const a of agents) a.rot = a.face;
+  }
+  // Holidays: nobody is there, no car either; and everybody is back on the morning after.
+  const REST = 870; function shut(on) {
+    empty = on; for (const a of agents) if (a.kind !== 'kid') { release(a); if (on) { if (a.kind === 'parent' || a.kind === 'guest') a.dead = true; a.hidden = a.outside = a.gone = true; a.car = null; } else if (!a.leaving) { place(a); a.gone = false; } setJob(a, null); } else if (on) { a.hidden = a.outside = a.gone = true; }
+    if (on) for (const v of vehicles) if (v.lot) v.gone = true; sweep(); if (!on) cars();
+  }
+  const endNow = () => { if (!clock.on || clock.kind !== 'holiday') return false; finish(); return true; };
   function bell(slot) {
     clock.slot = slot; called = false; leavers = null; const eats = new Set(agents.filter(a => a.kind === 'kid' && a.early === slot && a.c.plan[slot]?.k === 'lunch' || a.far && a.early === slot && (a.line || a.wait?.goal))); rooms.clear(); for (const a of agents) { a.early = undefined; a.far = false; a.fetch = 0; } marched.clear(); for (const Y of G.yards) for (const k in Y.tag) delete Y.tag[k]; planOf = ''; emit('bell', { slot }); if (slot === 6) homeT = 0;
-    for (const a of agents) if (!a.leaving && !a.outside && a.kind !== 'parent') { if (a.kind === 'worker' && (slot !== 6 || a.job4) || eats.has(a)) continue; const nap = a.anim === 'nap' && !a.hidden; a.tray = false; if (!a.unwashed) release(a); /* keeps the sink */ setJob(a, null); if (nap) { a.over = { anim: 'jump', t: .7 }; fx('😳', a); } }
+    for (const a of agents) if (!a.leaving && !a.outside && a.kind !== 'parent' && a.kind !== 'guest') { if (a.kind === 'worker' && (slot !== 6 || a.job4) || eats.has(a)) continue; const nap = a.anim === 'nap' && !a.hidden; a.tray = false; if (!a.unwashed) release(a); /* keeps the sink */ setJob(a, null); if (nap) { a.over = { anim: 'jump', t: .7 }; fx('😳', a); } }
   }
   // Shortly before the bell those who play or rest set off for the next lesson.
   function callIn(i) {
     called = true; const lesson = c => c?.plan[i]?.k === 'lesson';
-    for (const a of agents) if (!a.outside && !a.leaving && (a.kind === 'kid' ? lesson(a.c) && ['play', 'free'].includes(a.c.plan[i - 1]?.k) || lesson(a.c) && a.c.plan[i - 1]?.k === 'lunch' && !a.tray && a.say !== 'lunch' && a.say !== 'sandwich' : a.kind === 'teacher' && (a.say !== 'teach' || L.s.classes.every(c => c.plan[i - 1]?.t !== a.ref.id)) && L.s.classes.some(c => lesson(c) && c.plan[i].t === a.ref.id))) { a.early = i; if (!a.unwashed) release(a); setJob(a, null); }
+    for (const a of agents) if (!a.outside && !a.leaving && (a.kind === 'kid' ? lesson(a.c) && ['play', 'free'].includes(a.c.plan[i - 1]?.k) || lesson(a.c) && a.c.plan[i - 1]?.k === 'lunch' && !a.tray && a.say !== 'lunch' && a.say !== 'sandwich' : a.kind === 'teacher' && (a.say !== 'teach' && a.say !== 'host' || L.s.classes.every(c => c.plan[i - 1]?.t !== a.ref.id)) && L.s.classes.some(c => lesson(c) && c.plan[i].t === a.ref.id))) { a.early = i; if (!a.unwashed) release(a); setJob(a, null); }
   }
   /* Before a lunch the children set off a few seconds before the bell, one after another, so that the taps are in use all the time:
      the more children there are for a tap, the sooner. Only when there is a basin to go to. */
@@ -1330,10 +1348,11 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     if (can(next) && (next === now || next.say !== 'teach')) return early(next, i, { v, at: 0, side: 0 }); if (!can(now)) return; const own = lessonOf(now, i), o = own && nextRoom(own, i);
     if (own) { if (o && houseOf(o) === houseOf(r)) early(now, i, { v, at: 0, side: 0 }); return; } early(now, i); setJob(now, leads(now, r, v));
   }
+  const aheadOf = (c, i) => { const r = i < 6 && nextRoom(c, i), R = home(c); if (!r || !R || houseOf(r) === houseOf(R)) return 0; const d = far(doorCell(R), doorCell(r)); return clamp(d / paceOf(d) - 1, 0, 9); }; // seconds before the bell that a class sets off to another house
   function setOff(dt) {
     if ((stroll -= dt) > 0) return; stroll = .2; const i = clock.slot + 1; if (i > 5) return; const t = i ? tillBell() : (FIRST - clock.min) * .9; if (t > 23 || t <= 0) return; 
     for (const c of L.s.classes) {
-      const r = nextRoom(c, i), R = !i ? home(c) : c.plan[i - 1]?.k === 'lesson' ? special(c, i - 1) || home(c) : null; if (!r) continue; const h = houseOf(r), key = c.id, all = agents.filter(a => a.cls === c.id && a.kind === 'kid' && a.early === undefined && !a.outside && !a.leaving && !a.gone && !washing(a));
+      if (i && visits.on(c, i - 1)) continue; /* the guest ends in time for them */ const r = nextRoom(c, i), R = !i ? home(c) : c.plan[i - 1]?.k === 'lesson' ? special(c, i - 1) || home(c) : null; if (!r) continue; const h = houseOf(r), key = c.id, all = agents.filter(a => a.cls === c.id && a.kind === 'kid' && a.early === undefined && !a.outside && !a.leaving && !a.gone && !washing(a));
       if (R && G.info.has(R.id) && houseOf(R) !== h && !marched.has(key)) {
         const l = all.filter(a => G.room[a.cell] === R.id), d = far(doorCell(R), doorCell(r)), v = paceOf(d), when = Math.min(12, d / v + Math.min(3.9, l.length * .16) - 5);
         const T = t > when && !marched.has('f' + key) && l.length && agents.find(a => a.kind === 'teacher' && a.ref.id === c.plan[i].t && a.early === undefined && !a.outside && !a.leaving && !lessonOf(a, i - 1) && houseAt(a.cell) !== houseOf(R)); if (T && t < when + far(T.cell, doorCell(R)) / 3.4 + 1) { marched.add('f' + key); early(T, i); T.fetch = key; setJob(T, fetches(T, R)); }
@@ -1341,7 +1360,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
         const e = doorAt(R, cxyz(doorCell(r)).x, cxyz(doorCell(r)).z) || R; ahead4(c, i, R, r, v); l.sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z)).forEach((a, n) => early(a, i, { v: v + .1, at: .3 + n * .16, side: n % 2 ? 1 : -1 }));
       } else if (t < 14) for (const a of all) if (houseAt(a.cell) !== h && !a.tray && !['lunch', 'sandwich', 'queue'].includes(a.say) && t < Math.min(12, far(a.cell, doorCell(r)) / a.hurry - 1)) early(a, i);
     }
-    if (t < 14) for (const a of agents) if (a.kind === 'teacher' && a.early === undefined && !a.outside && !a.leaving) { const c = lessonOf(a, i), r = c && nextRoom(c, i); if (r && houseOf(r) !== houseAt(a.cell) && t < Math.min(10, far(a.cell, doorCell(r)) / 3.8 - 1)) early(a, i); }
+    if (t < 14) for (const a of agents) if (a.kind === 'teacher' && a.say !== 'host' && a.early === undefined && !a.outside && !a.leaving) { const c = lessonOf(a, i), r = c && nextRoom(c, i); if (r && houseOf(r) !== houseAt(a.cell) && t < Math.min(10, far(a.cell, doorCell(r)) / 3.8 - 1)) early(a, i); }
   }
   function trickle(i) {
     if (!leavers) {
@@ -1351,9 +1370,15 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
         l.forEach((a, n) => { const add = over(a), row = add > 0 && a.c.plan[i - 1]?.k === 'lesson'; if (taps || add) leavers.push({ a, t: lead * (1 - n / l.length * .6) + add + (taps ? 0 : (l.length - n) * .1), add, row: row && n % 2 * 2 - 1, r }); });
       }
     }
-    const t = tillBell(); for (const o of leavers) if (o.t > t && !o.gone) { const a = o.a; if (a.say === 'wc' || a.say === 'hands' || a.unwashed) continue; o.gone = true; if (a.dead || a.leaving) continue; a.early = i; release(a); setJob(a, null); if (o.add) a.far = true; if (o.row) { const R = i && (special(a.c, i - 1) || home(a.c)); if (R && !marched.has(a.cls)) { marched.add(a.cls); ahead4(a.c, i, R, o.r, 3.4); } a.line = { v: 3.5, at: 0, side: o.row }; } }
+    const t = tillBell(); for (const o of leavers) if (o.t > t && !o.gone) { const a = o.a; if (a.say === 'wc' || a.say === 'hands' || a.say === 'guest' || a.unwashed) continue; o.gone = true; if (a.dead || a.leaving) continue; a.early = i; release(a); setJob(a, null); if (o.add) a.far = true; if (o.row) { const R = i && (special(a.c, i - 1) || home(a.c)); if (R && !marched.has(a.cls)) { marched.add(a.cls); ahead4(a.c, i, R, o.r, 3.4); } a.line = { v: 3.5, at: 0, side: o.row }; } }
   }
   function tick(dt) {
+    if (empty) { clock.min += dt * 7; L.s.min = Math.floor(clock.min); if (clock.min >= REST) finish(); return; } // about a minute
+    if (feast.on) {
+      clock.min += feast.tick(dt); L.s.min = Math.floor(clock.min); const kids = agents.some(a => a.kind === 'kid' && !a.gone); if (!homeBus && ['cheer', 'home'].includes(feast.step) && stop() && kids) { homeBus = true; spawn('bus', C.red, EAST, LANE.west, -PI / 2, v => busTrip(v, stop(), 'home')); }
+      if (feast.step === 'home') { clock.slot = 6; homeT += dt; if (homeT > 2 && !kids || homeT > 75) finish(); } return;
+    }
+    visits.tick(dt);
     const m = clock.min, kids = agents.length && L.s.classes.length, rate = m < FIRST ? 30 / 27 : m < OVER ? 60 / (L.s.classes.some(c => c.plan[clock.slot]?.k === 'play' || c.plan[clock.slot]?.k === 'lunch') ? BREAK : HOUR) : .8;
     clock.min = m + dt * rate * (kids ? 1 : 4); L.s.min = Math.floor(clock.min);
     if (m < FIRST && clock.min >= FIRST) return bell(0);
@@ -1365,24 +1390,24 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     if (clock.slot === 6) { homeT += dt; const left = agents.some(a => a.kind === 'kid' && !a.gone); if (homeT > 2 && !left || homeT > 75) finish(); }
     // the plan was changed in the middle of the day (somebody let go, a new teacher)
     const now = Math.max(0, clock.slot), p = now < 6 ? L.s.classes.map(c => c.id + ':' + (c.plan[now]?.k || '') + (c.plan[now]?.t || '')).join() + clock.slot : '';
-    if (p !== planOf) { if (planOf && p) for (const a of agents) if (!a.outside && !a.leaving && a.kind !== 'worker' && a.kind !== 'parent') { const k = a.kind === 'kid' ? planKey(a.c) : 'x'; if (a.kind === 'kid' ? a.pk !== k || lessonMoved(a) : true) { if (!a.unwashed) release(a); setJob(a, null); } } planOf = p; rooms.forEach((r, k) => { if (!r.t.job) rooms.delete(k); }); for (const a of agents) if (a.c) a.pk = planKey(a.c); }
+    if (p !== planOf) { if (planOf && p) for (const a of agents) if (!a.outside && !a.leaving && a.kind !== 'worker' && a.kind !== 'parent' && a.kind !== 'guest') { const k = a.kind === 'kid' ? planKey(a.c) : 'x'; if (a.kind === 'kid' ? a.pk !== k || lessonMoved(a) : true) { if (!a.unwashed) release(a); setJob(a, null); } } planOf = p; rooms.forEach((r, k) => { if (!r.t.job) rooms.delete(k); }); for (const a of agents) if (a.c) a.pk = planKey(a.c); }
   }
   const planKey = c => clock.slot + (c.plan[clock.slot]?.k || '') + (c.plan[clock.slot]?.t || '');
   function finish() {
     for (const a of agents) if (a.kind === 'kid') { release(a); a.hidden = a.gone = a.outside = true; a.tray = a.bag = false; setJob(a, null); } late = null; rooms.clear();
-    clock.on = false; for (const a of agents) if (a.kind !== 'kid' && a.kind !== 'parent' && !a.leaving && !a.outside) { release(a); setJob(a, null); }
-    L.s.min = null; const r = L.endDay({ washed: { ...washed } }); count = tally(); emit('dayEnd', r);
+    clock.on = false; for (const a of agents) if (a.kind !== 'kid' && a.kind !== 'parent' && a.kind !== 'guest' && !a.leaving && !a.outside) { release(a); setJob(a, null); }
+    L.s.min = null; feast.stop(); const r = L.endDay({ washed: { ...washed } }); visits.clear(); count = tally(); emit('dayEnd', r);
   }
   function step(real) {
     if (!L.s) return; gate.tick(); let left = Math.min(1, real) * (party > 0 ? 1 : clock.on ? clock.speed : Math.min(1, clock.speed || 1));
-    if (L.s !== state || tally() !== count) sync(); else if (L.version !== version) rebuilt();
+    if (L.s !== state || tally() !== count) sync(); else if (L.version !== version) rebuilt(); if (empty !== (clock.kind === 'holiday')) shut(!empty);
     while (left > 1e-6) {
       const dt = Math.min(.1, left); left -= dt; time += dt; budget = 2; inner = 8;
       if (party > 0) party -= dt; else if (clock.on) tick(dt); mending(dt); stepThings(dt); if ((L.s.today || null) !== today) invite(); traffic(dt); lookers(); crowd(); const snowy = L.s.today === 'snow'; let gone = false;
       for (const a of agents) {
         if (a.over) { if (a.veil) a.over.t = 0; a.over.t -= dt; if (a.over.t <= 0) { a.anim = a.over.was; { if (a.over.back !== undefined && !a.seg) a.face = a.over.back; if (a.over.wow) a.wow = false; } a.over = null; } else { if (a.anim !== a.over.anim) a.over.was = a.anim; a.anim = a.over.anim; if (!a.on && !a.wait?.fn && !a.over.go) { if (guests.length && !a.wait?.goal) part(a, dt); a.rot += turn(a.face - a.rot) * Math.min(1, dt * 11); continue; } } }
         if (a.over) a.anim = a.over.was ?? a.anim; run(a, dt); part(a, dt); if (a.over) { a.over.was = a.anim; a.anim = a.over.anim; }
-        if (!a.sit && !a.floor && !a.on && !a.deed && STANDING[a.anim]) a.anim = STANDING[a.anim]; if (a.veil && a.anim !== 'walk' && a.anim !== 'run') a.anim = 'stand';
+        if (!a.sit && !a.floor && !a.on && !a.deed && STANDING[a.anim] && !feast.on && a.say !== 'guest' && a.say !== 'host') a.anim = STANDING[a.anim]; if (a.veil && a.anim !== 'walk' && a.anim !== 'run') a.anim = 'stand';
         if (a.fall) { a.y = Math.max(0, a.y - dt * 3.5); if (!a.y || a.f || a.on) a.fall = false; }
         a.rot += turn(a.face - a.rot) * Math.min(1, dt * 11); a.inside = a.x >= 0 && a.x < GX && a.z >= 0 && L.isFloor(a.f, Math.floor(a.x), Math.floor(a.z)); a.winter = snowy && !a.inside; if (a.dead) gone = true;
       }
@@ -1399,14 +1424,16 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     a.over = { anim: walks && kid ? 'jump' : kid ? pick(['jump', 'wave', 'cheer']) : 'wave', t: walks ? .5 : 1.1, was: a.anim, go: !stops, hop: true }; if (stops && !a.seg) a.face = 0;
   }
 
+  const FEASTS = { feast: ['', 'Сегодня праздник!'], parade: ['🎶', 'Идём все вместе'], dance: ['💃', 'Держи меня крепче!'], show: ['🤩', 'Как весело!'], best: ['🏆', 'Моя самая вкусная!'], food: ['😋', 'Вкуснота!'], party: ['🎉', 'Ура!'], stay: ['📷', 'Какие молодцы!'] };
   function thought(id) {
     const a = agents.find(o => o.id === id); if (!a) return { icon: '💭', text: '' }; const S = SUBJ[a.subj], t = (icon, text) => ({ icon, text });
-    if (a.leaving) return t('👋', 'Пока');
+    if (a.leaving) return t('👋', 'Пока'); if (feast.on && FEASTS[a.say]) { const f = FEASTS[a.say]; return t(f[0] || SEASONS.find(q => q.id === L.calendar().season).feast.icon, f[1]); }
     if (a.kind === 'kid') {
       if (a.anim === 'nap') return t('💤', 'Мне снятся каникулы');
       switch (a.say) {
         case 'come': return clock.slot >= 0 ? t('⏰', 'Опаздываю') : t('🎒', 'Иду в школу');
         case 'nodoor': return t('🚪', 'Как туда войти?'); case 'thing': return t(THINGS[a.place?.thing.t]?.use?.icon || '😍', a.words || 'Что там такое?'); case 'morning': return t('🥱', 'Скоро звонок'); case 'plane': return t('✈️', 'Лети');
+        case 'guest': return t('🤩', a.words || 'У нас гость!');
         case 'alone': return t('🤷', 'А где учитель?'); case 'wc': return t('🙂', 'Скоро вернусь'); case 'hands': return t('🫧', 'Мою руки');
         case 'lunch': return !L.kitchen() ? t('🥪', 'Хочу горячий обед') : t(FOOD[L.s.food]?.icon || '🍲', (FOOD[L.s.food]?.joy || 0) > 7 ? 'Моя любимая еда' : 'Вкусно, но мало');
         case 'sandwich': return L.ready('canteen') ? t('🪑', 'В столовой нет места') : t('🥪', 'Хочу в столовую'); case 'queue': return t('🪑', 'Где мне сесть?'); case 'stare': return t('🫎', 'Какие у него рога'); case 'snow': return t('⛄', 'Снег отлично лепится'); case 'party': return t('🎉', 'Это наша школа'); case 'tag': return a.court?.tag.it === a ? t('✋', 'Сейчас догоню') : t('🏃', 'Не догонишь');
@@ -1417,16 +1444,21 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
       if (a.floor && S) return t('🌼', a.phase < .5 ? 'Мы сидим в кругу' : 'Я знаю, я!');
       return S ? t(S.icon, a.mood > 75 ? 'Всё понятно' : 'Трудно, но интересно') : t('🙂', 'Всё хорошо');
     }
-    if (a.kind === 'parent') return { come: t('👋', 'Почти пришли'), bye: t('❤️', 'Хорошего дня'), off: t('🙂', 'Пора на работу'), fetch: t('⌚', 'Скоро выйдут'), meet: t('🤗', 'Как прошёл день?'), home: t('🏠', 'Идём домой') }[a.stage] || t('🙂', 'Хорошая школа');
+    if (a.kind === 'guest') return t(GUESTS.find(g => g.id === a.ref.role)?.icon || '👋', a.say === 'bye' ? 'Хороший класс!' : a.words || 'Иду в гости'); if (a.kind === 'parent') return { stay: t('📷', 'Какие молодцы!'), come: t('👋', 'Почти пришли'), bye: t('❤️', 'Хорошего дня'), off: t('🙂', 'Пора на работу'), fetch: t('⌚', 'Скоро выйдут'), meet: t('🤗', 'Как прошёл день?'), home: t('🏠', 'Идём домой') }[a.stage] || t('🙂', 'Хорошая школа');
     switch (a.say) {
       case 'nodoor': return t('🚪', 'Где же дверь?'); case 'boss': return t('🧐', 'Всё ли в порядке?'); case 'thing': return t(THINGS[a.place?.thing.t]?.use?.icon || '👀', a.words || 'Красиво');
-      case 'party': return t('🎉', 'Мы это построили');
+      case 'party': return t('🎉', 'Мы это построили'); case 'host': return t('😄', 'Мне тоже интересно');
       case 'teach': return S ? t(S.icon, ['Кто знает ответ?', L.roomAt(a.f, Math.floor(a.x), Math.floor(a.z))?.type === 'fklass' ? 'Хлопаем вместе' : 'Откройте тетради', 'Тише, пожалуйста'][Math.floor(time / 9 + a.phase * 3) % 3]) : t('✏️', 'Начинаем урок'); case 'lead': return t('👋', 'Идём все вместе'); case 'watch': return t('👀', 'Все целы?'); case 'wait': return t('🚪', 'Сейчас мой урок'); case 'break': return t('☕', 'Пять минут покоя');
       case 'fix': return t('🔧', a.mending ? 'Ещё чуть-чуть' : 'Иду чинить'); case 'clean': return L.s.litter.length ? t('🧹', 'Кто это бросил?') : t('✨', 'Чистота'); case 'cook': return t('🍳', 'Нужно больше соли'); case 'wash': return t('🫧', 'Тарелки, тарелки'); case 'evening': return t('🌙', 'Тихо без детей');
     }
     return t('🙂', 'Хорошая школа');
   }
   const on = (n, f) => { (listeners[n] ||= []).push(f); return () => { listeners[n] = listeners[n].filter(g => g !== f); }; };
+  /* ---------- guests of a class and festivals, see visit.js and feast.js ---------- */
+  const X = { clock, agents, go, fx, emit, pick, rand, chance, shuffle, home, put, inRoom, besideDoor, setJob, release, tillBell, far, doorCell, waysOf, standIn, spot, ci, cellAt, pupils, cue, seat, sitsAt, swift, aside, admire, outside, FH, FIRST, OPEN, PAVE, lessons: rooms, aheadOf,
+    guest(ref) { const a = person('guest', ref, null, 0); people.delete(ref); return a; }, // belongs to no list of the school
+    nextId: () => ++vid, time: () => time, long: i => L.s.classes.some(c => ['play', 'lunch'].includes(c.plan[i]?.k)) ? BREAK : HOUR, get G() { return G; }, get instant() { return instant; } };
+  const visits = createVisits(X), feast = createFeast(X);
   if (L.s) sync();
-  return { agents, gate, clock, covered, washed, boards: chalk, lure, lookAt, fun, vehicles, guests, moving, party: startParty, step, startDay, sync, hop, on, pickLitter, thought };
+  return { agents, gate, clock, covered, washed, boards: chalk, lure, lookAt, fun, vehicles, guests, moving, party: startParty, step, startDay, endNow, feast, visits, sync, hop, on, pickLitter, thought };
 }

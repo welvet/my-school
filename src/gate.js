@@ -27,10 +27,10 @@ export function createGate({ rnd = Math.random, fx = () => {} } = {}) {
   const off = o => { const x = o.p.x < GX / 2 ? -1.8 : GX + 1.8; o.at = null; o.mode = 'off'; o.way = [[o.p.x, PAVE], [x, PAVE]]; };
   // Who is there now, and who should be?
   function meet() {
-    const s = L.s, fresh = s !== state, now = s.queue.slice(0, MOST).map(q => q.id).join(), sg = L.version + ':' + s.today + s.day; if (!fresh && now === first && sg === sign && pairs.filter(o => o.at).length >= Math.min(places.length, s.queue.length, MOST)) return;
+    const s = L.s, fresh = s !== state, line = L.calendar().kind === 'holiday' ? [] : s.queue /* holidays: at home */, now = line.slice(0, MOST).map(q => q.id).join(), sg = L.version + ':' + s.today + s.day; if (!fresh && now === first && sg === sign && pairs.filter(o => o.at).length >= Math.min(places.length, line.length, MOST)) return;
     if (fresh) { state = s; pairs.length = 0; }
     if (sg !== sign || fresh) { sign = sg; const l = gatePlaces(); for (const o of pairs) if (o.at) { const q = l.find(q => q.x === o.at.x && q.z === o.at.z); if (q) o.at = q; else { o.at = null; o.lost = true; } } places = l; }
-    first = now; const want = s.queue.slice(0, MOST);
+    first = now; const want = line.slice(0, MOST);
     for (const o of pairs) if (!want.some(q => q.id === o.id)) { if (o.mode === 'joy' || o.mode === 'off') continue; if (s.classes.some(c => c.kids.some(k => k.id === o.id))) { o.mode = 'joy'; o.t = 2.6; o.k.t = o.p.t = 0; fx('🎉', o.k); } else off(o); }
     for (const q of want) {
       let o = pairs.find(o => o.id === q.id); if (o && o.at && o.mode !== 'joy') continue; if (o?.at) { o.mode = 'stand'; continue; } // taken back at once

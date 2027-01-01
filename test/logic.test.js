@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import fs from 'node:fs'; import * as L from '../src/logic.js'; import { TASKS, NAMES, ROOMS, ITEMS, OUT, SUBJ, ACT, FOOD, WORKERS, EVENTS, LIKES, BREAKS } from '../src/data.js'; import { seeded, furnish, autoPlan, giveDoor, giveWindows, makeRoom, staff, helper } from './helpers.js';
+import fs from 'node:fs'; import * as L from '../src/logic.js'; import { TASKS, NAMES, ROOMS, ITEMS, OUT, SUBJ, ACT, FOOD, WORKERS, EVENTS, LIKES, BREAKS, SEASONS } from '../src/data.js'; import { seeded, when, furnish, autoPlan, giveDoor, giveWindows, makeRoom, staff, helper } from './helpers.js';
 Math.random = seeded(7); // every run the same
 const ok = r => { assert.ok(r?.ok, r?.msg); return r; };
 const walk = (a, b) => { let c = a, n = 0; while (c !== b) { c = L.nextCell(c, b); assert.ok(c >= 0, 'no way'); assert.ok(++n < 400, 'loop'); } return n; };
@@ -345,7 +345,8 @@ test('refusals say where; the finger finds good places', () => {
   for (const [x, z] of [[7, 6], [8, 6], [9, 5], [12, 6]]) assert.ok(L.itemPlan('board', 0, x, z).ok, 'board at ' + [x, z]); assert.equal(L.itemPlan('desk', 0, 25, 17).msg, 'Поставь в класс');
   ok(L.addRoom('kitchen', 0, 16, 7, 3, 4)); assert.equal(L.itemPlan('sink', 0, 25, 17).msg, 'Поставь в большую кухню');
   let q = L.spot('hang', 'door', 0), d = ok(L.addWallThing('door', 0, q.x, q.z)); assert.ok(L.linked(r)); q = L.spot('hang', 'window', 0); assert.ok(q); ok(L.addWallThing('window', 0, q.x, q.z)); assert.equal(L.have(r, 'window'), 1); const b = ok(L.addItem('board', 0, 10, 6)); assert.equal(L.itemPlan('desk', 0, b.x ?? 10, 6).msg, 'Место занято'); assert.ok(d);
-  for (const k in OUT) if (k !== 'path') { const p = L.spot('out', k); assert.ok(p && L.outPlan(k, p.x, p.z).ok, k); if (!OUT[k].road) for (let z = p.z + p.h; z < 28; z++) assert.ok(!L.isFloor(0, p.x, z), k + ' is behind the school'); }
+  L.s.classes.push({ id: -1, kids: [], plan: [] });
+  for (const k in OUT) if (k !== 'path') { const q = SEASONS.findIndex(q => q.id === OUT[k].feast); if (q >= 0) when(q, 9); /* what belongs to a festival has its days */ const p = L.spot('out', k); assert.ok(p && L.outPlan(k, p.x, p.z).ok, k); if (!OUT[k].road) for (let z = p.z + p.h; z < 28; z++) assert.ok(!L.isFloor(0, p.x, z), k + ' is behind the school'); } L.s.classes.pop(); when(0, 2);
   ok(L.addRoom('stairs', 0, 24, 7)); L.openFloor(1); assert.equal(L.floorPlan(1, 12, 15, 1, 1).msg, 'Тяни от лестницы'); const p = L.spot('floor', null, 1); ok(L.addFloor(1, p.x, p.z, p.w, p.h)); assert.equal(L.cells(1), L.cells(0));
 });
 test('stars are whole, 1 to 5', () => { school({ all: true }); have('class'); open(1); const c = L.s.classes[0]; for (const v of [0, 33.3, 71, 100]) { c.smart = c.happy = v; for (const n of [L.stars(c), L.avgStars(), L.happyStars(c), L.avgHappyStars()]) assert.ok([1, 2, 3, 4, 5].includes(n)); } });
