@@ -42,7 +42,7 @@ export function showSchool(least = 26, lost) {
   G.lift = null; const e = frame(q, least); lookAt(e.x, e.z, e.d);
 }
 // The child moved the camera: it stays there. What the interface moves is only for the moment: afterwards the camera goes back to the child's own place, or to the school.
-export const moved = () => { G.lift = null; G.own = true; G.aimed = false; };
+export const moved = () => { G.movedAt = performance.now(); G.lift = null; G.own = true; G.aimed = false; };
 // Where the camera looks: the point of the screen's middle on two heights gives the slope, and so the point on the floor.
 function camera() {
   const W = innerWidth / 2, H = innerHeight / 2, at = G.world.toScreen, near = G.world.ground(W, H).wz, on = y => { let a = near - 8, b = near + 8; for (let i = 0; i < 30; i++) { const z = (a + b) / 2; at(0, y, z).py < H ? a = z : b = z; } return a; };
@@ -85,8 +85,8 @@ export function zoomBy(k) {
   G.world.zoom(k, innerWidth / 2, (f.t + f.b) / 2 * innerHeight);
 }
 // A real picture of the school for the evening. Call it before the frame is drawn: the camera goes there and back unseen.
-export function photo(sim) {
-  const w = G.world, q = w.view !== 'out' && school(), v = document.querySelector('#view'), W = v.width, H = Math.min(v.height, W / 1.62), cut = H / v.height; if (q) { const c = camera(), e = frame(q, 16, 0, { l: .04, r: .96, t: (1 - cut) / 2 + .05 * cut, b: (1 + cut) / 2 - .05 * cut }); w.look(e.x, e.z, e.d); w.render(0, sim); q.back = c; } else w.render(0, sim);
+export function photo(sim, at) { // at: { x, z }, the middle of a festival
+  const w = G.world, q = w.view !== 'out' && (at ? { a: at.x - 7, b: at.x + 7, n: at.z - 4, m: at.z + 4 } : school()), v = document.querySelector('#view'), W = v.width, H = Math.min(v.height, W / 1.62), cut = H / v.height; if (q) { const c = camera(), e = frame(q, 16, 0, { l: .04, r: .96, t: (1 - cut) / 2 + .05 * cut, b: (1 + cut) / 2 - .05 * cut }); w.look(e.x, e.z, e.d); w.render(0, sim); q.back = c; } else w.render(0, sim);
   const p = document.createElement('canvas'); p.width = 900; p.height = Math.round(900 / 1.62); p.getContext('2d').drawImage(v, 0, (v.height - H) / 2, W, H, 0, 0, p.width, p.height); G.photo = p.toDataURL('image/jpeg', .9); if (q) w.look(q.back.x, q.back.z, q.back.d);
 }
 // Where something stands or hangs: its middle and its storey.

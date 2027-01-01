@@ -1,6 +1,6 @@
 // One door for everything: where a thing that is wanted has its home. Only thinks, touches no page: tested in test/go.test.js.
 // The homes: shelf (tray, take), room (room, tab, take), size (room), people (side, role), plan (cls), kids (cls), view (f), day.
-import { ROOMS, ITEMS, OUT, WORKERS, PRICE } from '../data.js';
+import { ROOMS, ITEMS, OUT, WORKERS, PRICE, FESTIVE } from '../data.js';
 import * as L from '../logic.js';
 /* ---------- several houses: which one is meant ---------- */
 let last = null; // the cell where the child built or pressed last
@@ -72,6 +72,8 @@ export function where(t, f = 0, near = null) {
   if (k === 'day') return { home: 'day' };
   if (k === 'thing') { const b = L.broken().find(b => b.id === +v); return b ? { home: 'thing', id: b.id, f: b.f } : null; } // something broken: only to be seen and pressed
   if (k === 'view') return { home: 'view', f: +v };
+  if (k === 'feast') return L.feastShelf().length ? { home: 'shelf', tray: 'feast', ...(OUT[v] ? { f: 0 } : {}), take: v ? [toolOf(v), v] : null } : null;
+  if (k === 'guest' || FESTIVE[v]?.guest) return own ? { home: 'room', ...at(own), tab: 'guest', take: v ? [toolOf(v), v] : null } : null; // what a guest needs hangs on a tab of that class
   if (k === 'people') return { home: 'people', side: WORKERS[v] ? 'jobs' : '', role: WORKERS[v] ? v : null };
   if (k === 'plan') return { home: 'plan', cls: t.cls || (byId(+v) ? null : +v) || null, slot: t.slot ?? null, name: t.slot == null ? null : t.name || t.text?.split(': ').at(-1) || null };
   if (k === 'kids') return { home: 'kids', cls: t.cls || null, room: t.room || null };

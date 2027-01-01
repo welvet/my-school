@@ -851,9 +851,10 @@ function mayBreak(free = () => true, first = []) {
 function breakIt(o) {
   const M = s.mend; M.now.push({ id: o.id, t: o.t, day: s.day, min: s.min }); M.last = [...M.last, o.t].slice(-4); if (o.t === 'basin') M.wet = s.day; return broken().find(b => b.id === o.id);
 }
-// The task: the first broken thing, a tap when there is one. After it things break by lot, from the next day on.
+// The task: the first broken thing, a tap when there is one. After it things break by lot, from the next day on. On a festival or holiday nothing breaks: the task waits for the next school day (M.wait, see task() and endDay()).
 export function breakFirst() {
-  const M = s.mend, b = broken()[0], o = b?.it || mayBreak(undefined, ['sink', 'basin']); M.first = o ? { id: o.id, t: o.t } : null; if (o && !b) breakIt(o); M.from = Math.min(M.from ?? 1e9, s.day + 1);
+  const M = s.mend; M.first = null; if (calendar().kind !== 'school') { M.wait = 1; return; } delete M.wait;
+  const b = broken()[0], o = b?.it || mayBreak(undefined, ['sink', 'basin']); M.first = o ? { id: o.id, t: o.t } : null; if (o && !b) breakIt(o); M.from = Math.min(M.from ?? 1e9, s.day + 1);
 }
 export const firstBroken = () => { const t = s.mend.first?.t; return t && BREAKS[t] ? BREAKS[t].broke + (working('cleaner').length ? '! Позови мастера' : '! Найми мастера') : ''; };
 // For the simulation, often during the day: the thing that breaks at this very minute, like in broken(), or null. The lots are drawn once a day and saved.
@@ -1160,7 +1161,7 @@ export function endDay({ washed } = {}) {
   const pay = off ? 0 : sum(s.teachers.map(t => t.pay)) + sum(s.workers.map(w => WORKERS[w.role].pay)), food = eaters * foodCost();
   const net = state + bonus - pay - food, help = net < GOOD_DAY ? Math.max(DAY_MIN, Math.round(GOOD_DAY - (GOOD_DAY - net) / 4)) - net : 0; state += help; // whoever is hired costs a little, but every day brings something
   s.money += state + bonus - pay - food + (party?.coins || 0); if (kind === 'school') lookAtWays(); const built = news(); s.day++; s.today = s.min = null; if (kind === 'school') s.clean = s.litter.length <= CLEAN ? (s.clean || 0) + 1 : 0; const back = s.classes.flatMap(c => syncKids(c)), { joined, left } = off ? { joined: enoughKids(), left: [] } : eveningKids(), seen = new Set(s.cands); if (!off) morningCands(); // on holidays nobody comes and nobody goes
-  const boxed = tidy(); planVisits(); clearUndo();
+  const boxed = tidy(); planVisits(); clearUndo(); if (s.mend.wait && task()?.start) breakFirst();
   return { joined, left, back, hands, mended, broken: fix, rows, state, bonus, pay, food, help, kind, feast: party && { n: party.n, coins: party.coins, star: party.star, joy: party.joy }, visits, boxed, news: built, hint: hintF(), came: s.cands.filter(t => !seen.has(t)).length };
 }
 // Is there an outer wall, so that a window can be hung?
@@ -1438,7 +1439,7 @@ export function classWindows() {
   return sum(s.rooms.filter(isHome).flatMap(r => Object.keys(r.cells).map(k => { const [x, z] = split(k); return DIRS.filter(([dx, dz]) => !isFloor(r.f, x + dx, z + dz)).length; }))) < 2 ? all.length : own;
 }
 const self = { buildings, storeys, isBroken, broken, breakFirst, firstBroken, smartHint, planReady, classWindows, cells, wallsDone, count, ready, outs, avgMark, kids, stars, avgStars, avgHappyStars, advice, linked, decorIn };
-export const task = () => { const t = TASKS[s.task]; return t?.say || t?.show ? { ...t, text: t.show || t.say(s, self) || t.text } : t; };
+export const task = () => { const t = TASKS[s.task]; if (s.mend.wait && t?.start) return { ...t, text: 'Отдыхай. Новое задание скоро', say: null, check: () => [0, 1], point: ['day'] }; return t?.say || t?.show ? { ...t, text: t.show || t.say(s, self) || t.text } : t; };
 export function progress() { const t = task(); if (!t) return null; const [a, b] = t.check(s, self); return { a: Math.min(a, b), b, done: a >= b }; }
 export function claim() {
   if (!progress()?.done) return 0; const pay = task().pay, known = taking(); s.money += pay; s.task++; clearUndo();

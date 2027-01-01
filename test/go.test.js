@@ -1,5 +1,6 @@
+import { when, invite } from './helpers.js';
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import * as L from '../src/logic.js'; import { TASKS, ROOMS, ITEMS, WORKERS } from '../src/data.js'; import { where, wanted, missing, wantsHere, lacks, noDoor, blocked, stairsDoor, handsTip, firstBroken, houses, workAt, shellFor, wayTo } from '../src/ui/go.js'; import { SHELF, roomTabs, kindOf } from '../src/ui/tabs.js';
+import * as L from '../src/logic.js'; import { TASKS, ROOMS, ITEMS, OUT, WORKERS, FESTIVE, SEASONS, GUESTS, SIGN } from '../src/data.js'; import { where, wanted, missing, wantsHere, lacks, noDoor, blocked, stairsDoor, handsTip, firstBroken, houses, workAt, shellFor, wayTo } from '../src/ui/go.js'; import { SHELF, roomTabs, kindOf } from '../src/ui/tabs.js';
 const saves = Object.values(JSON.parse(readFileSync(new URL('./old-saves.json', import.meta.url)))), copy = o => JSON.parse(JSON.stringify(o));
 // Is the thing that the door names really there?
 function there(t, f = 0) {
@@ -24,7 +25,18 @@ test('the task of a new school: floor, walls, entrance, then the room', () => {
 });
 test('each thing of a room is on one tab, the door on two', () => {
   L.load(copy(saves[2])); L.s.opts.all = true; for (const type of Object.keys(ROOMS)) if (type !== 'stairs') { const T = roomTabs({ id: -1, type, f: 0, cells: {}, x: 0, z: 0, w: 1, h: 1 }), all = Object.values(T).flat().map(q => q[1]);
-    for (const k of Object.keys(ITEMS)) if (!ITEMS[k].rooms || ITEMS[k].rooms.includes(type)) assert.equal(all.filter(q => q === k).length, k === 'door' ? 2 : 1, type + ' ' + k); for (const k in ROOMS[type].need) assert.ok(T.need.some(q => q[1] === k)); }
+    for (const k of Object.keys(ITEMS)) if (!FESTIVE[k]) if (!ITEMS[k].rooms || ITEMS[k].rooms.includes(type)) assert.equal(all.filter(q => q === k).length, k === 'door' ? 2 : 1, type + ' ' + k); for (const k in ROOMS[type].need) assert.ok(T.need.some(q => q[1] === k)); }
+});
+test('a thing of a festival or a guest is on no usual shelf: the shelf of the festival or the card of the guest leads to it', () => {
+  const seen = new Set(), usual = [...SHELF.out, ...SHELF.build, ...SHELF.rooms].map(q => q[1]); for (const k in FESTIVE) assert.ok(!usual.includes(k), k);
+  const s = copy(saves[2]); s.opts.all = true; L.load(s); const c = L.s.classes[0], r = L.s.rooms.find(r => r.id === c.room); SEASONS.forEach((S, q) => { when(q, 9); const l = L.feastShelf(); assert.equal(l.length, 5); for (const { t } of l) { const w = where({ point: ['feast', t] }); assert.deepEqual([w.home, w.tray, w.take], ['shelf', 'feast', [OUT[t] ? 'out' : ITEMS[t].place === 'wall' ? 'hang' : 'item', t]]); seen.add(t); } assert.ok(where(L.side())); });
+  when(0, 7); assert.equal(where({ point: ['feast'] }), null, 'no shelf before its time');
+  for (const g of GUESTS) { when(0, 5); invite(c, g.id, false); const q = L.side(), T = roomTabs(r); assert.equal(q.cls, c.id); for (const k of [g.thing, SIGN]) { const w = where({ ...q, point: [ITEMS[k].place === 'wall' ? 'walls' : 'items', k] }); assert.deepEqual([w.home, w.room, w.tab, w.take[1]], ['room', r.id, 'guest', k]); assert.ok(T.guest.some(e => e[0] === w.take[0] && e[1] === k)); assert.equal(Object.values(T).flat().filter(e => e[1] === k).length, 1); seen.add(k); } assert.equal(where(q).take[1], g.thing); }
+  for (const k in FESTIVE) assert.ok(seen.has(k), k + ' cannot be reached');
+});
+test('the task of the broken thing waits while a festival or holiday lasts', () => {
+  for (const day of [11, 12]) { const s = copy(saves[2]); s.opts.all = true; L.load(s); L.s.opts.all = false; when(1, day); L.s.mend.now = []; L.s.mend.first = null; L.s.task = TASKS.findIndex(t => t.start); L.s.at = TASKS[L.s.task].text; L.breakFirst(); assert.equal(L.broken().length, 0); assert.equal(L.progress().done, false); assert.match(L.task().text, /скоро/); assert.deepEqual(wanted(0).point, ['day']); L.load(copy(L.s));
+    while (L.calendar().kind !== 'school') { assert.equal(L.broken().length, 0); L.endDay(); } assert.equal(L.broken().length, 1); assert.match(L.task().text, /мастера/); assert.ok(!L.s.mend.wait); assert.equal(L.progress().done, false); }
 });
 test('one home for every job: what builds, hires or opens is called from one place', () => {
   const dir = new URL('../src/ui/', import.meta.url), src = readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'promise.js').map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');

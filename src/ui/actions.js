@@ -1,12 +1,12 @@
 // Everything a click can do. Buttons carry data-do="name:a:b".
-import { ROOMS, SUBJ, WORKERS } from '../data.js';
+import { ROOMS, SUBJ, WORKERS, FESTIVE } from '../data.js';
 import { G, SPEEDS, save, saved, savedUndo, floorNow, showSchool, showSpot, spotOf, photo, goal, roomHere, homeRoom } from './game.js';
 import { where, stairsDoor, shellFor, houses, workAt, FIRST } from './go.js'; import { size as newSize, entranceIn, firstFor } from './draft.js';
 import { el, put, nudge, btn } from './dom.js';
 import { art, who, adult, known, pic } from './pictures.js';
 import { play, setSounds, setMusic } from './sound.js';
 import { pickTool, drop, turn, buildDraft } from './tools.js';
-import { fly, toShelf } from './panels.js'; import { target, likeOf } from './kids.js'; import { missing } from './go.js';
+import { fly, toShelf } from './panels.js'; import { target, likeOf } from './kids.js'; import { mission } from './year.js'; import { missing } from './go.js';
 const L = G.L; let toastEl, toastT, bubble, talk = null;
 export const hush = () => toastEl?.classList.remove('on');
 export const setup = { litter: 'grow', all: '' };
@@ -40,7 +40,7 @@ const storey = v => { if (L.s.floors[v]) return true; const b = houses(v - 1).fi
 // A press on something broken: the caretaker comes at once. Pressed again it only hops: nothing new to say.
 export function fix(id) {
   const r = L.callFix(id); G.dirty = true; if (r.point) { play('no'); return toast('Нужен мастер', 'go:' + r.point.join(':'), 'Нанять'); } if (!r.ok) return;
-  play('hop'); if (r.first) { play('pick'); toast('Мастер бежит!'); }
+  play('hop'); if (r.first) { play('pick'); toast(G.sim.clock.on && G.sim.clock.kind !== 'school' ? 'Сегодня отдых. Мастер придёт позже' : 'Мастер бежит!'); }
 }
 // Something needs all walls first: the camera, the hand and the tool go to the missing piece; when it stands, back to what was wanted.
 const homeOf = k => [k === 'floor' || k === 'stairs' ? 'build' : 'rooms', k], shellFirst = (q, then) => q.door ? doorAt(q, then) : wallFirst(q, then);
@@ -112,12 +112,13 @@ export const act = {
   pick(tool, k) {
     play('click'); G.panel = null; G.hint = null;
     const q = tool === 'room' && G.tool?.key !== k && shellFor(k, floorNow()); if (q) return shellFirst(q, homeOf(k)); if (k === 'stairs' && G.tool?.key !== k && doorFirst()) return;
-    if (tool === 'room' && G.tool?.key !== k && !roomThere(k)) return; pickTool(tool, k); if (tool === 'wall' && G.tool && L.wallGap(floorNow())) G.point = G.aimed = true; },
+    if (FESTIVE[k]?.main && L.feastReady().main && !G.tool) { const o = L.s.out.find(o => o.t === k), [w, h] = L.dims(k, o.rot); if (G.world.view !== 0) G.world.setView(0); showSpot(o.x + w / 2, o.z + h / 2, w, h); return G.world.hop?.(o.id); } // there is only one: it shows itself
+    if (tool === 'room' && G.tool?.key !== k && !roomThere(k)) return; pickTool(tool, k); if (G.tool && (G.tray === 'feast' || G.tab === 'guest' && G.tray === 'room')) { G.hint = [G.tray === 'feast' ? 'feast' : tool === 'hang' ? 'walls' : 'items', k]; G.point = G.aimed = true; } if (tool === 'wall' && G.tool && L.wallGap(floorNow())) G.point = G.aimed = true; },
   back() { if (!G.started) { if (G.panel === 'ask') return act.no(); if (G.panel === 'options') act.start(); return; } if (G.panel === 'ask') return act.no(); if (G.panel === 'evening' || G.panel === 'event' || G.panel === 'trophy') return; if (G.panel) return act.close(); if (G.draft) return act.cancel(); if (G.tool) return drop(); if (G.tray) G.hint = null; G.tray = null; },
   finale() { photo(G.sim); show('trophy'); G.world.setView('out'); G.refit = true; G.sim.party?.(); G.world.fireworks?.(25); play('party'); },
   // The cross on the shelf puts it away, together with what is in the hand. A second click in the same place does nothing.
   leave() { play('click'); if (G.draft) return act.cancel(); drop(); G.hint = G.tray = null; G.calm = performance.now() + 700; },
-  close() { play('click'); G.panel = null; G.hint = null; },
+  close() { play('click'); G.panel = null; G.hint = null; G.news = false; },
   undo() { if (G.draft) return act.cancel(); const why = L.undoMsg(); if (why) { play('no'); return toast(why, !L.canUndo() && L.canRedo() ? 'redo' : ''); } const r = G.sim && L.undo(); if (r) { play('erase'); toast(r.msg || 'Шаг назад', L.canRedo() && !/^Снова/.test(r.msg) ? 'redo' : ''); shown(); } else play('no'); },
   redo() { const why = L.redoMsg(); if (why) { play('no'); return toast(why); } const r = L.redo(); if (!r) return play('no'); play('put'); toast(r.msg || 'Вернули', L.canRedo() ? 'redo' : ''); shown(); },
   view(v) { play('click'); drop(); if (v === 'out') return G.world.setView('out'); v = +v; if (G.hint?.[0] === 'view') G.hint = null; const far = G.world.view === 'out', fresh = !L.s.floors[v]; if (!storey(v)) return wallFirst(gapUnder(v)); G.world.setView(v); far ? showSchool() : showSchool(26, true); if (G.tray === 'room' && !homeRoom()) G.room = roomHere()?.id || null; if (fresh) { G.tray = 'build'; G.group = G.page = null; pickTool('floor', 'floor'); G.point = G.aimed = true; } },
@@ -125,11 +126,16 @@ export const act = {
   menu() { play('click'); save(); show('menu'); },
   reward() { const n = L.claim(); if (!n) return; play('win'); setTimeout(() => play('coin'), 700); G.dirty = true; G.gift = { n, t: performance.now() }; G.hint = null; G.claimed = G.panel !== 'evening' && L.s.task; if (L.finale?.()) { G.gift = null; act.finale(); } },
   // A button that leads somewhere carries the tip in its name.
-  go(k, v, room, cls, f, slot, name) { if (!k) return act.close(); G.hint = ['walls', 'items', 'out', 'build', 'rooms', 'people'].includes(k) ? v ? [k, v] : [k] : null; go({ point: v ? [k, v] : [k], room: +room || 0, cls: +cls || 0, ...(f ? { f: +f } : {}), ...(slot ? { slot: +slot, name } : {}) }); },
+  go(k, v, room, cls, f, slot, name) { if (!k) return act.close(); G.hint = ['walls', 'items', 'out', 'build', 'rooms', 'people', 'feast'].includes(k) ? v ? [k, v] : [k] : null; go({ point: v ? [k, v] : [k], room: +room || 0, cls: +cls || 0, ...(f ? { f: +f } : {}), ...(slot ? { slot: +slot, name } : {}) }); },
   show() { if (G.move) return G.point = !showEntrance(); go(goal() || L.nextStep() || L.advice()[0]); },
   // New floor cannot be drawn before the entrance: it is carried aside, then the drawing goes on where it was.
   aside() { const d = G.draft, e = d && entranceIn(d); if (!e) return; play('click'); const { type, f, x, z, w, h } = d; drop(); G.tray = G.panel = null; G.move = { id: e.id, x: e.x, z: e.z, dx: e.dx, dz: e.dz, draft: { type, f, x, z, w, h } }; showEntrance(); G.point = true; },
   stay() { play('click'); G.move = null; },
+  // The card of a guest or a festival: to the thing that is wanted next, or only a look.
+  mission() { play('click'); const t = mission(); if (!t) return; G.hint = t.point[1] ? t.point : null; go(t); },
+  season() { play('click'); G.news = false; show('season'); },
+  // Holidays end when the child wants it.
+  end_day() { photo(G.sim); if (!G.sim.endNow()) return play('no'); play('click'); act.evening(); },
   // The evening waits until the child has finished: nothing in the hand, no shelf open. Its sign opens it at once.
   evening() { const e = G.eve; if (!e) return; G.eve = null; e.far = farIdea(); show('evening', e); G.hint = null; G.dirty = true; save(); },
   day() {
@@ -140,7 +146,7 @@ export const act = {
     G.event = L.rollEvent(); G.said = null; if (G.event) { play('coin'); G.dirty = true; return show('event'); } act.morning();
   },
   morning() { show(null); G.hint = null; G.world.setView(0); showSchool(26, true);
-    play('bell'); G.sim.clock.speed = G.speed || SPEEDS[0]; G.sim.startDay(); save(); },
+    if (G.sim.clock.kind === 'school') play('bell'); G.sim.clock.speed = G.speed || SPEEDS[0]; G.sim.startDay(); save(); },
   answer(i) { const r = L.answerEvent(+i); if (!r.ok) { play('no'); return toast(r.msg); } play(r.money < 0 ? 'coin' : 'win'); G.said = r; G.dirty = true; },
   side(k) { G.side = k; G.page = null; play('click'); },
   pause() { const c = G.sim.clock; if (c.speed) { G.speed = c.speed; c.speed = 0; } else c.speed = G.speed || SPEEDS[0]; play('click'); },
