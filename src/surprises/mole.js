@@ -1,7 +1,7 @@
 // The lawn bulges, a mole in sunglasses comes up, enjoys the sun, waves, and is gone. Then it tries another place. Click: it dives and leaves the glasses behind.
 import { ease, part, pop } from './lib/walk.js';
 export default {
-  name: 'Крот', needs: ['summer'], often: 1.3, size: .5, mid: .45, many: { hill: 2 },
+  name: 'Крот', needs: ['green'], often: 1.3, size: .5, mid: .45, many: { hill: 2 },
   models: k => { const { C } = k, F = k.mix(C.dark, C.woodDark, .45), P = k.PINK;
     return { mole: {
       body: { model: [k.pillow(.52, .78, .48, 0, .3, 0, F, { p: 2.5, sx: 16, sy: 10 }), k.pillow(.36, .34, .12, 0, .18, .2, k.mix(F, C.cream, .3), { p: 2.4, sx: 10, sy: 6 }), k.pillow(.26, .16, .16, 0, .42, .23, k.mix(F, C.cream, .55), { p: 2.2, sx: 10, sy: 6 }), k.pillow(.13, .11, .11, 0, .47, .32, P, { p: 2.1, sx: 9, sy: 6 }), k.slab(.13, .05, .03, 0, .355, .295, C.white, { rx: -.2 }), k.pillow(.045, .07, .03, -.09, .56, .235, C.dark, { p: 2, sx: 7, sy: 4 }), k.pillow(.045, .07, .03, .09, .56, .235, C.dark, { p: 2, sx: 7, sy: 4 })] },

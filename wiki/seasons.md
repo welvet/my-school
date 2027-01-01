@@ -78,9 +78,9 @@ Poses, `a.anim`. Place is `a.x a.y a.z`, direction `a.rot`; all stand on the flo
 | `eat` with `hold` 'bun' | eats the bun, standing or seated |
 | `give`, `take` | two people face to face, about .75 apart. `give` with `hold` 'gift', `age` from 0. At the hand-over set `hold` false for the giver and 'gift' for the one in `take` |
 | `heart` | the patient .55 in front. The bag stands on the right |
-| `hose` | free space in front; the water is not drawn |
+| `hose` | free space in front; the world draws the water (src/world/spray.js) |
 | `read` | the class in front |
-| `pour` | rounds of 4 s from `a.age`; the puff comes at 2.2 s (sound, cloud) |
+| `pour` | rounds of 4 s from `a.age`; the puff comes at 2.2 s (sound; the world draws the cloud) |
 | `drum` | the drum .5 in front; the guitar hangs on the back |
 | `stroke` | .6 free in front: brings the puppy, which stands on the floor |
 | `horn` | rounds of 3.4 s from `a.age`; sounds from .6 to 2.2 s |
@@ -92,3 +92,12 @@ Poses, `a.anim`. Place is `a.x a.y a.z`, direction `a.rot`; all stand on the flo
 | `walk` with `hold` 'mushrooms' | nothing more |
 
 Cost: clothes and costumes cost about as much as the winter clothes did before, some .6 ms a frame more than indoor clothes (100 people, slow graphics card).
+
+## World
+The world asks `L.calendar()` itself every frame. Nothing is built again for a season: src/world/season.js turns the day into some numbers (`KEYS`, a line between days; the hour counts too), the graphics card does the rest. A new season takes one frame.
+- Preview pages: `world.season('winter', 5)`, with a third word `'feast'` or `'holiday'` for the kind of day; `world.season()` gives it back to the calendar.
+- **What changes colour is told by the colour of the model**, once for every corner: light leaf greens turn yellow, red, white; grass and low plants wither; dark fir green (`C.pine`, `C.green`) stays and carries patches of snow; brown and grey near the ground is a road or path and stays swept; light blue that looks up is water and freezes. Snow lies on everything outdoors that looks up. So a new yard thing needs nothing, if its leaves are `C.leaf`. Something outdoors that must stay green should be `C.green`.
+- Colours: `SEASON` in src/art/palette.js. Falling snow, leaves, petals and rain: src/world/drift.js; nothing falls in an open storey or through a roof. Which day brings which weather: `SNOWS`, `RAINS` in season.js. The event «Много снега» makes it thick.
+- Whoever is outdoors (`!a.inside`) and has no `a.wear` of their own is dressed for the season in world.js while drawing; `a.costume` still goes first. sim need not set `a.wear`.
+- Day 12: src/world/holiday.js, drawn from the calendar alone. sim has to keep the school empty and the queue at the gate at home. Pickers, skiers, kites and runners look for a way round what is built; the hill for the sledges needs free lawn of about 6 by 9 cells and is left out if there is none. Surprises of that day: moosewalk, skier, hares, icecream.
+- Festival things on a wall that is drawn low hang down its front (hang.js).

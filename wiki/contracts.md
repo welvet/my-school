@@ -486,3 +486,6 @@ Nothing new to call for building: `addFloor` anywhere on the ground begins a bui
 - A place in front of a thing (a blackboard, say) moves to the nearest clear spot when other furniture stands on it.
 - test/bumps.js measures who walks through what, against the real models; the test holds the limits. Share of the walking time before and after, per cent. Through the middle: school .76 > .02, full class 1.28 > .01, village .82 > .03, tower .18 > .02. Body half in a thing or more: 2.2 > .8, 4.2 > 1.2, 2.7 > 1.7, .8 > .3. What is left are mostly ends of benches and chairs in rooms without any gap.
 <!-- sim -->
+
+World: world.season(id, day, kind) for preview pages; outdoor people without a.wear are dressed by the world; surprise needs 'summer' is gone, now autumn winter spring green warm; details in wiki/seasons.md, World
+<!-- world -->

@@ -2,7 +2,7 @@
 import { ease, part, near } from './lib/walk.js';
 const V = 1.25;
 export default {
-  name: 'Лось с бельём', large: true, size: 1.1, mid: 1.3, needs: ['summer'],
+  name: 'Лось с бельём', large: true, size: 1.1, mid: 1.3, needs: ['green'],
   models: k => { const { C, SHIRT } = k, F = k.mix(C.woodDark, C.dark, .28), L = k.mix(C.wood, C.cream, .3), A = k.mix(C.cream, C.sand, .45), D = k.mix(F, C.dark, .4), CF = k.mix(C.wood, C.brick, .45);
     const leg = (x, z, h, t, c) => ({ at: [x, h, z], model: [k.bar([0, .04, 0], [0, -h * .5, .01], t * 1.35, c, { own: 1, t2: t, seg: 8 }), k.bar([0, -h * .45, .01], [0, -h + .1, 0], t, L, { own: 1, t2: t * .9, seg: 8 }), k.pillow(t * 2.9, .13, t * 3.3, 0, -h + .065, .02, D, { p: 2.6, sx: 8, sy: 5 })] });
     const muzzle = (s, c) => [k.pillow(.36 * s, .42 * s, .42 * s, 0, .02, .05 * s, c, { p: 2.4, sx: 12, sy: 8 }), k.pillow(.34 * s, .33 * s, .5 * s, 0, -.12 * s, .36 * s, k.mix(c, L, .35), { p: 2.3, sx: 13, sy: 8, rx: .25 }), [-1, 1].map(q => [k.pillow(.055 * s, .05 * s, .04 * s, q * .085 * s, -.06 * s, .59 * s, D, { p: 2, sx: 6, sy: 4 }), k.pillow(.085 * s, .13 * s, .06 * s, q * .165 * s, .1 * s, .17 * s, C.rubber, { p: 2, sx: 8, sy: 6, ry: q * .9, rx: -.4 }), k.disc(.02 * s, q * .185 * s, .145 * s, .205 * s, C.white, { seg: 6, ry: q * .8, rx: -.6 }), k.pillow(.11 * s, .24 * s, .09 * s, q * .25 * s, .17 * s, -.06 * s, c, { p: 2.2, sx: 8, sy: 5, rz: -q * 1.15 })])];

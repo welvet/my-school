@@ -2,7 +2,7 @@
 import { part, near } from './lib/walk.js';
 const V = 1.15;
 export default {
-  name: 'Слоны', large: true, size: 1, mid: 1, many: { elephant: 3, drop: 16 }, needs: ['summer'],
+  name: 'Слоны', large: true, size: 1, mid: 1, many: { elephant: 3, drop: 16 }, needs: ['warm'],
   models: k => { const { C, SHIRT } = k, G = k.mix(C.rock, C.blue, .16), D = k.dim(G, .86), P = k.PINK;
     const leg = (x, z) => ({ at: [x, .62, z], model: [k.lathe([[.0, -.62], [.2, -.62], [.215, -.55], [.18, -.38], [.2, .05]], 0, 0, 0, G, { seg: 9 }), [-1, 1].map(i => k.pillow(.12, .1, .05, i * .07, -.55, .185, C.cream, { p: 2.2, sx: 6, sy: 3 }))] });
     const hose = [[0, 0, .3], [0, -.16, .5], [0, -.38, .6], [0, -.58, .66], [0, -.7, .8], [0, -.68, .94]];

@@ -2,7 +2,7 @@
 import { part, pop } from './lib/walk.js';
 const N = 12;
 export default {
-  name: 'Мыльные пузыри', needs: ['summer'], size: .5, mid: 0, see: .8, shadow: false, many: { bubble: N, drop: 24 },
+  name: 'Мыльные пузыри', needs: ['warm'], size: .5, mid: 0, see: .8, shadow: false, many: { bubble: N, drop: 24 },
   models: k => { const { C } = k; return { bubble: { ball: { model: [k.pillow(.68, .68, .68, 0, 0, 0, k.mix(C.glass, C.white, .35), { p: 2, sx: 12, sy: 8, light: k.mix(C.glass, k.PINK, .35) }), k.pillow(.16, .1, .05, -.13, .25, .19, C.white, { p: 2.1, sx: 7, sy: 4, rx: -.95, rz: .4 }), k.pillow(.06, .05, .04, .16, .2, .24, C.white, { p: 2, sx: 5, sy: 3, rx: -.8 })] } }, drop: { d: { model: k.pillow(.09, .09, .09, 0, 0, 0, C.white, { p: 2, sx: 5, sy: 3 }) } } }; },
   plan(y) { const a = y.spot(.5); return a && { x: a[0], z: a[1], s: y.rnd() < .5 ? -1 : 1, b: Array.from({ length: N }, (_, i) => ({ at: i * .42 + y.rnd() * .2, size: .45 + y.rnd() ** 1.6 * 1.05, dx: y.between(-.1, .55), dz: y.between(-.45, .3), up: y.between(.3, .62), q: y.rnd() * 6, life: y.between(6, 11) })) }; },
   move(t, p, h) {

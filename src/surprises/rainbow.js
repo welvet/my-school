@@ -2,7 +2,7 @@
 import { ease, part, hop } from './lib/walk.js';
 const N = 34;
 export default {
-  name: 'Радуга', large: true, needs: ['summer', 'wide'], often: 1.2, size: 1.3, mid: .2, see: .96, many: { drop: N },
+  name: 'Радуга', large: true, needs: ['warm', 'wide'], often: 1.2, size: 1.3, mid: .2, see: .96, many: { drop: N },
   models: k => { const { C, SHIRT } = k, W = k.mix(C.white, C.sky, .16), B = [C.red, C.orange, C.yellow, k.mix(C.green, C.leafLight, .35), k.mix(C.blue, C.sky, .25), SHIRT[4]];
     return { cloud: { puff: { model: [k.blob([[0, 0, 0, .85], [.85, -.08, .05, .62], [-.85, -.1, .05, .66], [.38, .42, -.1, .62], [-.35, .36, -.1, .56], [0, -.02, .4, .66], [1.35, -.22, 0, .36], [-1.4, -.22, 0, .34]], 0, 0, 0, W, { detail: 8, melt: 22, light: C.white, flat: -.42 }), k.face(0, .22, 1.0, 1.05, { nose: false, cheeks: k.PINK })] } },
       drop: { d: { model: k.lathe([[0, -.13], [.07, -.08], [.085, 0], [.05, .1], [0, .2]], 0, 0, 0, C.water, { seg: 7 }) } },

@@ -5,7 +5,7 @@ const TUNE = [[659, 0], [784, .2], [1047, .4], [784, .6], [880, .8], [1047, 1], 
 const LOOKS = [['#ffd9b8', '#c7522a', 2, '#579adc', '#4d4d68'], ['#8d5a3b', '#22222b', 3, '#f9ca56', '#41598d'], ['#f6c39a', '#e0b04f', 1, '#61b873', '#98684b'], ['#e0a878', '#3b2a20', 0, '#ed695c', '#387e7e']].map(([skin, hair, style, shirt, pants]) => ({ skin, hair, style, shirt, pants }));
 const SELLER = { skin: '#ffd9b8', hair: '#a8672f', style: 0, shirt: '#ed695c', pants: '#41598d', hat: true };
 export default {
-  name: 'Мороженое едет', large: true, drives: true, needs: ['street', 'quiet', 'summer'], often: 1.6, size: 1.3, mid: 1,
+  name: 'Мороженое едет', large: true, drives: true, needs: ['street', 'quiet', 'green'], often: 1.6, size: 1.3, mid: 1,
   models: k => { const { C, PINK } = k, W = k.mix(C.white, C.cream, .35), G = C.glassDark, P = k.mix(PINK, C.red, .25), M = k.mix(C.teal, C.white, .55);
     const wheel = (x, z) => [k.cyl(.3, .3, .24, x, .3, z, C.rubber, { rz: Math.PI / 2, seg: 14, r: .07 }), k.cyl(.16, .16, .26, x, .3, z, W, { rz: Math.PI / 2, seg: 12, r: .03 })];
     const cone = s => [k.lathe([[0, 0], [.1, .05], [.42, .86], [.45, .94], [.4, .98]], 0, 0, 0, C.wood, { seg: 16 }), [0, 1, 2].map(i => k.ring(.17 + i * .12, .022, 0, .24 + i * .25, 0, C.woodDark, { rx: Math.PI / 2, n: 12, seg: 5 }))];

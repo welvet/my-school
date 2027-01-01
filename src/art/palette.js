@@ -24,6 +24,12 @@ export const LOOK = {
   facade: '#f6cf78', facade2: '#edc06b', plinth: '#b08779', glass2: '#94c9e8', waterLight: '#a8dbe6', stones: ['#e0d6c8', '#d7ccbf', '#e7e1d4', '#e0d1c7'],
   back: '#bee6f3', fog: '#cbecf0', sun: '#fff1c2', sunEarly: '#ffe2a0', sunLate: '#ffc585', night: '#8b92e7', moon: '#b9a8ee', snow: '#eef7ff', shade: '#e9e2f2', bounce: '#f6e0c4', power: 2.34, fill: 1.8,
 };
+// The four seasons outside (src/world/season.js). Snow is a clear, slightly blue white and a little darker than white clothes, so that they stand out against it.
+export const SEASON = {
+  snow: '#e6f0fb', snowLow: '#c3d6ee', ice: '#b4d9ea', window: '#f4b955', rime: '#c6d4e6', bare: '#a3907c', grassDry: '#b0c582', grassGold: '#c3bf7e', grassDead: '#bdb288', grassNew: '#a8d37c',
+  leafYellow: '#f2c04c', leafOrange: '#e98b41', leafRed: '#cc5240', leafNew: '#9fcf62', blossom: '#fdeef1', blossomPink: '#f6b4c6', puddle: '#8fbfd6', puddleLight: '#b9deea', rain: '#dcecf7', drift: '#9db6d6',
+  sunWinter: '#fff4e0', shadeWinter: '#dfe8fb', bounceWinter: '#dde8f6', backWinter: '#dbe8f4', fogWinter: '#dfeaf5', sunAutumn: '#ffe2a8', shadeAutumn: '#ece0e6', backAutumn: '#d3e3e2', fogAutumn: '#dfe3d8', backSpring: '#c3ebf1',
+};
 // The menus. Every key is a CSS variable in src/ui/ui.css. Chalk-coloured words only on board, yes, no and blue; ink on all the rest. -side: the lower edge.
 export const UI = {
   ink: '#343950', paper: '#fcf8f0', side: '#dbcbb5', lip: '#f4e6ce', 'lip-light': '#faf0de', 'lip-side': '#cfb694',
@@ -43,7 +49,7 @@ export function calm(c) {
   const x = (L + .3963 * A + .2158 * B) ** 3, y = (L - .1056 * A - .0639 * B) ** 3, z = (L - .0895 * A - 1.2915 * B) ** 3, out = '#' + [4.0767 * x - 3.3077 * y + .231 * z, -1.2684 * x + 2.6098 * y - .3413 * z, -.0042 * x - .7034 * y + 1.7076 * z].map(v => Math.round(Math.min(1, Math.max(0, gam(Math.max(0, v)))) * 255).toString(16).padStart(2, '0')).join('');
   done.set(c, out); return out;
 }
-for (const l of [C, ROOM_FLOOR, SHIRT, PANTS, CARS, BAGS, COATS, UI, LOOK, LOOK.lawn, LOOK.grass, LOOK.tuft, LOOK.stones, ['#ffffff', '#ffd9b8', '#f6c39a', '#e0a878', '#b97f55', '#8d5a3b']]) for (const v of Object.values(l)) if (typeof v === 'string') KEEP.add(v);
+for (const l of [C, ROOM_FLOOR, SHIRT, PANTS, CARS, BAGS, COATS, UI, LOOK, LOOK.lawn, LOOK.grass, LOOK.tuft, LOOK.stones, SEASON, ['#ffffff', '#ffd9b8', '#f6c39a', '#e0a878', '#b97f55', '#8d5a3b']]) for (const v of Object.values(l)) if (typeof v === 'string') KEEP.add(v);
 // Small personal details. They come from the look itself, so the card, the face and the 3D figure always agree.
 export function traits(look) {
   let h = 7; for (const c of `${look.skin}${look.hair}${look.style}${look.shirt}${look.pants}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;

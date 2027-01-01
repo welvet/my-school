@@ -5,7 +5,7 @@ import { height, water } from '../ground.js';
 import { createNeighbours } from './neighbours.js';
 import { model, parts, motion, pose, townsfolk, MAT } from './art.js';
 import { Batch, solid, at, shade, col, outMat, landMat, snow, time } from './mesh.js';
-import { C, LOOK, calm } from './look.js';
+import { C, LOOK, calm } from './look.js'; import { SEASON } from '../art/palette.js';
 import { pad, knob, bar, face, keep } from './bricks.js';
 import { soft } from './art.js';
 import { PLACES, GATE, SIDE, stream, inStream } from './street.js';
@@ -88,7 +88,7 @@ export function createPlace(scene) {
   /* ---------- the stream ---------- */
   const wet = new Batch(), WC = [col(C.water), col(LOOK.waterLight)]; let last = null;
   for (let z = -16.3; z <= 66; z += .5) { if (!inStream(z)) { last = null; continue; } const x = stream(z), y = water(z), n = wet.n; for (const q of [-1.25, 0, 1.25]) wet.vert(x + q, y, z, 0, 1, 0, WC[q ? 0 : 1]); if (last != null) for (const q of [0, 1]) wet.idx.push(last + q, n + q, last + q + 1, last + q + 1, n + q, n + q + 1); last = n; }
-  const brook = new THREE.Mesh(wet.build(), new THREE.MeshLambertMaterial({ vertexColors: true })); brook.receiveShadow = true; scene.add(brook);
+  const brook = new THREE.Mesh(wet.build(), landMat('brook', null, false)); brook.receiveShadow = true; scene.add(brook);
   for (let z = -15.5; z < 64; z += .55 + rnd() * .9) if (inStream(z) && Math.abs(z + 1.6) > 1.2) { const q = (rnd() < .5 ? -1 : 1) * (1 + rnd() * .75), x = stream(z) + q, k = .16 + rnd() * .34; put('rock', x, z, rnd() * 6, k, null, height(x, z) - k * .1); }
   for (const z of [-15.9, 29.1, 40.3]) { const x = stream(z), y = water(z), d = z === 29.1 ? 1 : -1; pad(b, 2.7, .5 - y + .5, .42, x, y - .5, z, C.rock, { R: .1, r: .08 }); pad(b, 3, .18, .62, x, .46, z, shade(C.rock, 1.15), { R: .16, r: .08 }); b.geo(keep('pipe', () => new THREE.CircleGeometry(.5, 20)), at(x, y + .02, z - d * .22, d > 0 ? Math.PI : 0), C.dark); }
   { const z = -1.6, x = stream(z), y = height(x - 2, z); const q = chunk(x, z); for (let i = 0; i < 9; i++) pad(q, .43, .13, 1.6, x - 1.76 + i * .44, y + .0 + .2 * Math.sin((i + .5) / 9 * 3.14), z, i % 2 ? C.wood : C.woodLight, { R: .09, r: .045 }); // a wooden bridge
@@ -131,23 +131,31 @@ export function createPlace(scene) {
   seed = 1541960444; // the meadow of the school stays as it is, whatever changes in the town
   const spots2 = [], blooms = [], free = (x, z) => x > .35 && z > .35 && x < GX - .35 && z < GZ - .8; for (let i = 0; i < 5200 && spots2.length < 380; i++) { const x = rnd() * GX, z = rnd() * GZ, k = wild(x, z); if (free(x, z) && k > .02 + rnd() * .55 || free(x, z) && k > -.1 && rnd() < .05) spots2.push({ x, z, k: .75 + rnd() * .5 + Math.max(0, k) * .55, c: shade(LOOK.tuft[rnd() < .55 ? 0 : 1], .95 + rnd() * .1), r: (rnd() - .5) * .8 }); }
   for (let i = 0; i < 400 && blooms.length < 130; i++) { const X = 1 + rnd() * (GX - 2), Z = 1 + rnd() * (GZ - 3), w = wild(X, Z); if (w < -.02 || w > .3 || blooms.some(p => Math.hypot(p.x - X, p.z - Z) < 2.6)) continue; const c = BLOOMS[Math.floor(rnd() * 4)], n = 4 + Math.floor(rnd() * 5); for (let j = 0; j < n; j++) { const a = j * 2.4, q = .17 + .15 * Math.sqrt(j) * (1 + rnd() * .3); blooms.push({ x: X + Math.cos(a) * q * 1.4, z: Z + Math.sin(a) * q, k: .8 + rnd() * .45, c: shade(c, .95 + rnd() * .08), r: rnd() * 6 }); } }
-  const sow = (g, list) => { const m = new THREE.InstancedMesh(g, outMat, list.length); list.forEach((p, i) => m.setColorAt(i, p.c)); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }, tufts = sow(TUFT, spots2), flowers = sow(FLOWER, blooms), m = new THREE.Matrix4();
+  // leaves on the ground in autumn: along the fence, over the lawn, most of them under the trees. The last ones are for the trees the player plants
+  const fallen = [], LEAF = (() => { const b = new Batch(), W = { r: 1, g: 1, b: 1 }, D = { r: .84, g: .84, b: .84 }, P = [[-.15, .012, 0], [-.05, .045, .075], [.07, .035, .06], [.17, .01, 0], [.07, .035, -.06], [-.05, .045, -.075]]; for (const [x, y, z] of P) b.vert(x, y, z, 0, .8, z * 6, z < 0 ? D : W); b.vert(0, .02, 0, 0, 1, 0, D); for (let i = 0; i < 6; i++) b.idx.push(6, i, (i + 1) % 6); return b.build(); })();
+  const HUE = [SEASON.leafYellow, SEASON.leafOrange, SEASON.leafRed, SEASON.leafOrange, SEASON.leafYellow, C.wood]; for (let i = 0; i < 9000 && fallen.length < 820; i++) { const x = -8 + rnd() * 60, z = -3 + rnd() * 32.4, k = noise(x * 2.1, z * 1.9) + .25 * noise(z * 5, x * 4); if (rnd() * .85 > (k - .42) * 2.2 || x < -.2 && !(x < -6.6 || Math.abs(x - stream(z)) > 1.8) || (x > GX || x < 0 || z < 0) && !far(x, z, .12)) continue; fallen.push({ x, z, k: .75 + rnd() * .65, r: rnd() * 6.28, c: shade(HUE[Math.floor(rnd() * 6)], .92 + rnd() * .14) }); }
+  const beneath = []; for (let i = 0; i < 26; i++) { const a = i * 2.4, q = .35 + .24 * Math.sqrt(i) * (.8 + rnd() * .4); beneath.push([.5 + Math.cos(a) * q, .5 + Math.sin(a) * q]); } const OWN = 12 * beneath.length; for (let i = 0; i < OWN; i++) fallen.push({ own: 1, x: 0, z: 0, k: .8 + rnd() * .55, r: rnd() * 6.28, c: shade(HUE[Math.floor(rnd() * 6)], .92 + rnd() * .14) }); fallen.reverse(); // drawn first: those under the trees
+  const sow = (g, list) => { const m = new THREE.InstancedMesh(g, outMat, list.length); list.forEach((p, i) => m.setColorAt(i, p.c)); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }, tufts = sow(TUFT, spots2), flowers = sow(FLOWER, blooms), litter = sow(LEAF, fallen), m = new THREE.Matrix4();
+  const caps = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2), outMat, 24); { const g = caps.geometry, n = g.attributes.position.count, w = col(SEASON.snow); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => [w.r, w.g, w.b][i % 3]), 3)); } caps.count = 0; caps.receiveShadow = true; caps.frustumCulled = false; scene.add(caps); let beds = []; // the flower beds sleep under a cap of snow
 
   /* ---------- what moves ---------- */
   const train = new THREE.Mesh(model('train'), MAT); train.castShadow = true; train.rotation.y = Math.PI / 2; train.position.set(-95, .1, -17.9); scene.add(train); let wait = 4, speed = 13; const STOP = PLACES.find(p => p.key === 'station').x;
   const around = createNeighbours(scene), folk = PLACES.filter(p => /tennis|shop|bakery|kiosk|station|crane/.test(p.key));
+  const GRID = [new THREE.Color('#ffffff'), new THREE.Color(C.blue)];
   return { town, casters, parked, walkers: around.walkers,
     grid,
     refresh() {
       setSigns();
       const p = yard.geometry.attributes.position, q = yard.geometry.attributes.normal, k = yard.geometry.attributes.color; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = height(x, z), n = slope(x, z, 1, 2.3), t = tone(LAWN, x * 2, y * 2.4, z * 2, 0); p.setY(i, y); q.setXYZ(i, n.x, n.y, n.z); k.setXYZ(i, t.r, t.g, t.b); } p.needsUpdate = q.needsUpdate = k.needsUpdate = true;
-for (const [mesh, l] of [[tufts, spots2], [flowers, blooms]]) { l.forEach((p, i) => { const x = Math.floor(p.x), z = Math.floor(p.z), near = [[0, 0], [.3, 0], [-.3, 0], [0, .3], [0, -.3]].some(([a, c]) => { const X = Math.floor(p.x + a), Z = Math.floor(p.z + c); return isFloor(0, X, Z) || thingAt(0, X, Z) || s.paths[X + ',' + Z]; }); mesh.setMatrixAt(i, m.copy(at(p.x, height(p.x, p.z) - .01, p.z, p.r, near ? 0 : p.k))); }); mesh.instanceMatrix.needsUpdate = true; }
+beds = s.out.filter(o => o.t === 'flowers').slice(0, 24).map(o => [o.x + .5, height(o.x + .5, o.z + .5), o.z + .5]);
+const trees = s.out.filter(o => o.t === 'tree').slice(0, 12); for (let i = 0; i < OWN; i++) { const p = fallen[i], t = trees[i % 12], [a, c] = beneath[Math.floor(i / 12)]; p.off = !t; if (t) { p.x = t.x + a; p.z = t.z + c; } }
+for (const [mesh, l] of [[tufts, spots2], [flowers, blooms], [litter, fallen]]) { l.forEach((p, i) => { const x = Math.floor(p.x), z = Math.floor(p.z), near = [[0, 0], [.3, 0], [-.3, 0], [0, .3], [0, -.3]].some(([a, c]) => { const X = Math.floor(p.x + a), Z = Math.floor(p.z + c); return isFloor(0, X, Z) || !p.own && (thingAt(0, X, Z) || s.paths[X + ',' + Z] && mesh !== litter); }); mesh.setMatrixAt(i, m.copy(at(p.x, height(p.x, p.z) - .01, p.z, p.r, near || p.off ? 0 : p.k))); }); mesh.instanceMatrix.needsUpdate = true; }
     },
     // the people of the shops, the station and the tennis court; they are not in the simulation
     ahead: around.at,
-    folk: t => folk.flatMap(p => townsfolk(p.key, t, p.x, p.z, p.rot)).concat(around(t)),
-    update(dt, t, near = 30) {
-      tufts.visible = flowers.visible = snow.value < .4; tufts.geometry = near < 24 ? FINE : TUFT; flowers.geometry = near < 24 ? FLOWER2 : FLOWER; // rounder when somebody looks closely
+    folk: (t, season) => folk.filter(p => season !== 'winter' || p.key !== 'tennis').flatMap(p => townsfolk(p.key, t, p.x, p.z, p.rot)).concat(around(t, season)),
+    update(dt, t, near = 30, now = null) { // now: the season in numbers, see season.js
+      if (now) { const part = (q, n) => { q.count = Math.round(q.instanceMatrix.count * n); q.visible = q.count > 0; }; part(tufts, now.tufts); part(flowers, now.flowers); part(litter, now.litter); glint.visible = now.snow < .3; caps.count = now.snow > .25 ? beds.length : 0; if (caps.count) { const k = Math.min(1, (now.snow - .25) * 2); beds.forEach(([x, y, z], i) => caps.setMatrixAt(i, m.makeScale(.43 * k, .36 * k, .43 * k).setPosition(x, y + .15, z))); caps.instanceMatrix.needsUpdate = true; } grid.material.color.copy(GRID[0]).lerp(GRID[1], now.snow); }  tufts.geometry = near < 24 ? FINE : TUFT; flowers.geometry = near < 24 ? FLOWER2 : FLOWER; // rounder when somebody looks closely
       for (const g of alive) { const m = motion(g.userData.key, t); for (const o of g.children) pose(o, o.userData.p, m?.[o.userData.p.name]); }
       for (let i = 0; i < 60; i++) { let z = -16 + (i * 1.37 + t * .9 * (.8 + i % 5 * .1)) % 82; const x = stream(z) + Math.sin(i * 7.3) * .5; m.makeRotationY(Math.atan((stream(z + .2) - stream(z)) * 5)).setPosition(x, inStream(z) ? water(z) + .012 : -5, z); glint.setMatrixAt(i, m); } glint.instanceMatrix.needsUpdate = true;
       if (wait > 0) { wait -= dt; return; } // the train slows down, stops at Täby, goes on

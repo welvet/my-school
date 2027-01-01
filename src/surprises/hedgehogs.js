@@ -2,7 +2,7 @@
 import { ease, part } from './lib/walk.js';
 const V = 1.05, GAP = [0, .72, 1.3, 1.85, 2.5];
 export default {
-  name: 'Ежи', needs: ['summer'], size: .34, mid: .2, many: { mum: 1, kid: 4, ball: 5 },
+  name: 'Ежи', needs: ['warm'], size: .34, mid: .2, many: { mum: 1, kid: 4, ball: 5 },
   models: k => { const { C } = k, B = k.mix(C.woodDark, C.dark, .25), T = k.mix(C.wood, C.cream, .15), L = k.mix(C.wood, C.cream, .5);
     // a fat coat with short blunt spikes in rows
     const coat = (n, seg) => [k.pillow(.36, .3, .44, 0, .17, -.05, B, { p: 2.3, sx: seg, sy: 6 }), Array.from({ length: n }, (_, i) => { const y = 1 - (i + .5) / n * .95, r = Math.sqrt(1 - y * y), a = i * 2.4, x = Math.sin(a) * r, z = Math.cos(a) * r; return z > .72 ? [] : k.bar([x * .15, .17 + y * .12, z * .19 - .05], [x * .235, .17 + y * .2, z * .27 - .09], .026, i % 3 ? T : L, { own: 1, t2: .009, seg: 3, open: 1 }); })];

@@ -3,7 +3,7 @@ import { ease, part } from './lib/walk.js';
 import { ROAD } from './lib/yard.js';
 const V = .95, GAP = .62;
 export default {
-  name: 'Утки', needs: ['road', 'summer', 'quiet'], often: 1.6, size: .4, mid: .25, many: { kid: 5 },
+  name: 'Утки', needs: ['road', 'green', 'quiet'], often: 1.6, size: .4, mid: .25, many: { kid: 5 },
   models: k => { const { C } = k, B = k.mix(C.wood, C.woodDark, .4), Y = C.yellow, O = C.orange;
     const duck = (c, w, big) => ({ body: { model: [k.pillow(.3, .26, .42, 0, .22, 0, c, { p: 2.2, sx: big ? 12 : 8, sy: big ? 8 : 5 }), k.pillow(.16, .1, .16, 0, .29, -.2, c, { p: 2.2, sx: 6, sy: 3, rx: .7 }), [-1, 1].map(s => k.pillow(.08, .17, .27, s * .145, .24, -.02, w, { p: 2.3, sx: 6, sy: 4 }))] },
       head: { on: 'body', at: [0, .36, .16], model: [k.pillow(.24, .24, .23, 0, .08, 0, big ? k.mix(C.green, C.dark, .25) : c, { p: 2.2, sx: big ? 10 : 8, sy: big ? 7 : 6 }), big ? k.lathe([[.1, 0], [.115, .02], [.1, .045]], 0, -.045, 0, C.white, { seg: 10 }) : [], k.pillow(.14, .05, .15, 0, .06, .15, O, { p: 2.3, sx: 7, sy: 4 }), [-1, 1].map(s => [k.pillow(.045, .07, .03, s * .07, .135, .09, C.rubber, { p: 2, sx: 6, sy: 4, rx: -.5 }), k.disc(.012, s * .07 + .008, .152, .11, C.white, { seg: 5, rx: -.6 })])] },

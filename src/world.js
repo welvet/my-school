@@ -5,13 +5,13 @@ import { ITEMS, OUT, ROOMS } from './data.js';
 import { height } from './ground.js';
 import { model, parts, motion, pose, People, personHeight, MAT } from './world/art.js';
 import { Movers } from './world/movers.js';
-import { Batch, Layer, far, inHand, going, at, col, shade, time, snow, dusk, popOutMat, DROP, TILE } from './world/mesh.js';
+import { Batch, Layer, far, inHand, going, at, col, shade, time, snow, dusk, popOutMat, outMat, DROP, TILE } from './world/mesh.js';
 import { createBuilding, FH, TOP, SLOPE, CAP, FRONT, IN, stand } from './world/building.js';
 import { createPlace } from './world/place.js';
 import { createSurprises } from './world/surprises.js';
 import { touch, jump, T as TOUCH, createBits } from './world/touch.js'; import { LOOK, LIGHT, C } from './world/look.js'; import { pad, Shade, isRound } from './world/bricks.js'; import { outline } from './world/art.js';
 import { createSky } from './world/sky.js';
-import { guests } from './world/guests.js';
+import { guests } from './world/guests.js'; import { createSeason } from './world/season.js'; import { createHoliday } from './world/holiday.js'; import { createSpray } from './world/spray.js'; import { createDrift } from './world/drift.js'; import { SEASON } from './art/palette.js';
 import { emojiMat } from './world/signs.js';
 import { createBoards } from './world/chalk.js'; import { createClouds } from './world/clouds.js'; import { createBroken } from './world/broken.js'; import { createHand } from './world/hand.js'; import { onWall, TURN, inside, low as sliced } from './world/hang.js';
 
@@ -21,7 +21,7 @@ export function createWorld(canvas) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(LOOK.back); scene.fog = new THREE.Fog(LOOK.fog, 90, 190);
   const cam = new THREE.PerspectiveCamera(30, 1, 1, 260); cam.rotation.x = -PITCH;
   const sun = new THREE.DirectionalLight('#fff', LOOK.power), sky = new THREE.HemisphereLight(LOOK.shade, LOOK.bounce, LOOK.fill); sun.castShadow = true; sun.shadow.mapSize.set(LIGHT.shadow, LIGHT.shadow); sun.shadow.radius = LIGHT.blur; sun.shadow.intensity = LIGHT.dark; sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; scene.add(sun, sun.target, sky);
-  const place = createPlace(scene), building = createBuilding(scene), yard = new Layer(scene, popOutMat), sky2 = createSky(scene), people = new People(scene, 176), chalk = createBoards(scene), clouds = createClouds(scene, f => f * FH + TOP), broken = createBroken(scene);
+  const place = createPlace(scene), building = createBuilding(scene), yard = new Layer(scene, popOutMat), sky2 = createSky(scene), people = new People(scene, 176), chalk = createBoards(scene), clouds = createClouds(scene, f => f * FH + TOP), broken = createBroken(scene), season = createSeason(), drift = createDrift(scene), holiday = createHoliday(scene), spray = createSpray(scene);
   const now = { x: 22, z: 17, y: 0, d: 34 }, goal = { ...now }; let evening = 0, W = 1, H = 1, view = 0, seen = -1, state = null, simNow = null, min = 585, T = 0, lifted = null, liftNow = null, today = null, back = null, yardSig = '', landSig = '', last = { x: 0, z: 0 };
 
   /* ---------- camera ---------- */
@@ -118,7 +118,6 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
 
   let elk = null; // the live moose of today: it turns its head end slowly and is not impressed
   function drawGuests(dt) {
-    snow.value += ((L.s.today === 'snow' ? 1 : 0) - snow.value) * (1 - Math.exp(-dt * 1.4));
     const g = L.s.today ? guests().moose : null; if (g && !elk) { elk = new THREE.Mesh(model('elk'), MAT); elk.castShadow = elk.receiveShadow = true; elk.userData.k = 0; scene.add(elk); } if (!elk) return;
     const u = elk.userData; u.k = clamp(u.k + dt * (g ? 2 : -3), 0, 1); elk.visible = u.k > 0; if (g) { elk.position.set(g.x, height(g.x, g.z), g.z); u.rot = g.rot; } elk.scale.setScalar(Math.max(.001, ease(u.k))); elk.rotation.y = (u.rot || 0) + Math.sin(T * .35) * .22; elk.scale.y *= 1 + Math.sin(T * 1.7) * .012;
   }
@@ -135,12 +134,12 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
   // what belongs to the town and not to the school: neighbours, their dog, their cars
   function pokeTown(px, py) {
     const u = H / (2 * Math.tan(Math.PI / 12) * now.d); let best = null, bd = 1; const near = (key, x, y, z, r) => { const p = project(x, y, z), d = Math.hypot(p.px - px, p.py - py) / Math.max(16, u * r); if (d < bd) { bd = d; best = key; } };
-    for (const a of [...(simNow?.gate?.folk || []), ...place.folk(T)]) near(a.id, a.x, a.y + .6, a.z, .55); for (const m of place.walkers) near(m, m.position.x, m.position.y + .3, m.position.z, .5); for (const m of place.parked) near(m, m.position.x, m.position.y + .5, m.position.z, 1.1);
+    for (const a of [...(simNow?.gate?.folk || []), ...place.folk(T, season.id), ...holiday.folk.filter(a => !a.hidden)]) near(a.id, a.x, (a.top ?? a.y + height(a.x, a.z)) + .6, a.z, .55); for (const m of place.walkers) near(m, m.position.x, m.position.y + .3, m.position.z, .5); for (const m of place.parked) near(m, m.position.x, m.position.y + .5, m.position.z, 1.1);
     if (!best) return false; jumps.set(best, T); say('hop'); return true;
   }
   function jumping(folk) { if (!jumps.size) return; for (const [k, t] of jumps) { const j = jump(T - t); if (k.isMesh) { if (place.walkers.includes(k)) k.position.y += j.up; else { k.position.y = height(k.position.x, k.position.z) + .04 + j.up; k.scale.set(j.w, j.s, j.w); } } else { const a = folk.find(a => a.id === k); if (a) a.y += j.up; } if (T - t > TOUCH.jump) jumps.delete(k); } }
   function drawCars(list) {
-    for (const v of list) { let m = cars.get(v.id); if (!m) { m = new THREE.Mesh(tinted(v), MAT); m.castShadow = m.receiveShadow = true; cars.set(v.id, m); scene.add(m); } m.visible = !v.hidden; const j = jump(T - (jumps.get(v.id) ?? -9)); m.scale.set(j.w, j.s, j.w); m.position.set(v.x, height(v.x, v.z) + j.up, v.z); m.rotation.y = v.rot || 0; }
+    for (const v of list) { let m = cars.get(v.id); if (!m) { m = new THREE.Mesh(tinted(v), outMat); m.castShadow = m.receiveShadow = true; cars.set(v.id, m); scene.add(m); } m.visible = !v.hidden; const j = jump(T - (jumps.get(v.id) ?? -9)); m.scale.set(j.w, j.s, j.w); m.position.set(v.x, height(v.x, v.z) + j.up, v.z); m.rotation.y = v.rot || 0; }
     if (cars.size > list.length) for (const [id, m] of cars) if (!list.some(v => v.id === id)) { scene.remove(m); cars.delete(id); }
   }
   const tinted = v => model('v:' + v.kind, v.color);
@@ -166,17 +165,23 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
   }
 
   /* ---------- a thing under the mouse rises a little ---------- */
-  let hovered = null, over = null;
+  let hovered = null, over = null, encore = 2;
   function hovering(dt) { const v = touch.uniforms.uHover.value; if (over !== hovered) { v.z = Math.max(0, v.z - dt / TOUCH.hover.s * 2); if (!v.z) { over = hovered; const i = L.s.items.find(q => q.id === over), o = !i && L.s.out.find(q => q.id === over), w = !i && !o && L.s.wall.find(q => q.id === over), p = i ? stand(i) : o ? mid(o) : w ? [L.wallMiddle(w).x, L.wallMiddle(w).z] : null; p ? v.set(p[0], p[1], 0, 0) : v.set(-99, 0, 0, 0); } } else if (over != null && !hand.held) v.z += (1 - v.z) * (1 - Math.exp(-dt / (TOUCH.hover.s / 3))); else v.z = 0; }
   // children nearby look at what is carried past them
   const watch = all => { const h = hand.held; if (!h || h.x == null) return; for (const a of all) if (a.kind === 'kid' && (a.anim === 'idle' || a.anim === 'stand') && Math.abs(a.x - h.x) < 4 && Math.abs(a.z - h.z) < 4) a.rot = Math.atan2(h.x - a.x, h.z - a.z); };
 
   /* ---------- light: low northern sun going from east to west behind the camera ---------- */
-  const K = Object.fromEntries(['sun', 'sunEarly', 'sunLate', 'shade', 'night', 'moon', 'bounce'].map(k => [k, new THREE.Color(LOOK[k])]));
+  const QS = Object.fromEntries(Object.entries(SEASON).map(([k, c]) => [k, new THREE.Color(c)])), BACK = new THREE.Color(LOOK.back), FOG = new THREE.Color(LOOK.fog), K = Object.fromEntries(['sun', 'sunEarly', 'sunLate', 'shade', 'night', 'moon', 'bounce'].map(k => [k, new THREE.Color(LOOK[k])]));
+  // the air of the season: cool in winter, golden in autumn
+  function air() {
+    const q = season.now, c = q.cold, g = q.gold, rain = q.rain * shower(); sun.color.lerp(QS.sunAutumn, g * .4).lerp(QS.sunWinter, c * .8); sky.color.lerp(QS.shadeAutumn, g * .6).lerp(QS.shadeWinter, c * .8); sky.groundColor.lerp(QS.bounceWinter, c * .55); sun.intensity *= 1 - .22 * rain - .1 * q.fall * c;
+    scene.background.copy(BACK).lerp(QS.backAutumn, g).lerp(QS.backSpring, q.mild).lerp(QS.backWinter, c); scene.fog.color.copy(FOG).lerp(QS.fogAutumn, g).lerp(QS.fogWinter, c);
+  }
+  const shower = () => clamp(Math.sin(T * .07) * 3 + 1.6, 0, 1); // rain comes and goes
   function light(dt, clock) {
     const want = clock?.on ? clock.min : 585; min += (want - min) * (1 - Math.exp(-dt * 1.5)); const t = clamp((min - 450) / 450, 0, 1), az = mix(LIGHT.east, LIGHT.west, t), rise = Math.sin(t * Math.PI), el = mix(LIGHT.low, LIGHT.high, rise);
     sun.color.copy(K.sun).lerp(t < .5 ? K.sunEarly : K.sunLate, clamp(Math.abs(t - .5) ** 1.6 * 2.6, 0, 1)); sun.intensity = LOOK.power * mix(LIGHT.dawn, LIGHT.noon, rise) * (1 - LIGHT.duskSun * dusk.value); sun.color.lerp(K.moon, dusk.value * .8); sky.intensity = LOOK.fill * (1 - LIGHT.duskFill * dusk.value); sky.color.copy(K.shade).lerp(K.night, dusk.value); sky.groundColor.copy(K.bounce).lerp(K.night, dusk.value * .6);
-    const s = Math.min(40, 12 * 1.25 ** Math.ceil(Math.log(Math.max(1, now.d * .55 / 12)) / Math.log(1.25) - .01)), tx = s * 2 / LIGHT.shadow; sun.shadow.camera.left = sun.shadow.camera.bottom = -s; sun.shadow.camera.right = sun.shadow.camera.top = s; sun.shadow.camera.near = 1; sun.shadow.camera.far = 150; sun.shadow.camera.updateProjectionMatrix();
+    air(); const s = Math.min(40, 12 * 1.25 ** Math.ceil(Math.log(Math.max(1, now.d * .55 / 12)) / Math.log(1.25) - .01)), tx = s * 2 / LIGHT.shadow; sun.shadow.camera.left = sun.shadow.camera.bottom = -s; sun.shadow.camera.right = sun.shadow.camera.top = s; sun.shadow.camera.near = 1; sun.shadow.camera.far = 150; sun.shadow.camera.updateProjectionMatrix();
     const cx = Math.round(now.x / tx / 8) * tx * 8, cz = Math.round((now.z - 2) / tx / 8) * tx * 8; sun.target.position.set(cx, now.y, cz); sun.position.set(cx + Math.sin(az) * Math.cos(el) * 70, now.y + Math.sin(el) * 70, cz + Math.cos(az) * Math.cos(el) * 70);
   }
 
@@ -193,19 +198,19 @@ for (const k in L.s.paths) { const [x, z] = k.split(',').map(Number); b.piece('q
       const fresh = state !== L.s, news = fresh || seen !== L.version || lifted !== liftNow || opened !== openNow || today !== L.s.today, changed = news || held !== heldNow; if (changed) { held = heldNow; building.hold(held ? JSON.parse(held) : null); }
       if (news) { if (fresh) born.clear(); lifted = liftNow; inHand(lifted); const steps = L.undoData(1e9).length; going.back = steps < stepsWas; stepsWas = steps; if (going.back) touch.uniforms.uRed.value = 0; today = L.s.today; building.lift(lifted); opened = openNow; building.open(opened ? opened.split('|') : []); const y = JSON.stringify([L.s.out, L.s.paths, lifted, guests().snowmen, lie()]); if (fresh || y !== yardSig) { yardSig = y; buildYard(true); } const land = JSON.stringify([L.s.floors[0].cells, L.s.out, L.s.paths]); if (fresh || land !== landSig) { landSig = land; place.refresh(); } state = L.s; seen = L.version; }
       broken.update(L.broken(), drawnAt, placed, { view, far: now.d, version: L.version + ':' + (lifted ?? ''), fresh, sim, seenBy: visible, stars: clouds.burst, high: building.heightAt });
-      building.update(dt, changed, fresh, now.d, sim?.agents, !news); place.update(dt, T, now.d); goal.y = level(); drawGuests(dt); const party = sky2.update(dt, now.x, now.y, now.z, now.d); evening += ((document.querySelector('.dusk.on') ? 1 : 0) - evening) * (1 - Math.exp(-dt * 2)); dusk.value = Math.max(party, evening); // the interface lays its lilac veil: then it is evening here too
-      sky2.snowfall(T, snow.value, now.x, now.y, now.z);
-      const k = 1 - Math.exp(-dt * 9); for (const i in now) now[i] += (goal[i] - now[i]) * k; aim(); light(dt, sim?.clock);
-      if (sim) fun.update(dt, sim, { cam: { x: now.x, z: now.z, d: now.d, aspect: W / H }, eye: cam.position, view, top: building.top, tool: !!hand.busy, ahead: t => place.ahead(T + t) });
-      sim?.gate?.step(dt); const all = [...(sim?.agents || []), ...(sim?.gate?.folk || []), ...fun.folk, ...place.folk(T)], flat = all.map(a => a.y), turned = all.map(a => a.rot); watch(all); // the simulation is flat: lift everybody for the picture only
-      for (const a of all) { a.y = feet(a); if (a.bike) a.bike.y = height(a.bike.x, a.bike.z); } jumping(all); people.update(all, T, visible); clouds.update(dt, sim, view, visible); all.forEach((a, i) => { a.y = flat[i]; a.rot = turned[i]; });
+      building.update(dt, changed, fresh, now.d, sim?.agents, !news); season.update(dt, sim?.clock); place.update(dt, T, now.d, season.now); goal.y = level(); drawGuests(dt); const party = sky2.update(dt, now.x, now.y, now.z, now.d); evening += ((document.querySelector('.dusk.on') ? 1 : 0) - evening) * (1 - Math.exp(-dt * 2)); dusk.value = Math.max(party, evening); // the interface lays its lilac veil: then it is evening here too
+      const k = 1 - Math.exp(-dt * 9); for (const i in now) now[i] += (goal[i] - now[i]) * k; aim(); light(dt, sim?.clock); { const q = season.now; drift.update(T, now, { snow: q.fall, leaf: q.falling, petal: q.petals, rain: q.rain * shower() }, view, FH, H * R.getPixelRatio() / (2 * Math.tan(Math.PI / 12))); }
+      if (sim) fun.update(dt, sim, { cam: { x: now.x, z: now.z, d: now.d, aspect: W / H }, eye: cam.position, view, top: building.top, tool: !!hand.busy, season: season.id, ahead: t => place.ahead(T + t) }); { const day = season.kind === 'holiday' ? season.id : null; holiday.update(dt, T, day, 0); const show = day && holiday.shows[day]; if (show && !fun.running.some(r => r.key === show) && (encore -= dt) < 0) { encore = 9; fun.show(show); } }
+      sim?.gate?.step(dt); const all = [...(sim?.agents || []), ...(sim?.gate?.folk || []), ...fun.folk, ...place.folk(T, season.id), ...holiday.folk], own = all.map(a => a.wear), flat = all.map(a => a.y), turned = all.map(a => a.rot); watch(all); // the simulation is flat: lift everybody for the picture only
+      for (const a of all) { a.y = a.top ?? feet(a); if (!a.wear && !a.inside) a.wear = season.id; /* whoever is outdoors is dressed for the season */ if (a.bike) a.bike.y = height(a.bike.x, a.bike.z); } jumping(all); people.update(all, T, visible); spray(all, T, visible); clouds.update(dt, sim, view, visible); all.forEach((a, i) => { a.y = flat[i]; a.rot = turned[i]; a.wear = own[i]; });
       const used = new Set(), told = id => sim?.moving?.[id]; for (const a of all) if (a.place?.thing) used.add(a.place.thing.id);
       const busy = (id, key, p) => used.has(id) || key === 'door' && all.some(a => !a.hidden && Math.abs(a.x - p.x) < .8 && Math.abs(a.z - p.z) < .8 && Math.abs(a.y - p.y) < 1); yardMovers.update(told, busy); building.movers(told, busy); chalk.update(sim?.boards, view, lifted); drawCars(sim?.vehicles || []); drawLitter(); drawFx(dt);
       hand.pulse(T, dt); drawBits(); hovering(dt); grid.material.opacity += ((gridOn && view === 0 ? .3 : 0) - grid.material.opacity) * k; grid.visible = grid.material.opacity > .01;
       cam.updateMatrixWorld(); sight.setFromProjectionMatrix(PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); toSun.subVectors(sun.position, sun.target.position).normalize(); for (const m of place.casters) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere); if (m.userData.reach) ball.center.add(m.userData.reach); ball.center.addScaledVector(toSun, -4); ball.radius += 4; m.castShadow = sight.intersectsSphere(ball); } // houses out of sight need no shadow
-      far.on = now.d > 40; pace(); R.shadowMap.needsUpdate = ++frame % (now.d < 45 ? lazy : 3) === 0; R.info.reset(); R.render(scene, cam); tris += (R.info.render.triangles - tris) * .1; // from far away shadows may be two pictures old
+      far.on = now.d > 40; pace(); R.shadowMap.needsUpdate = ++frame % ((now.d < 45 ? lazy : 3) + (weak && view === 'out' && season.now.snow + season.now.wet > .01 ? 1 : 0)) === 0; R.info.reset(); R.render(scene, cam); tris += (R.info.render.triangles - tris) * .1; // from far away shadows may be two pictures old
     },
     hover: h => { hovered = h?.id ?? null; }, nope: () => hand.nope(), surprises: fun, hop, poke: (px, py) => fun.poke(px, py) || pokeCloud(px, py) || pokeTown(px, py), onSound: f => { say = f; fun.onSound(f); }, // the interface says: the mouse is over this thing; a click where it may not land
+    season: (id, day, kind) => season.set(id, day, kind), // for the preview pages: world.season('winter', 5); without a season the calendar counts again
     scene, renderer: R, sun, ground, hit, ghost, fx, resize, people, fit, fireworks: s => sky2.fireworks(s),
     pan(dx, dz) { goal.x += dx; goal.z += dz; limit(); },
     zoom(k, px, py) { const d0 = goal.d; goal.d = clamp(goal.d / k, MIN, MAX); if (px != null) { const [wx, wz] = onPlane(shoot(px, py), goal.y), q = 1 - goal.d / d0; goal.x += (wx - goal.x) * q; goal.z += (wz - goal.z) * q; } limit(); },

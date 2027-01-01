@@ -65,9 +65,9 @@ export function createSurprises(scene, { project, canvas, auto = true, rnd = Mat
   const out = {
     running, meets, get folk() { return folk; }, onSound(f) { play = f; }, director,
     // cam: { x, z, d, aspect } and its place { x, y, z } in eye · view: storey or 'out' · tool: something is in the hand
-    update(dt, sim, { cam, eye, view = 0, top = 3, tool = false, ahead = null }) {
+    update(dt, sim, { cam, eye, view = 0, top = 3, tool = false, ahead = null, season }) {
       town = ahead;
-      state = sim; folk = []; if (!L.s) return; yard = createYard({ cam, sim, view, top, rnd }); const dark = [], road = [];
+      state = sim; folk = []; if (!L.s) return; yard = createYard({ cam, sim, view, top, rnd, season }); const dark = [], road = [];
       if (auto) director.step(dt, running.map(r => r.key), k => begin(k));
       for (const r of [...running]) {
         if (!r.meshes) { const q = r.make.next(); if (q.done) stage(r, q.value); else continue; }
@@ -80,7 +80,7 @@ export function createSurprises(scene, { project, canvas, auto = true, rnd = Mat
         r.life = r.leave ? r.life - dt * 3 : 1; if (r.life <= 0) { end(r); continue; } draw(r, bodies, dark);
         let want = (r.D.see ?? 1) * r.life; if (tool) { const a = away(r, mouse.x, mouse.y); if (a < 1.6) want *= mixTo(.12, 1, clamp((a - .9) / .7)); } if (eye) for (const b of bodies) if (b.fly) { const size = b.size ?? r.D.size ?? .4; want = Math.min(want, clamp((Math.hypot(b.x - eye.x, b.top - eye.y, b.z - eye.z) - size - 1.5) / 4)); }
         r.mat.opacity += (want - r.mat.opacity) * (1 - Math.exp(-dt * 10)); r.group.visible = r.mat.opacity > .01;
-        for (const [i, a] of (r.D.folk?.(r.t, r.plan, r.h) || []).entries()) { const o = (r.people ||= [])[i] ||= { id: `${r.key}:${i}`, kind: a.kid ? 'kid' : 'parent', ref: {}, look: a.look, size: a.size || (a.kid ? .85 : 1.1), phase: i * .31, f: 0, inside: false, mood: 95 }; if (r.group.visible) folk.push(Object.assign(o, { x: a.x, z: a.z, y: a.fly ? a.y - height(a.x, a.z) : a.y || 0, rot: a.rot || 0, anim: a.anim || 'idle', wow: a.wow })); }
+        for (const [i, a] of (r.D.folk?.(r.t, r.plan, r.h) || []).entries()) { const o = (r.people ||= [])[i] ||= { id: `${r.key}:${i}`, kind: a.kid ? 'kid' : 'parent', ref: {}, look: a.look, size: a.size || (a.kid ? .85 : 1.1), phase: i * .31, f: 0, inside: false, mood: 95 }; if (r.group.visible) folk.push(Object.assign(o, { x: a.x, z: a.z, y: a.fly ? a.y - height(a.x, a.z) : a.y || 0, rot: a.rot || 0, anim: a.anim || 'idle', wow: a.wow, hold: a.hold, slope: a.slope })); }
         const q = r.D.road?.(r.t, r.plan); if (q) road.push(...q); const u = r.D.treat?.(r.t, r.plan); if (u && !r.lured) { r.lured = true; sim?.lure?.(u.x, u.z, u.seconds, u.max || 8); } // children in the break run to it
       }
       shade.set(dark); shade.visible = dark.length > 0; if (sim?.fun) sim.fun.halt = road.length ? (v, x, z) => road.some(([a, c, w, d]) => Math.abs(x - a) < w && Math.abs(z - c) < d) : null;

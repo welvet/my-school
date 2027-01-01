@@ -1,7 +1,9 @@
 // Merged geometry whose pieces pop in and out on the graphics card: one draw call, any number of moving pieces.
 import * as THREE from 'three';
 import { soften } from './art.js';
-import { calm, LIGHT, LOOK } from './look.js';
+import { SEASON } from '../art/palette.js';
+import { calm, LIGHT } from './look.js';
+import { U, CORNER, GLSL, PAINT } from './season.js';
 import { touch, time, T as TT } from './touch.js';
 export { time };
 export const NONE = 0, RISE = 1, TILE = 2, DROP = 3, PUFF = 4, GONE = 5, STAND = 6, MOVE = 7, BACK = 8;
@@ -39,25 +41,25 @@ vec3 popIt(vec3 p){
 // Soft shadow edges cost 17 looks into the shadow picture for every pixel. Most pixels are wholly in the light or wholly in the shade: five looks are enough to know that.
 { const K = THREE.ShaderChunk, i = K.shadowmap_pars_fragment.indexOf('shadow = (', K.shadowmap_pars_fragment.indexOf('SHADOWMAP_TYPE_PCF )')), end = ') * ( 1.0 / 17.0 );', j = K.shadowmap_pars_fragment.indexOf(end, i); if (i > 0 && j > i) { const tap = (x, y) => `texture2DCompare( shadowMap, shadowCoord.xy + vec2( ${x}, ${y} ), shadowCoord.z )`, all = K.shadowmap_pars_fragment.slice(i, j + end.length);
   K.shadowmap_pars_fragment = K.shadowmap_pars_fragment.slice(0, i) + `shadow = ${['dx0,dy0', 'dx1,dy0', 'dx0,dy1', 'dx1,dy1', '0.0,0.0'].map(q => tap(...q.split(','))).join(' + ')}; if (shadow > .5 && shadow < 4.5) { ${all} } else shadow *= .2;` + K.shadowmap_pars_fragment.slice(j + end.length); } }
-export const snow = { value: 0 }, dusk = { value: 0 };
+export const snow = U.uSnow, dusk = { value: 0 };
 // pop: pieces may grow. out: stands outdoors, so snow lies on it and its windows shine in the evening. more: other changes to the shader
-const patch = (m, pop = true, out = false, name = '', more) => { m.onBeforeCompile = s => {
-  Object.assign(s.uniforms, { uTime: time, uSnow: snow, uDusk: dusk, ...touch.uniforms });
-  if (pop) { s.vertexShader = HEAD + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = popIt(position);'); s.fragmentShader = 'varying float vBlush;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .13, .1), vBlush * .7);'); }
+const WARM = `vec3(${new THREE.Color(SEASON.window).toArray().map(v => v.toFixed(3))})`, SNOW = `vec3(${new THREE.Color(SEASON.snow).toArray().map(v => v.toFixed(3))})`;
+const patch = (m, pop = true, out = false, name = '', more, land) => { m.onBeforeCompile = s => {
+  Object.assign(s.uniforms, { uTime: time, uDusk: dusk, ...U, ...touch.uniforms });
+  if (pop) { s.vertexShader = (out ? '' : 'varying float vLow;\n') + HEAD + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = popIt(position);' + (out ? '' : ' vLow = transformed.y;')); s.fragmentShader = 'varying float vBlush;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .13, .1), vBlush * .7);'); }
   if (out) {
-    s.vertexShader = 'varying vec4 vOut;\n' + s.vertexShader.replace('#include <project_vertex>', 'vOut = vec4((modelMatrix * vec4(transformed, 1.)).xyz, normal.y);\n#include <project_vertex>');
-    s.fragmentShader = 'varying vec4 vOut; uniform float uSnow, uDusk;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-    float hard = (1. - step(.45, vOut.y)) * step(diffuseColor.g, diffuseColor.r * 1.25); // road, paving, sand: swept, so they can still be told apart
-    float glass = step(diffuseColor.r * 1.35, diffuseColor.b) * step(.4, diffuseColor.g) * step(abs(vOut.w), .2);
-    diffuseColor.rgb *= 1. - .75 * glass * uDusk;
-    float lie = uSnow * smoothstep(.3, .65, vOut.w) * (1. - .6 * hard) * (.93 + .07 * sin(vOut.x * 1.3) * sin(vOut.z * 1.7));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${new THREE.Color(LOOK.snow).toArray().map(v => v.toFixed(3))}), lie);`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += glass * uDusk * vec3(1.15, .68, .24);');
+    s.vertexShader = 'varying vec4 vOut;\n' + (land ? '' : CORNER) + s.vertexShader.replace('#include <project_vertex>', 'vOut = vec4((modelMatrix * vec4(transformed, 1.)).xyz, normal.y);\n' + (land ? '' : 'mark(vColor.rgb, vOut.xyz, vOut.w);\n') + '#include <project_vertex>');
+    s.fragmentShader = 'varying vec4 vOut; uniform float uDusk;\n' + (land ? '' : 'varying vec4 vMark;\n') + GLSL + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    float glass = step(diffuseColor.r * 1.35, diffuseColor.b) * step(.4, diffuseColor.g) * step(abs(vOut.w), .2), lamp = glass * max(uDusk, uGlow * .85);
+    ${PAINT(!!land)}
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${WARM}, glass * uGlow); diffuseColor.rgb *= 1. - .75 * lamp; // by day in winter the lamps behind the windows are on`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += lamp * vec3(1.15, .68, .24);');
   }
-  else s.fragmentShader = 'uniform float uDusk;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(.5, .37, .02) * uDusk;'); // indoors the lamps are lit
+  else s.fragmentShader = 'uniform float uDusk;\n' + (pop ? 'varying float vLow;\n' + GLSL : '') + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + (pop ? `
+    if (vLow < .5 && diffuseColor.g > diffuseColor.r * 1.1) { float k = greens(diffuseColor.rgb).y; diffuseColor.rgb = mix(herb(diffuseColor.rgb, k), ${SNOW}, k * smoothstep(.3, .8, uSnow)); } // the tufts at the foot of the wall` : '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(.5, .37, .02) * uDusk;'); // indoors the lamps are lit
   more?.(s);
 }; m.customProgramCacheKey = () => 'world' + pop + out + name; return m; };
 const lambert = o => new THREE.MeshLambertMaterial({ vertexColors: true, ...o }), soften_ = m => soften(m, LIGHT);
-export const popMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }))), popOutMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }), true, true)), outMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }), false, true)), landMat = (name, more) => patch(lambert(), false, true, name, more);
+export const popMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }))), popOutMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }), true, true)), outMat = soften_(patch(lambert({ shadowSide: THREE.DoubleSide }), false, true)), landMat = (name, more, land = true) => patch(lambert(), false, true, name, more, land);
 const popDepth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
 // Dark patches under things and along walls: the vertex alpha says how dark
 export const patchMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
