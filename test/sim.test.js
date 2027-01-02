@@ -610,3 +610,6 @@ for (const kind of ['school', 'village', 'tower']) test('a whole year, ' + kind 
   assert.equal(dances.length, 4); for (const q of SEASONS) for (const c of L.s.classes) assert.equal(met.get(q.id + c.id), 1, `${kind}: ${q.id}, class ${c.id}`); const T = B.T, most = { school: .02, village: .025, tower: .015 }[kind]; assert.ok(T.middle / T.moving < .001, 'through the middle ' + T.middle / T.moving); assert.ok(T.deep / T.moving < most, 'deep ' + T.deep / T.moving);
   console.log(`a year, ${kind}: ${met.size} visits, ${shown} prepared, dance ${dances.map(x => (x * 100).toFixed(0)).join('/')} %, deep ${(T.deep / T.moving * 100).toFixed(2)} %, middle ${(T.middle / T.moving * 100).toFixed(3)} %`);
 });
+test('an arch behind the houses: the procession still ends at the main thing', () => {
+  let n = 0; for (const [x, z] of [[40, 8], [38, 8], [41, 17], [1, 8], [15, 8]]) { town('village'); quiet(); when(3, 11); ok(L.addOut('maypole', 29, 19, 0)); if (!L.addOut('flowerarch', x, z, 0).ok) continue; n++; const sim = createSim({ rnd: sown(x) }); sim.startDay({ min: 530 }); sim.step(1 / 30); const P = sim.feast.plan, e = P.route.pts.at(-1); assert.ok(Math.hypot(e.x - P.m.x, e.z - P.m.z) < P.R + 4, `arch ${x},${z}: it ends at ${e.x.toFixed(1)},${e.z.toFixed(1)}`); } assert.ok(n > 2, 'arches placed ' + n);
+});
