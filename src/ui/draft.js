@@ -42,11 +42,6 @@ export function build(D) {
 const coinsWord = n => n % 10 === 1 && n % 100 !== 11 ? 'монеты' : 'монет';
 // The entrance that this new floor would shut: it can be carried aside.
 export const entranceIn = D => D.type === 'floor' && !D.f && /выход/.test(D.plan?.msg || '') ? L.s.doors.find(d => { const x = d.x + d.dx, z = d.z + d.dz; return x >= D.x && x < D.x + D.w && z >= D.z && z < D.z + D.h; }) || null : null;
-// The house under the draft still waits for walls or an entrance: { f, x, z, door? }, else null.
-export function firstFor(D) {
-  const p = D.plan; if (!p || p.ok || D.sides) return null; if (/все стены/.test(p.msg)) return p.at || null; if (!/входную дверь/.test(p.msg)) return null;
-  for (let i = 0; i < D.w * D.h; i++) { const x = D.x + i % D.w, z = D.z + Math.floor(i / D.w); if (L.buildingAt(x, z)) return { f: 0, x, z, door: true }; } return null;
-}
 // The cells to paint: all of the draft, with the stairwell that comes along; near: the floor of another house that is too close.
 export function paint(D) {
   const p = D.plan, l = D.sides ? p.cells : D.join || D.type === 'floor' ? p.list : Array.from({ length: D.w * D.h }, (_, i) => [D.x + i % D.w, D.z + Math.floor(i / D.w)]), has = new Set(l.map(String)), well = (p.opens || []).flatMap(q => Array.from({ length: 6 }, (_, i) => [q.x + i % 2, q.z + (i >> 1)])).filter(e => !has.has(String(e)));

@@ -1,7 +1,7 @@
 # Words on the screen
 
 - Russian. The setting is Swedish, the interface is not. Real Swedish words only as signs in the world (SKOLA, MATSAL).
-- The player is 8 and reads well but does not want to. A button: one or two words. A task: at most 6 words. A refusal: at most 5 words and says what to do ("Нужен коридор"). No sentence longer than 8 words anywhere.
+- The player is 8 and reads well but does not want to. A button: one or two words. A refusal: at most 5 words and says what to do ("Нужен коридор"). No sentence longer than 8 words anywhere.
 - Big: body text 20px or more, buttons 22px, numbers 28px or more. Nothing under 18px.
 - Simple whole numbers. No decimals, no percent, no minus signs in formulas. Show results as 1 to 5 stars. Money is whole coins.
 - Picture first, word second. If an icon or an animation can say it, drop the word.

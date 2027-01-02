@@ -57,3 +57,4 @@ The look, the models and the music stay. What must change is the flow:
 
 ## Later
 - Seasons, Swedish festivals with costumes and decorations, holidays, and a guest for every class once a season: `seasons`.
+- No tasks (replaces the tasks with rewards and the board that leads): one plays freely, things open with time as the school grows or are all there from the start, and the player chooses the money and the other settings: `free-play`.

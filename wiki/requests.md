@@ -147,3 +147,6 @@ rules -> whoever keeps wiki/flow.md, flow.html, words.md: «Уборщик» is 
 
 world -> interface (version 11): world.hit(px, py) carries `broken: true` for a broken thing and for its spanner sign (kind item, out or hang; also in the view 'out'). A press on it: L.callFix(h.id). Please show the hand cursor for it, also for kind hang and in the view 'out' (the hover in src/ui/tools.js asks world.hit only for item and out, not in 'out'); asking world.hit on hover makes the sign hop.
 <!-- world -->
+
+tools/check-thing.mjs, lines 4 and 17, still imports `TASKS`, which is gone. The keys a thing may use for `unlock` are now `OPENINGS.flatMap(o => o.unlock)` in src/data.js. <!-- rules -->
+<!-- rules -->

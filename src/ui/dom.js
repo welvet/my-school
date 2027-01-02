@@ -13,8 +13,7 @@ export const icon = {
   turn: line(p('M18.700 9A7.500 7.500 0 1 0 19.500 13.500M19.500 4v5h-5')), left: line(p('M14.500 5l-7 7 7 7')), right: line(p('M9.500 5l7 7-7 7')),
   grow: floorPic(dots(0) + p('M12 16h20m-6-6l6 6-6 6', 'fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"')), less: floorPic(dots(1) + p('M36 16H16m6-6l-6 6 6 6', 'fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"')),
   two: floorPic('<rect x="26" y="4" width="20" height="24" rx="5" fill="var(--yes)"/>', 1),
-  cup: '<svg class="cup" viewBox="0 0 48 48"><path d="M12 11H6c0 8 4 11 8 12M36 11h6c0 8-4 11-8 12" fill="none" stroke="#c9922a" stroke-width="4.500" stroke-linecap="round"/><path d="M11 5h26c0 15-4 25-13 25S11 20 11 5z" fill="#f2c14e" stroke="#f2c14e" stroke-width="3" stroke-linejoin="round"/><path d="M21 29h6v8h-6z" fill="#c9922a"/><rect x="12" y="36" width="24" height="9" rx="4" fill="#b58a55"/><path d="M24 9.500l2.300 4.600 5 .700-3.600 3.500.900 5-4.600-2.400-4.600 2.400.900-5-3.600-3.500 5-.700z" fill="#fbf4e4"/></svg>',
-  hand: '<svg viewBox="0 0 48 56"><path d="M17 30V8a4.500 4.500 0 0 1 9 0v16l12 2.500c4 .800 6 3 5.500 7L42 45c-.600 5-4 8-9 8h-7c-4 0-6.500-1.500-9-5L7 34c-2-3 2-7 5-4.500z" fill="#fbf4e4" stroke="#2f3b3a" stroke-width="3.500" stroke-linejoin="round"/></svg>',
+  lock: line(p('M7 11V8a5 5 0 0 1 10 0v3') + p('M5.500 11h13v9h-13z', full)),
 };
 export const $ = q => document.querySelector(q);
 export const el = (cls, parent = $('#ui')) => { const d = document.createElement('div'); d.className = cls; parent.append(d); return d; };
@@ -24,6 +23,6 @@ export const stars = (n, of = 5) => `<span class="stars">${Array.from({ length: 
 export const mark = good => `<em class="mk ${good ? '' : 'bad'}">${good ? icon.check : icon.bang}</em>`;
 // Writes html only when it changed: a button is never replaced under a pressed mouse without a reason.
 export const put = (d, html) => { if (d._h !== html) { d._h = html; d.innerHTML = html; return true; } };
-// The only kind of button. Classes: main (yellow, one on a screen), sky (start the day), yes (hire), round, hot (look here), off (may not now: it sways when clicked).
+// The only kind of button. Classes: main (yellow, one on a screen), sky (start the day), yes (hire), round, off (may not now: it sways when clicked).
 export const btn = (act, cls, html, off) => `<button class="piece ${cls || ''} ${off ? 'off' : ''}" data-do="${act}" ${off ? 'aria-disabled="true"' : ''}>${html}</button>`;
 export const nudge = (e, cls = 'sway') => { if (!e) return; e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); setTimeout(() => e.classList.remove(cls), 300); };

@@ -1,6 +1,6 @@
 // Shared state of the interface. One object, so every part sees the same thing.
 import * as L from '../logic.js';
-import { missing, wanted } from './go.js';
+import { missing } from './go.js'; import { newOn, roomTabs } from './tabs.js';
 export const G = { L, sim: null, world: null, tool: null, tray: null, panel: null, arg: null, slot: 0, cls: null, dirty: false, started: false };
 // How fast the day goes: slow enough to watch the children, as it was made, twice that. A new game and a loaded one begin with the first; afterwards it stays as the player set it.
 export const SPEEDS = [.6, 1, 2];
@@ -15,7 +15,7 @@ export const lookAt = (x, z, d) => { G.own = false; G.world.focus(x, z); if (d) 
 const PITCH = 52 * Math.PI / 180; // as in world.js
 export const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 export function free() {
-  const low = document.querySelector('.tray').offsetTop || innerHeight * .8, top = Math.max(G.top || 0, innerHeight * .1);
+  const low = document.querySelector('.tray').offsetTop || innerHeight * .8, top = Math.max(G.top || 0, innerHeight * .1); // G.top: the lower edge of the board, 0 without one
   return { l: .05, r: .92, t: (top + 10) / innerHeight, b: (low - 24) / innerHeight };
 }
 // Where to look so that a piece of a storey { a, b (x), n, m (z) } stands in the middle of the free part. d: this near, also when it does not fit.
@@ -42,7 +42,7 @@ export function showSchool(least = 26, lost) {
   G.lift = null; const e = frame(q, least); lookAt(e.x, e.z, e.d);
 }
 // The child moved the camera: it stays there. What the interface moves is only for the moment: afterwards the camera goes back to the child's own place, or to the school.
-export const moved = () => { G.movedAt = performance.now(); G.lift = null; G.own = true; G.aimed = false; };
+export const moved = () => { G.movedAt = performance.now(); G.lift = null; G.own = true; };
 // Where the camera looks: the point of the screen's middle on two heights gives the slope, and so the point on the floor.
 function camera() {
   const W = innerWidth / 2, H = innerHeight / 2, at = G.world.toScreen, near = G.world.ground(W, H).wz, on = y => { let a = near - 8, b = near + 8; for (let i = 0; i < 30; i++) { const z = (a + b) / 2; at(0, y, z).py < H ? a = z : b = z; } return a; };
@@ -51,7 +51,8 @@ function camera() {
 // The room whose shelf is open. Another one only when another is pressed.
 export const homeRoom = () => G.tray === 'room' && L.s.rooms.find(r => r.id === G.room && r.f === floorNow()) || null;
 // For "Мебель" and "На стены": the room used last on this storey, else one that is not finished, else a class, else any.
-export function roomHere() { const l = L.s.rooms.filter(r => r.f === floorNow() && r.type !== 'stairs'); return l.find(r => r.id === G.near) || l.find(missing) || l.find(L.isHome) || l[0] || null; }
+export function roomHere(tab) { const l = L.s.rooms.filter(r => r.f === floorNow() && r.type !== 'stairs'), own = tab && newOn(tab, floorNow()).filter(k => !roomTabs(null)[tab].some(t => t[1] === k)); // something new that only one kind of room has: to that room
+  return own?.length && l.find(r => roomTabs(r)[tab].some(t => own.includes(t[1]))) || l.find(r => r.id === G.near) || l.find(missing) || l.find(L.isHome) || l[0] || null; }
 // An open tray must not hide the school, and a room that is being furnished comes near. When the tray closes the camera goes back.
 let sizeWas = '', trayWas = '', trayTop = 0, boardLow = 0, home = null, homeUntil = 0, panelWas = null;
 // A place of the ground that is spoken of: the camera goes there when it is hidden or out of sight.
@@ -66,7 +67,6 @@ export function clearTray(tray) {
   const w = G.world, out = w.view === 'out';
   const key = sign(), top = key ? tray.offsetTop : 0, now = performance.now(); const low = G.top || 0; if (!key && !trayWas || key === trayWas && top >= trayTop - 4 && low <= boardLow + 4) return;
   if (key && key === trayWas && G.own) { trayTop = top; boardLow = low; return; } // the child moved the view meanwhile
-  if (G.aimed) return; // the camera goes to the place that is pointed at
   trayWas = key; trayTop = top; boardLow = low;
   if (!key) { const h = G.lift; G.lift = null; if (!h || out) return; home = h; homeUntil = now + 900; lookAt(h.x, h.z, h.d); G.own = h.own; if (!h.own) showSchool(26); return; }
   // A small school is shown whole, with its entrance; only in a large one the camera goes to the room.
@@ -92,7 +92,3 @@ export function photo(sim, at) { // at: { x, z }, the middle of a festival
 // Where something stands or hangs: its middle and its storey.
 export function spotOf(id) { const w = L.s.wall.find(q => q.id === id); if (w) return { ...L.wallMiddle(w), f: w.f }; const o = [...L.s.items, ...L.s.out].find(q => q.id === id); if (!o) return null; const [a, b] = L.dims(o.t, o.rot); return { x: o.x + a / 2, z: o.z + b / 2, f: o.f || 0 }; }
 export const paused = () => !G.started || !!G.panel;
-// What a tip or the task points at now: [kind, key] or ['view', storey]. A tip from the evening or the morning wins over the task.
-// G.move: the entrance is in the way of new floor and shall be carried aside; over when something else is taken.
-export const goal = () => G.move && (G.tool || G.tray || G.panel) ? (G.move = null, goal()) : G.move ? { point: ['entrance', G.move.id] } : G.hint ? { point: G.hint } : wanted(floorNow());
-export function aim() { const w = goal(); return !w || w.point[0] === 'room' ? [] : w.f != null && w.f !== floorNow() ? ['view', w.f] : w.point; }

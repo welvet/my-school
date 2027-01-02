@@ -545,7 +545,7 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
         if (!S && chance(.12)) { const m = standIn(r); if (m && (yield go(a, m, 3.4))) { a.anim = 'jump'; yield 1.2; } yield back(); }
         continue;
       }
-      if ((pee -= 2.5) < 0) { pee = 200; if (G.many && L.ready('wc') && !wcTime(a)) { pee = 9; continue; } if (L.ready('wc') && !wcFull(a) && !agents.some(o => (o.say === 'wc' || o.say === 'hands') && o.cls === c.id)) { a.anim = 'raise'; fx('🚽', a); yield 1.4; a.listen = false; yield* toilet(a); a.say = 'lesson'; a.listen = false; take(a, [g].filter(e => e.key)); yield back(); continue; } if (!L.ready('wc') && L.s.task > 11) { a.anim = 'raise'; fx('🚽', a); yield 2; continue; } }
+      if ((pee -= 2.5) < 0) { pee = 200; if (G.many && L.ready('wc') && !wcTime(a)) { pee = 9; continue; } if (L.ready('wc') && !wcFull(a) && !agents.some(o => (o.say === 'wc' || o.say === 'hands') && o.cls === c.id)) { a.anim = 'raise'; fx('🚽', a); yield 1.4; a.listen = false; yield* toilet(a); a.say = 'lesson'; a.listen = false; take(a, [g].filter(e => e.key)); yield back(); continue; } if (L.s.day > 1 && L.unlocked('wc') && !L.ready('wc')) { a.anim = 'raise'; fx('🚽', a); yield 2; continue; } }
       if (half === 'up') { a.anim = pick(['jump', 'star', 'star', 'sway', 'clap', 'cheer']); yield rand(1.2, 2.2); continue; } // gymnastics round the rug
       const d = rnd(), tired = (100 - a.mood) / 700 + clock.slot * .006;
       if (sits && !sp && d < tired) { a.anim = 'nap'; a.say = 'nap'; fx('💤', a); for (let n = 0; n < 5 && !a.cue; n++) { yield 1.6; if (chance(.4)) fx('💤', a); } a.say = 'lesson'; continue; }
@@ -1050,10 +1050,12 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
 
   /* ---------- grown-ups ---------- */
   function* watch(a) { release(a); a.bag = false; a.say = 'watch'; for (;;) { if (!(yield go(a, outside(a), 2.3))) { yield 1; return; } a.face = 0; for (let i = 0; i < 4; i++) { a.anim = pick(['idle', 'idle', 'point', 'wave', 'cheer']); yield rand(2, 3.5); } } }
+  const coffee = o => o.t === 'coffee';
   function* idle(a) {
     release(a); a.bag = false; a.tray = false;
     for (;;) {
       a.say = clock.on ? 'break' : 'evening'; const sofas = L.readyRooms('staff').flatMap(r => inRoom(r, 'sofa')), d = rnd();
+      if (d < .3 && (yield* admire(a, coffee, 1.8))) continue; // without a machine or a free place at it: the sofa
       if (sofas.length && d < .65 && take(a, G.many ? shuffle(sofas).map(p => [p, far(a.cell, p.cell)]).sort((p, q) => p[1] - q[1]).map(q => q[0]) : shuffle(sofas))) { if (yield go(a, a.place)) { a.anim = 'sit'; if (chance(.6)) fx('☕', a); yield rand(5, 9); if (chance(.4)) { a.anim = 'nap'; fx('💤', a); yield rand(4, 7); a.anim = 'jump'; fx('😳', a); yield .8; } } release(a); }
       else if ((d < .75 || news(a)) && (yield* admire(a, news(a) ? fresh(a) : undefined, 1.8))) continue;
       else if (d < .8 && L.s.doors.length) { if (yield go(a, hang(a.f, houseAt(a.cell)), 1.8)) { a.anim = pick(['idle', 'idle', 'idle', 'wave']); yield rand(3, 6); } else yield 1; }
@@ -1061,9 +1063,10 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     }
   }
   function* boss(a) { // sits in the office, walks round, looks in on lessons, once in each
-    if (!clock.on || clock.slot >= 6) return yield* idle(a); const been = new Set();
+    if (!clock.on || clock.slot >= 6) return yield* idle(a); const been = new Set(); let thirsty = false;
     for (;;) {
       release(a); a.say = 'boss'; a.room = 0; const r = L.s.rooms.find(q => q.type === 'rektor' && G.info.get(q.id)?.doors.length), d = rnd(), c = pick(L.s.classes.filter(c => rooms.get(c.id) && !been.has(c.id + ':' + clock.slot))), k = c && rooms.get(c.id), q = k && G.info.get(k.room);
+      if (d < .15) thirsty = true; if (thirsty && (yield* admire(a, coffee, 2))) { thirsty = false; continue; } // taken: later again
       if (r && d < .3) { const l = ['tdesk', 'sofa', 'chair'].flatMap(t => inRoom(r, t)); if (yield go(a, take(a, shuffle(l)) || standIn(r), 2)) { a.anim = a.sit ? pick(['write', 'sit']) : 'idle'; yield rand(4, 8); } else yield 1; }
       else if (q?.free.length && q.doors.length && d < .75) {
         a.room = k.room; const e = doorAt(q.r, a.x, a.z), l = [...q.free].sort((p, s) => dist(p, e) - dist(s, e)); if (!(yield go(a, spot(l[0]), 2.3))) { yield 1; continue; } if (rooms.get(c.id) !== k) continue;
@@ -1140,19 +1143,20 @@ const b = inRoom(r, 'board')[1], k = rooms.get(c.id); if (b) {
     }
   }
   function* cook(a) {
-    const big = a.ref.role === 'cook';
+    const big = a.ref.role === 'cook', own = l => take(a, shuffle(l).filter(p => !agents.some(o => o !== a && o.place && o.place.f === p.f && Math.hypot(o.place.x - p.x, o.place.z - p.z) < .6))); // a place where nobody else of the kitchen works, also round a corner
     for (;;) {
-      a.say = big ? 'cook' : 'wash'; const r = L.readyRooms(big ? 'kitchen' : 'dish')[0], T = vehicles.find(v => v.kind === 'truck' && v.boxes > 0 && v.parked);
+      a.say = big ? 'cook' : 'wash'; const fed = L.kitchen(), r = L.readyRooms(big || fed === 'kitchen' ? 'kitchen' : 'dish')[0] || L.readyRooms('kitchen')[0], T = vehicles.find(v => v.kind === 'truck' && v.boxes > 0 && v.parked);
       if (!r || clock.on && clock.slot >= 6 || !clock.on) { const j = idle(a), end = time + 12; let v; while (time < end) { const n = j.next(v); v = yield n.value; } release(a); continue; }
-      const work = [...inRoom(r, 'counter'), ...inRoom(r, 'fridge')], can = L.ready('canteen') && L.s.classes.some(c => c.plan[clock.slot]?.k === 'lunch') && L.readyRooms('canteen')[Math.max(0, L.s.workers.filter(w => w.role !== 'cleaner').indexOf(a.ref)) % L.ready('canteen')];
+      const work = [...inRoom(r, 'counter'), ...inRoom(r, 'fridge')], can = L.ready('canteen') && L.s.classes.some(c => c.plan[clock.slot]?.k === 'lunch') && L.readyRooms('canteen'), nr = Math.max(0, L.s.workers.filter(w => ['cook', 'washer'].includes(w.role)).indexOf(a.ref)); release(a);
       if (T) { // boxes from the truck to the kitchen
-        const c = cellAt(0, T.x + 1.6, T.z + .8); if ((yield go(a, spot(c, { rot: -PI / 2 }), 2.7)) && T.boxes > 0) { T.boxes--; a.tray = L.s.food; fx('📦', a); yield .5; yield go(a, pick(work) || standIn(r), 2.2); a.tray = false; yield .5; } else yield 1; continue;
+        const c = cellAt(0, T.x + 1.6, T.z + .8); if ((yield go(a, spot(c, { rot: -PI / 2 }), 2.7)) && T.boxes > 0) { T.boxes--; a.tray = L.s.food; fx('📦', a); yield .5; yield go(a, own(work) || standIn(r), 2.2); a.tray = false; yield .5; } else yield 1; continue;
       }
       if (can) { // hands out lunch beside the canteen door
-        const d = doorAt(can, a.x, a.z), l = [...G.info.get(can.id).free].sort((p, q) => dist(p, d) - dist(q, d)); if (l.length && (yield go(a, spot(l[0]), 2.6))) { const z = cxyz(l[0]); a.face = Math.atan2(d.x + .01 - z.x, d.z - z.z); a.anim = pick(['wave', 'point', 'idle']); yield rand(1.5, 3); } else yield 1; continue;
+        const q = can[nr % can.length], d = doorAt(q, a.x, a.z), l = [...G.info.get(q.id).free].sort((p, q) => dist(p, d) - dist(q, d)); const at = l[Math.floor(nr / can.length) % l.length]; if (at !== undefined && (yield go(a, spot(at), 2.6))) { const z = cxyz(at); a.face = Math.atan2(d.x + .01 - z.x, d.z - z.z); a.anim = pick(['wave', 'point', 'idle']); yield rand(1.5, 3); } else yield 1; continue;
       }
-      const s = big && clock.slot < 4 ? inRoom(r, chance(.75) ? 'stove' : 'counter') : inRoom(r, chance(.75) ? 'sink' : 'counter'); if (!s.length || !(yield go(a, pick(s)))) { yield 1; continue; }
-      const cooks = a.at && s[0].o.t === 'stove'; a.anim = cooks ? 'cook' : 'wash'; yield rand(3, 5); if (cooks && chance(.25)) { const good = chance(.7); fx(good ? '😋' : '🔥', a); yield 1.1; if (!good) { a.anim = 'jump'; yield .8; } } else if (chance(.3)) fx(cooks ? '♨️' : '🫧', a);
+      const helped = big && L.s.workers.some(w => w.role === 'washer'), main = big && (helped || clock.slot < 4) ? 'stove' : 'sink', p = own(inRoom(r, helped || chance(.75) ? main : 'counter')) || own(inRoom(r, main)) || own(inRoom(r, 'counter')); // with a washer there the cook keeps to the stove
+      if (!p || !(yield go(a, p))) { release(a); a.anim = 'idle'; yield 1; continue; }
+      const cooks = p.o.t === 'stove'; a.anim = cooks ? 'cook' : 'wash'; yield rand(3, 5); if (cooks && chance(.25)) { const good = chance(.7); fx(good ? '😋' : '🔥', a); yield 1.1; if (!good) { a.anim = 'jump'; yield .8; } } else if (chance(.3)) fx(cooks ? '♨️' : '🫧', a);
     }
   }
   const dist = (c, d) => { const p = cxyz(c); return Math.abs(p.x - d.x) + Math.abs(p.z - d.z); };

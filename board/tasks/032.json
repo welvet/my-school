@@ -1,0 +1,12 @@
+{
+  "id": 32,
+  "title": "Free play: new school board, reminder, no tasks on the screen",
+  "status": "open",
+  "owner": null,
+  "owns": [
+    "src/ui/"
+  ],
+  "needs": [],
+  "body": "See wiki/free-play.md",
+  "notes": []
+}

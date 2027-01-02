@@ -133,13 +133,12 @@ One walks round the pole of `maypole` and through the middle of `flowerarch` (`H
 
 ## Interface
 
-src/ui/year.js holds all of it: calendar, card, board of a new season, what the evening says, sounds. The rest of src/ui/ only calls it.
+src/ui/year.js holds all of it: calendar, card, board of the season, what the evening says, sounds. The rest of src/ui/ only calls it.
 
-- **Left column** (`.year`), under the purse: the calendar, below it the card. Where the board is wide, the column begins under the board, so neither covers the other. Panels push it out to the left.
+- **Left column** (`.year`), under the purse: the calendar, below it the card. Panels push it out to the left.
 - **Calendar**: picture and name of the season, ten small squares, then the festival (its main thing) and the holiday (a suitcase). Today is yellow. A press opens the board of the season with the twelve days.
-- **New season**: the board comes by itself once, on the first morning, as soon as nothing else is open (`s.seenSeason` in the save). Also in a new school, and when an old save begins its year.
-- **Card**: `L.side()`, on the holiday a card of its own. Full while nothing is open; with a shelf or a thing in the hand only pictures. Guest: portrait, when, who, which class, the two things, a tick on what is there. While the guest is in the class a press shows the class, during the festival the dance.
-- **One door**: `go()` knows `['feast', t]` (shelf of the festival) and the things of a guest (tab «Для гостя» in the shelf of that class, only while the guest is announced). The card offers another decoration each time, those in the box first. «Праздник» also stands first on the shelf below; on a screen narrower than 70 rem only the card leads there.
+- **New season**: the sign «Пришла зима!» at the top once, on the first morning (`s.seenSeason` in the save). It goes away alone. A new school does not get it, its first autumn is no news.
+- **Card**: `L.side()`, on the holiday a card of its own. It only tells: who, when, which class, the things with a tick on what is there. No word of it asks for anything. Full while nothing is open; with a shelf or a thing in the hand only pictures. A press opens the shelf of the festival or the tab «Для гостя»; while the guest is in the class it shows the class, during the festival the dance. Nothing goes into the hand.
+- **«Праздник»** also stands first on the shelf below; on a screen narrower than 70 rem only the card leads there.
 - **Day**: the button says «Начать праздник» or «Начать каникулы». At the clock stands the step of the festival. The view goes to the dance once, not while a shelf is open, something is in the hand, or the player moved the view in the last 12 seconds. On the holiday «Закончить день» calls `sim.endNow()`.
 - **Evening**: the sum has its own places «за праздник» and «за гостей», since these coins are not in `state`. What was not prepared is not mentioned. Festival and holiday give no advice.
-- **Task of the broken thing**: on a festival or holiday it waits (`s.mend.wait`), the board says «Отдыхай. Новое задание скоро»; `endDay()` begins it on the next school day.

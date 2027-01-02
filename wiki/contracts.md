@@ -489,3 +489,15 @@ Nothing new to call for building: `addFloor` anywhere on the ground begins a bui
 
 World: world.season(id, day, kind) for preview pages; outdoor people without a.wear are dressed by the world; surprise needs 'summer' is gone, now autumn winter spring green warm; details in wiki/seasons.md, World
 <!-- world -->
+
+### Version 17, rules: no tasks, things open by themselves
+- The contract is in wiki/free-play.md. `L.nextOpening()`, `L.open()`, `L.seen([keys])`, `s.fresh`, `newState({ all, money, breaks, litter })`; the list is `OPENINGS` in src/data.js.
+- Gone: `TASKS`, `V1_TASKS`, `L.task`, `L.progress`, `L.claim`, `L.finale`, `L.breakFirst`, `L.firstBroken`, `L.smartHint`, `L.classWindows`, `s.task`, `s.at`, `s.feast`, `s.clean`, `s.mend.first`, `s.mend.wait`.
+<!-- rules -->
+<!-- rules -->
+
+### Version 17, rules: who washes up
+- `WORKERS.washer.room` is now a list, `['dish', 'kitchen']`: one of them is enough. `L.kitchen()`: 'kitchen' with a cook, else 'dish' with a washer, as before. In the plan's mood a cook without a washer is the row «Повар не успевает», -5.
+- Sim: people in a kitchen hold their place with `take`; with a washer hired the cook keeps to the stove.
+<!-- rules -->
+<!-- rules -->

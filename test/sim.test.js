@@ -202,6 +202,16 @@ test('pressed at every step: everybody still gets where they were going, in the 
   assert.ok(wild.sum.t / wild.sum.m < calm.sum.t / calm.sum.m * 1.1, `to the toilet, seconds a metre: ${calm.sum.t / calm.sum.m} pressed ${wild.sum.t / wild.sum.m}`); // the whole time hangs on how long the line was: some thirty visits only
   for (const k of ['washing', 'food', 'lesson', 'teacher', 'home']) assert.ok(wild.mean[k] < calm.mean[k] * 1.25 + .5, `${k}: ${calm.mean[k]} pressed ${wild.mean[k]}`);
 });
+test('the big kitchen: the cook at the stove, the washer at the sink, nobody in the place of another, the boxes come in', () => {
+  const run = (roles, both) => {
+    school({ classes: 2, litter: 'none' }); const old = L.s.rooms.find(r => r.type === 'dish'); if (!both) for (const i of L.itemsIn(old)) L.erase(0, i.x, i.z); if (!both) ok(L.erase(0, old.x, old.z)); const r = room('kitchen', 0, 16, 3, 5, 6); assert.equal(L.ready('kitchen'), 1);
+    L.s.workers = L.s.workers.filter(w => w.role === 'rektor'); roles.forEach(helper); const sim = createSim({ rnd: sown(21) }), n = {}; let near = 9, food = 0, other = 0;
+    for (let d = 0; d < 2; d++) day(sim, { each: () => { const at = sim.agents.filter(a => ['cook', 'washer'].includes(a.ref?.role)); for (const a of at) { if (a.tray) food++; if (a.place && a.wait?.t !== undefined && ['cook', 'wash'].includes(a.anim)) { const k = a.ref.role + ' ' + a.place.o.t; n[k] = (n[k] || 0) + 1; if (L.roomAt(a.f, Math.floor(a.x), Math.floor(a.z)) !== r) other++; for (const b of at) if (b !== a && b.place && b.wait?.t !== undefined) near = Math.min(near, Math.hypot(a.x - b.x, a.z - b.z)); } } } });
+    assert.ok(food > 0, 'no boxes'); assert.equal(other, 0, 'in the other kitchen'); assert.ok(near > .5, roles + ' stand ' + near); return n;
+  };
+  for (const both of [false, true]) { const n = run(['cook', 'washer'], both); assert.ok(n['cook stove'] > 0 && n['washer sink'] > 0, JSON.stringify(n)); assert.deepEqual(Object.keys(n).filter(k => /^cook/.test(k)), ['cook stove']); assert.ok(!n['washer stove']); }
+  const n = run(['cook'], false); assert.ok(n['cook stove'] > 0 && n['cook sink'] > 0, 'alone he does both'); run(['cook', 'washer', 'cook', 'washer'], false);
+});
 test('an old canteen without a basin: lunch as ever, a free sink on the way will do', () => {
   let sinks = 0; for (const seed of [1, 2, 3]) { const q = lunchDay({ kids: 24, basins: 0, seed }); assert.deepEqual(q.order, []); assert.deepEqual(q.bad, []); assert.equal(q.ate, 1); assert.ok(q.full > .94); assert.equal(q.count, q.washed.size); sinks += q.washed.size; } console.log('washed at a sink', sinks, 'of 72');
 });
@@ -253,6 +263,12 @@ test('children use the things, whichever way they are turned, and the head teach
   const sim = createSim({ rnd: sown(12) }), w = watcher(sim), used = new Map(), far = []; let words = 0;
   day(sim, { w, each: () => { for (const a of sim.agents) if (a.deed && a.place) { const o = a.place.thing; used.set(o.t, (used.get(o.t) || 0) + 1); if (a.words) words++; const [W, D] = o.dx === undefined ? L.dims(o.t, o.rot) : [2, 2], d = Math.hypot(a.x - o.x - W / 2, a.z - o.z - D / 2); if (d > Math.hypot(W, D) / 2 + 1.4) far.push(o.t + ' ' + d.toFixed(1)); } } });
   assert.deepEqual(w.bad.slice(0, 5), []); assert.deepEqual([...new Set(far)], []); assert.ok(words > 100); assert.ok(w.anims.slide && w.anims.swing); assert.ok(w.says.boss && w.anims.straight, 'head teacher'); assert.deepEqual([...put.keys()].filter(k => !used.has(k)), [], 'nobody looked at these'); assert.ok(L.s.items.some(i => i.t === 'basin') && !used.has('basin')); assert.ok(put.size >= Object.keys(THINGS).length - 6, 'placed ' + put.size); console.log('things used', used.size, 'of', put.size, 'not placed:', Object.keys(THINGS).filter(k => !put.has(k)).join(' '));
+});
+test('coffee: the grown-ups have it in the break, two at once, the sofa keeps its share; children never', () => {
+  school({ classes: 6, litter: 'none' }); staff(12); const r = L.s.rooms.find(r => r.type === 'staff'); let put; for (const k of Object.keys(r.cells).slice(1)) { const [x, z] = k.split(',').map(Number); if (!put?.ok) put = L.addItem('coffee', r.f, x, z); } ok(put);
+  const sim = createSim({ rnd: sown(31) }), n = { coffee: 0, sofa: 0, kid: 0, boss: 0, most: 0 }, last = new Map();
+  for (let d = 0; d < 4; d++) day(sim, { each: () => { let at = 0; for (const a of sim.agents) { const t = a.place?.o?.t ?? a.place?.thing?.t, k = t === 'coffee' || t === 'sofa' ? t : ''; if (k === 'coffee') { at++; if (a.kind === 'kid') n.kid++; } if (k && last.get(a) !== k) { n[k]++; if (k === 'coffee' && a.ref?.role === 'rektor') n.boss++; } last.set(a, k); } n.most = Math.max(n.most, at); } });
+  console.log('coffee', JSON.stringify(n)); assert.ok(n.coffee > 8 && n.sofa > 8 && n.sofa > n.coffee * .4, JSON.stringify(n)); assert.ok(n.boss > 0); assert.equal(n.kid, 0); assert.ok(n.most < 3);
 });
 test('a thing placed in the middle of the day is looked at in the next break', () => {
   for (const [k, seed] of [['globe', 1], ['robot', 2], ['gnome', 3], ['trophies', 4], ['worldmap', 5], ['postbox', 6]]) {

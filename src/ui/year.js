@@ -1,6 +1,6 @@
 // The year on the screen: the calendar under the purse, the small card of a guest or festival, the board of a new season, what the evening says of them. Rules: wiki/seasons.md.
 import { SEASONS, GUESTS } from '../data.js';
-import { G, floorNow, showSpot, lookAt, rem } from './game.js';
+import { G, floorNow, showSpot, lookAt } from './game.js';
 import { el, put, btn, coins, icon, mark } from './dom.js';
 import { pic, who } from './pictures.js';
 import { workerFace } from './parts.js';
@@ -29,50 +29,49 @@ export const stepWord = () => { const q = G.sim.feast.step; return q === 'show' 
 /* ---------- the calendar and the card under it ---------- */
 // Ten small squares, the festival, the holiday; today is yellow.
 const strip = (C, big) => Array.from({ length: 12 }, (_, i) => `<u class="${i + 1 < C.day ? 'gone' : i + 1 === C.day ? 'now' : ''} ${i > 9 ? 'big' : ''}">${i === 10 ? pic(seasonOf(L.s.day).feast.main) : i === 11 ? trunk : big ? i + 1 : ''}</u>`).join('');
-// What the card says: { face, title, line, more, go }. Big while nothing is in the hand, else only pictures.
+// What the card says: { face, title, line, more }. It only tells, a press leads there. Big while nothing is in the hand, else only pictures.
 function card() {
   const q = L.side(), C = L.calendar(), v = visitNow(), on = G.sim.clock.on;
-  if (v) return { c: 'live', face: guestPic(v.guest), line: `${guestName(v.guest)} уже в ${classNo(v.cls)}`, more: '<span class="lead">Посмотри!</span>' };
+  if (v) return { c: 'live', face: guestPic(v.guest), line: `${guestName(v.guest)} уже в ${classNo(v.cls)}` };
   if (q?.kind === 'guest') { const w = L.visits().find(v => v.cls === q.cls && v.guest === q.guest && !v.over), m = q.text.match(/^(\S+) (.*)$/);
-    return { c: w.ready ? 'ready' : '', face: guestPic(q.guest), title: m[1], line: m[2][0].toUpperCase() + m[2].slice(1), more: w.ready ? `<span class="lead">${mark(1)}Класс готов</span>` : `<span class="lead">Поставь в класс</span><span class="two">${w.needs.map(n => `<span class="${n.done ? 'has' : ''}">${pic(n.t)}${n.done ? mark(1) : ''}</span>`).join('')}</span>` }; }
+    return { c: w.ready ? 'ready' : '', face: guestPic(q.guest), title: m[1], line: m[2][0].toUpperCase() + m[2].slice(1), more: `<span class="two">${w.needs.map(n => `<span class="${n.done ? 'has' : ''}">${pic(n.t)}${n.done ? mark(1) : ''}</span>`).join('')}</span>` }; }
   if (q) { const R = L.feastReady(), F = seasonOf(L.s.day).feast, live = on && G.sim.feast.step, n = Math.min(R.n, R.want);
-    return { c: R.done ? 'ready' : '', face: pic(F.main), title: live ? 'Праздник' : C.left ? ['', 'Завтра', 'Через 2 дня', 'Через 3 дня'][C.left] : 'Сегодня', line: F.name, more: live ? (G.sim.feast.plan?.m ? '<span class="lead">Посмотри!</span>' : '') : R.done ? `<span class="lead">${mark(1)}Школа украшена</span>` : `<span class="lead">Укрась школу</span><span class="pips">${[R.main, ...Array.from({ length: R.want }, (_, i) => i < n)].map((d, i) => `<i class="${d ? 'on' : ''} ${i ? '' : 'first'}"></i>`).join('')}</span>` }; }
+    return { c: R.done ? 'ready' : '', face: pic(F.main), title: live ? 'Праздник' : C.left ? ['', 'Завтра', 'Через 2 дня', 'Через 3 дня'][C.left] : 'Сегодня', line: F.name, more: live ? '' : `<span class="pips">${[R.main, ...Array.from({ length: R.want }, (_, i) => i < n)].map((d, i) => `<i class="${d ? 'on' : ''} ${i ? '' : 'first'}"></i>`).join('')}</span>` }; }
   if (C.kind === 'holiday') return { c: 'rest', face: trunk, title: 'Каникулы', line: 'Школа пустая. Можно строить' };
   return null;
 }
 export function initYear() { box = el('year'); }
 let askedFor = 0;
 export function updateYear(dt, free) {
+  if (G.started && free) { const n = yearNews(); if (n) G.news.push(n); }
   if (!G.started) { put(box, ''); return; } const C = L.calendar(), q = card(), small = !!(G.tray || G.tool), S = seasonOf(L.s.day);
   put(box, `<button class="piece cal" data-do="season"><span class="nm">${SEASON_PIC[S.id]}<b>${S.name}</b></span><span class="dots">${strip(C)}</span></button>` + (q && !(small && q.c === 'rest') ? `<button class="mission ${q.c} ${small ? 'small' : ''}" ${q.c === 'rest' ? '' : 'data-do="mission"'}><span class="who"><span class="pc">${q.face}${small && q.c === 'ready' ? mark(1) : ''}</span><span>${q.title ? `<b>${q.title}</b>` : ''}<i>${q.line}</i></span></span>${q.more ? `<span class="do">${q.more}</span>` : ''}</button>` : ''));
-  // never under the board: where the board is wide the column begins below it
-  const u = rem(), b = document.querySelector('.board'), wide = parseFloat(b.style.left) < u + box.offsetWidth + .8 * u; box.style.top = Math.max(5.4 * u, wide ? (G.top || 0) + .9 * u : 0) + 'px';
-  if (free && C.day === 1) { const key = C.year * 4 + SEASONS.indexOf(S); if (L.s.seenSeason !== key) { L.s.seenSeason = key; G.dirty = true; G.news = true; return 'season'; } }
   toFeast(dt, free);
 }
+// A new season is told once, on its first morning: { text }, else null. A new school knows its first one.
+const seasonKey = () => { const C = L.calendar(); return C.year * 4 + SEASONS.findIndex(q => q.id === C.season); };
+export const knowSeason = () => { L.s.seenSeason = seasonKey(); };
+export function yearNews() { if (L.calendar().day !== 1 || L.s.seenSeason === seasonKey()) return null; knowSeason(); const S = seasonOf(L.s.day); return { text: `${SEASON_PIC[S.id]}${CAME[S.id]}` }; }
 // Once a festival the view goes to the dance; not while the player does something or has just moved the view.
 function toFeast(dt, free) {
   const F = G.sim.feast, m = F.plan?.m; if (!m || !['parade', 'dance', 'show'].includes(F.step) || askedFor === L.s.day || !G.sim.clock.on) return;
   if (!free || performance.now() - (G.movedAt || -1e9) < 12000) return; askedFor = L.s.day; lookFeast();
 }
 const lookFeast = () => { const m = G.sim.feast.plan?.m; if (!m) return; if (G.world.view !== 'out' && floorNow()) G.world.setView(0); lookAt(m.x, m.z, 34); };
-// A press on the card: { point, room, f } for the one door go(), or nothing when it only looks.
+// A press on the card: the shelf to open { tray, room }, or null when it only looks.
 export function mission() {
   const v = visitNow(), q = L.side(); if (v) { const r = L.s.rooms.find(r => r.id === v.room); G.world.setView(r.f); showSpot(r.x + r.w / 2, r.z + r.h / 2, r.w, r.h); return null; }
   if (q?.kind === 'feast' && G.sim.feast.step) { lookFeast(); return null; }
-  // For a festival always another thing: the one that stands least often, from the box first.
-  if (q?.kind === 'feast' && q.point && L.feastReady().main) { const l = L.feastShelf().filter(e => !e.main && (e.free || e.cost <= L.s.money)).sort((a, b) => a.placed - b.placed || b.free - a.free); if (l[0]) q.point = ['feast', l[0].t]; }
-  return q && { point: q.point || (q.kind === 'feast' ? ['feast'] : ['guest']), room: q.room, f: q.f };
+  return q && (q.kind === 'feast' ? { tray: 'feast' } : { tray: 'room', room: q.room });
 }
 
 /* ---------- the shelf of the festival ---------- */
 export const feastNow = () => { const l = L.feastShelf(); return l.length ? { name: seasonOf(L.s.day).feast.name, main: seasonOf(L.s.day).feast.main, list: l.map(q => ({ ...q, tool: toolOf(q.t) })) } : null; };
-export const feastSay = F => { const R = L.feastReady(); return `${F.name}: ${R.done ? 'школа украшена!' : !R.main ? 'поставь главную вещь' : `ещё ${R.want - R.n}`}`; };
 
 /* ---------- boards ---------- */
 export function seasonSheet() {
-  const S = seasonOf(L.s.day), C = L.calendar(), fresh = G.news;
-  return { h: `<header><h2>${fresh ? CAME[S.id] : S.name}</h2><span class="room"></span><b class="told">День ${C.day} из 12</b></header><div class="season"><span class="scene">${SEASON_PIC[S.id]}</span><div class="told"><div class="days">${strip(C, 1)}</div><div class="marked"><span>${pic(S.feast.main)}<b>${S.feast.name}</b></span><span>${trunk}<b>Каникулы</b></span></div></div></div>`, go: btn('close', 'main big', 'Дальше') };
+  const S = seasonOf(L.s.day), C = L.calendar();
+  return { h: `<header><h2>${S.name}</h2><b class="told">День ${C.day} из 12</b><span class="room"></span>${btn('close', 'round', icon.close)}</header><div class="season"><span class="scene">${SEASON_PIC[S.id]}</span><div class="told"><div class="days">${strip(C, 1)}</div><div class="marked"><span>${pic(S.feast.main)}<b>${S.feast.name}</b></span><span>${trunk}<b>Каникулы</b></span></div></div></div>` };
 }
 // The evening: a small line for the guests of the day.
 export function visitNote(l) {

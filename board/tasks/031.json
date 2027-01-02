@@ -1,0 +1,14 @@
+{
+  "id": 31,
+  "title": "Free play: rules, openings, old saves",
+  "status": "open",
+  "owner": null,
+  "owns": [
+    "src/logic.js",
+    "src/data.js",
+    "test/"
+  ],
+  "needs": [],
+  "body": "See wiki/free-play.md",
+  "notes": []
+}

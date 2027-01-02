@@ -175,3 +175,8 @@
 - 2026-12-31T18:11:57 rules added to wiki/contracts.md
 - 2026-12-31T18:50:08 world added to wiki/contracts.md
 - 2027-01-01T21:04:52 world added to wiki/contracts.md
+- 2027-01-02T12:55:47 lead created #31 Free play: rules, openings, old saves
+- 2027-01-02T12:55:47 lead created #32 Free play: new school board, reminder, no tasks on the screen
+- 2027-01-02T13:07:24 rules added to wiki/contracts.md
+- 2027-01-02T13:07:24 rules added to wiki/requests.md
+- 2027-01-02T13:44:23 rules added to wiki/contracts.md

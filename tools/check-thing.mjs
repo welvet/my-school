@@ -1,7 +1,7 @@
 // node tools/check-thing.mjs           checks every thing
 // node tools/check-thing.mjs globe     checks one. Says what is wrong and how to mend it
 import { pathToFileURL, fileURLToPath } from 'node:url'; import { existsSync } from 'node:fs'; import { keys, writeIndex } from './things.mjs';
-import * as THREE from 'three'; import { thingKit, assemble, Kit } from '../src/art/kit.js'; import { ANIMS, TIMED } from '../src/art/people.js'; import { ROOMS, TASKS } from '../src/data.js';
+import * as THREE from 'three'; import { thingKit, assemble, Kit } from '../src/art/kit.js'; import { ANIMS, TIMED } from '../src/art/people.js'; import { ROOMS, START, OPENINGS } from '../src/data.js';
 const KNOWN = 'name cost place size rooms back max solid unlock model parts move use hole through outer text breaks'.split(' '), only = process.argv[2], dir = fileURLToPath(new URL('../src/things/', import.meta.url));
 const HOWS = 'spray tilt wobble tumble stuck squeak note'.split(' '); // the ways to break, drawn in src/world/broken.js
 const OLD = new Set('desk tdesk board shelf plant bin toilet sink table counter stove fridge sofa hoop mat piano chair bench tree seat flowers swing slide sandbox carousel stadium busstop truck cars rink climb pond moose path bus car floor wall erase'.split(' '));
@@ -14,7 +14,7 @@ export async function check(key) {
   say(!OLD.has(key), `the game already has a "${key}": choose another file name`);
   say(typeof T.name === 'string' && T.name.length > 1, 'name: a short Russian word'); if (T.name?.length > 14) hint.push('the name is long for a button, at most 14 letters is good'); if (/[a-z]/i.test(T.name || '')) hint.push('the name should be Russian');
   const words = v => String(v).split(/\s+/).filter(w => /[\wа-яё]/i.test(w)).length; say(words(T.name || '') <= 2, `name: at most 2 words, "${T.name}" has ${words(T.name || '')}`);
-  if (T.unlock !== undefined) { const U = [...new Set(TASKS.flatMap(q => q.unlock))]; say(U.includes(T.unlock), `unlock: there is no "${T.unlock}". A grade (g2 to g9) or: ${U.filter(k => !/^g\d|:/.test(k)).join(' ')}`); }
+  if (T.unlock !== undefined) { const U = [...START, ...OPENINGS.flatMap(o => o.unlock)]; say(U.includes(T.unlock), `unlock: there is no "${T.unlock}". A grade (g2 to g9) or: ${U.filter(k => !/^g\d|:/.test(k)).join(' ')}`); }
   say(num(T.cost) && T.cost >= 0, 'cost: a number, 0 is free');
   if (!say(['floor', 'wall', 'yard'].includes(T.place), "place: 'floor', 'wall' or 'yard'")) return { bad, hint };
   const wall = T.place === 'wall', n = wall ? 1 : 2; if (!say(Array.isArray(T.size) && T.size.length === n && T.size.every(v => Number.isInteger(v) && v > 0), wall ? 'size: [width] in whole wall pieces, for example [1]' : 'size: [width, depth] in whole cells, for example [2, 1]')) return { bad, hint };

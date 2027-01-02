@@ -1,5 +1,5 @@
 // What stands on which shelf. No page needed, so it is tested in test/tabs.test.js and test/go.test.js. A thing: [tool, key, how many are there, how many are needed].
-import { ROOMS, ITEMS, OUT, FESTIVE } from '../data.js';
+import { ROOMS, ITEMS, OUT, WORKERS, FESTIVE } from '../data.js';
 import * as L from '../logic.js';
 import { noDoor, toolOf } from './go.js';
 // The yard by kinds, each fits on one page. A new thing without a kind goes to the games, the roads or the garden.
@@ -14,7 +14,11 @@ export function roomTabs(r) {
     ...(V ? { guest: V.needs.map(n => [toolOf(n.t), n.t, n.done ? 1 : 0, 1]) } : {}),
     items: all.filter(k => !wall(k)).sort((a, b) => own(b) - own(a)).map(k => ['item', k]), walls: all.filter(wall).sort((a, b) => (b === 'window') - (a === 'window')).map(k => ['hang', k]), ...(r?.type === 'canteen' ? { food: [] } : {}) };
 }
-export function tabOf(tabs, key, room) {
-  const has = t => t[1].some(q => q[1] === key), own = room ? tabs.findIndex(t => t[2] === room && has(t)) : -1;
-  return own >= 0 ? own : tabs.findIndex(has);
+// The kind on the lowest shelf where a key has its home.
+export const homeOf = k => ROOMS[k] ? k === 'stairs' ? 'build' : 'rooms' : WORKERS[k] ? 'people' : OUT[k] ? 'out' : ITEMS[k] ? ITEMS[k].place === 'wall' ? 'walls' : 'items' : /^g\d$/.test(k) ? 'kids' : null;
+// What has opened, was not looked at, and can be found behind this button just now: in a room only when such a room stands on storey f.
+export function newOn(home, f) {
+  const l = Object.keys(L.s.fresh).filter(k => homeOf(k) === home && !FESTIVE[k]); if (!l.length || home !== 'items' && home !== 'walls') return l;
+  const has = new Set([null, ...L.s.rooms.filter(r => r.f === f && r.type !== 'stairs')].flatMap(r => roomTabs(r)[home].map(t => t[1]))); return l.filter(k => has.has(k));
 }
+export const tabOf = (tabs, key) => tabs.findIndex(t => t[1].some(q => q[1] === key));

@@ -1,10 +1,10 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import fs from 'node:fs'; import * as L from '../src/logic.js'; import { TASKS, NAMES, ROOMS, ITEMS, OUT, SUBJ, ACT, FOOD, WORKERS, EVENTS, LIKES, BREAKS, SEASONS } from '../src/data.js'; import { seeded, when, furnish, autoPlan, giveDoor, giveWindows, makeRoom, staff, helper } from './helpers.js';
+import fs from 'node:fs'; import * as L from '../src/logic.js'; import { START, OPENINGS, OLD_TASKS, FESTIVE, NAMES, ROOMS, ITEMS, OUT, SUBJ, ACT, FOOD, WORKERS, EVENTS, LIKES, BREAKS, SEASONS } from '../src/data.js'; import { seeded, when, furnish, autoPlan, giveDoor, giveWindows, makeRoom, staff, helper } from './helpers.js';
 Math.random = seeded(7); // every run the same
 const ok = r => { assert.ok(r?.ok, r?.msg); return r; };
 const walk = (a, b) => { let c = a, n = 0; while (c !== b) { c = L.nextCell(c, b); assert.ok(c >= 0, 'no way'); assert.ok(++n < 400, 'loop'); } return n; };
 const walls = f => { for (let i = 0; i < 60 && !L.wallsDone(f); i++) { const e = L.missingWalls(f)[0]; ok(L.addWall(f, e.x + .5 + e.dx / 2, e.z + .5 + e.dz / 2)); } assert.ok(L.wallsDone(f)); };
-function school(opts) { L.load(L.newState(opts)); ok(L.addFloor(0, 8, 6, 20, 13)); walls(0); ok(L.addDoor(18.5, 19)); }
+function school(opts) { L.load(L.newState({ money: 20000, ...opts })); ok(L.addFloor(0, 8, 6, 20, 13)); walls(0); ok(L.addDoor(18.5, 19)); }
 const roomBy = p => L.s.rooms.find(r => r.id === ok(p).id);
 
 test('order: floor, walls, door, room', () => {
@@ -50,12 +50,16 @@ test('a teacher cannot be in two classes at once; days pay money', () => {
 /* ---------- a player who only uses what the game offers ---------- */
 const build = (...a) => { const { id } = ok(L.addRoom(...a)); return L.s.rooms.find(r => r.id === id); };
 const noCoins = r => /^Мало монет|^Оставь монеты/.test(r.msg);
+let came = {}; // { opening: the day it came }
+const look = () => { for (let o; (o = L.open());) { assert.ok(!(o.id in came)); came[o.id] = L.s.day; } };
+const evening = () => { L.endDay(); look(); };
 // Does it, waiting for coins day by day. false: not possible here, whatever the money.
 function buy(f) {
-  for (let d = 0; d < 60; d++) { const r = f(); if (r.ok) return r; if (!noCoins(r)) return false; if (!L.unlocked('day')) return false; L.endDay(); }
-  assert.fail('waited 60 days for coins at task ' + L.s.task);
+  for (let d = 0; d < 60; d++) { const r = f(); if (r.ok) return r; if (!noCoins(r)) return false; evening(); }
+  assert.fail('waited 60 days for coins, opened ' + L.s.opened);
 }
-const wallAll = f => { if (!f && !L.cells(0)) DO['Нарисуй пол школы'](); 
+const firstFloor = () => village ? buy(() => L.addFloor(0, 16, 8, 10, 8)) : buy(() => L.addFloor(0, 8, 6, 20, 13)), entrance = () => wallAll(0) && walled().some(b => doorIn(b));
+const wallAll = f => { if (!f && !L.cells(0)) firstFloor();
   const raise = b => { while (!L.wallsDone(f, b)) { const e = L.missingWalls(f, b)[0]; if (!buy(() => L.addWall(f, e.x + .5 + e.dx / 2, e.z + .5 + e.dz / 2))) return false; } return true; };
   // Every house, the cheapest first; one that is finished will do.
   const n = L.buildings().filter(b => L.cells(f, b)).sort((a, b) => L.missingWalls(f, a).length - L.missingWalls(f, b).length).map(b => b.n).map(raise); return n.includes(true); };
@@ -81,7 +85,7 @@ function grow() { // more floor: beside the school, else upstairs
   return false;
 }
 function room(t) {
-  if (!L.cells(0)) DO['Нарисуй пол школы'](); wallAll(0); if (!walled().some(b => b.doors.length)) DO['Поставь входную дверь'](); // undone after the reward
+  if (!L.cells(0)) firstFloor(); wallAll(0); if (!walled().some(b => b.doors.length)) entrance();
   const [a, b] = ROOMS[t].min, street = L.ci(0, 0, 31), way = (f, x, z, w, h) => { for (let i = 0; i < w; i++) for (const [p, q] of [[x + i, z - 1], [x + i, z + h]]) if (L.isFloor(f, p, q) && !L.roomAt(f, p, q) && !L.thingAt(f, p, q) && L.nextCell(street, L.ci(f, p, q)) >= 0) return true; return false; };
   for (let n = 0; n < 12; n++) {
     let doorless = false;
@@ -101,7 +105,7 @@ function room(t) {
   }
   return false;
 }
-const fill = r => { for (let i = 0; i < 40 && !(L.furnished(r) && L.linked(r)); i++) { giveDoor(r); furnish(r); if (!L.furnished(r) && L.unlocked('day')) L.endDay(); else if (!L.furnished(r) || !L.linked(r)) return false; } giveWindows(r); return L.furnished(r) && L.linked(r); };
+const fill = r => { for (let i = 0; i < 40 && !(L.furnished(r) && L.linked(r)); i++) { giveDoor(r); furnish(r); if (!L.furnished(r)) evening(); else if (!L.furnished(r) || !L.linked(r)) return false; } giveWindows(r); return L.furnished(r) && L.linked(r); };
 const have = t => { if (L.ready(t)) return true; const all = L.s.rooms.filter(q => q.type === t && !L.classOf(q)); for (const r of all) { if (fill(r)) return true; for (const i of L.itemsIn(r)) L.erase(i.f, i.x, i.z); if (fill(r)) return true; } const r = room(t); return !!r && fill(r); };
 function out(t) { for (let z = 0; z < 30; z++) for (let x = 43; x >= 0; x--) { const p = L.outPlan(t, x, z); if ((p.ok || noCoins(p)) && buy(() => L.addOut(t, x, z))) return true; } return false; }
 const plans = () => { while (L.s.teachers.length < L.s.classes.length + 3 && L.s.cands.length) L.hire(L.s.cands[0].id); for (const c of [...L.s.classes].sort((a, b) => b.grade - a.grade)) c.plan = Array(6).fill(null); for (const c of L.s.classes) autoPlan(c); };
@@ -114,15 +118,23 @@ function invite(g) {
   for (let i = 0; i < 12; i++) {
     const tabs = L.kidTabs().filter(t => g ? t.grade === g : t.grade > 0).filter(t => L.waiting(t.grade).length), wait = t => -L.waiting(t.grade).length;
     const t = tabs.find(t => t.cls && !g && L.places(L.s.classes.find(c => c.id === t.cls)).free) || tabs.filter(t => t.room).sort((a, b) => wait(a) - wait(b))[0]; if (t) { ok(L.acceptAll(t)); plans(); return true; }
-    if (!L.s.rooms.some(q => q.type === 'class' && !L.classOf(q) && fill(q))) { const r = room('class'); if (!r || !fill(r)) return false; } else if (L.unlocked('day')) L.endDay(); else return false;
+    if (!L.s.rooms.some(q => q.type === 'class' && !L.classOf(q) && fill(q))) { const r = room('class'); if (!r || !fill(r)) return false; } else evening();
   }
   return false;
 }
-const days = (n, done) => { for (let i = 0; i < n && !done(); i++) { plans(); L.endDay(); } return done(); };
-const isDone = () => L.progress().done;
-const until = f => { for (let i = 0; i < 12 && !isDone(); i++) if (!f()) return false; return isDone(); };
-// What the evening list of reasons tells a child to repair.
-const repair = () => { L.s.litter = []; if (!L.s.classes.length) open(1); if (L.unlocked('g2')) have('wc'); if (L.unlocked('canteen')) { L.outs(o => o.t === 'truck') || out('truck'); have('canteen') && have('dish'); if (!L.kitchen()) L.hireWorker('washer'); } return true; };
+// What a school needs of what is open, as the evening tells it.
+const repair = () => {
+  L.s.litter = []; if (L.unlocked('cleaner') && L.canHireWorker('cleaner')) L.hireWorker('cleaner'); if (L.unlocked('obin') && !L.outs(o => o.t === 'obin')) out('obin'); for (const b of L.broken()) L.fixed(b.id);
+  if (L.unlocked('wc')) have('wc'); if (L.unlocked('canteen')) { L.outs(o => o.t === 'truck') || out('truck'); have('canteen') && have('dish'); if (!L.kitchen()) L.hireWorker('washer'); }
+};
+const comfort = () => { L.s.food = L.s.money > 1000 ? 'pizza' : 'soup'; if (L.outs(o => OUT[o.t].play) < 4) out('swing'); for (let i = 0; i < 4; i++) out('flowers'); };
+// One day of a calm player: what the school needs, at most one new class, the plan, the day.
+function oneDay() {
+  look(); repair(); const o = L.nextOpening(); if (!L.s.classes.length || o && /класс|детей/.test(o.text)) invite(L.s.classes.length ? 0 : 1); else if (o && /звёзд/.test(o.text)) comfort(); look(); plans(); evening();
+}
+const begin = opts => { came = {}; L.load(L.newState(opts)); };
+// Until everything is open.
+function play(limit = 60) { while (L.nextOpening()) { oneDay(); legal(); assert.ok(L.s.day < limit, 'too slow: ' + JSON.stringify([L.s.day, L.s.money, L.nextOpening()])); } return came; }
 function upper(f) { // a storey of 21 cells or more, round the stairs; the storeys below must carry it
   if (!L.s.stairs && !room('stairs') || !wallAll(f - 1)) return false; L.openFloor(f); const { x, z } = L.s.stairs, x0 = Math.max(1, Math.min(x - 3, 34)), z0 = Math.max(1, Math.min(z - 1, 18));
   if (L.cells(f) < 21) for (let g = 0; g <= f; g++) {
@@ -135,38 +147,12 @@ function upper(f) { // a storey of 21 cells or more, round the stairs; the store
   for (let g = 1; g < f; g++) wallAll(g);
   return L.cells(f) > 20 && wallAll(f);
 }
-const DO = {
-  'Нарисуй пол школы': () => until(() => (village ? L.addFloor(0, 16, 8, 10, 8) : L.addFloor(0, 8, 6, 20, 13)).ok || grow()), 'Подними все стены': () => wallAll(0),
-  'Поставь входную дверь': () => wallAll(0) && walled().some(b => doorIn(b)),
-  'Построй первый класс': () => !!room('class'), 'Поставь дверь в класс': () => { const r = L.s.rooms.find(q => q.type === 'class') || room('class'); return giveDoor(r); }, 'Повесь 2 окна в классе': () => { for (const r of L.s.rooms) giveWindows(r); for (const f in L.s.floors) for (const e of L.perimeter(+f)) if (!isDone()) L.addWallThing('window', +f, e.x + .5 + e.dx * .35, e.z + .5 + e.dz * .35); return isDone(); },
-  'Укрась класс: 3 вещи': () => { if (!L.s.classes.length) open(1); const r = L.s.rooms.find(q => q.id === L.s.classes[0].room); for (const k in r.cells) for (const [dx, dz] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) if (!isDone()) { const [x, z] = k.split(',').map(Number); buy(() => L.addWallThing('poster', r.f, x + .5 + dx * .35, z + .5 + dz * .35)); } return isDone(); },
-  'Построй комнату учителей': () => have('staff'), 'Сделай кабинет и найми директора': () => have('rektor') && L.hireWorker('rektor').ok,
-  'Поставь доску, стол и 4 парты': () => have('class'), 'Найми двух учителей': () => { while (L.s.teachers.length < 2) L.hire(L.s.cands[0].id); return true; },
-  'Открой класс 1A': () => invite(1), 'Заполни план: 3 урока и игры': () => { if (!L.s.classes.length) open(1); plans(); return true; }, 'Начни первый день': () => { L.endDay(); return true; },
-  'Поставь 2 игры во дворе': () => until(() => out(L.s.out.some(o => o.t === 'swing') ? 'slide' : 'swing')), 'Построй остановку для автобуса': () => out('busstop'), 'Сделай туалет с раковиной': () => have('wc'),
-  'Открой ещё один класс': () => until(() => invite()), 'Построй парковку для грузовика': () => out('truck'),
-  'Нужны столовая, кухня и мойщик': () => have('canteen') && have('dish') && L.hireWorker('washer').ok, 'Вещь сломалась! Нужен мастер': () => { L.hireWorker('cleaner'); for (const b of L.broken()) L.fixed(b.id); return isDone(); }, 'Найми мастера и поставь мусорку': () => { L.hireWorker('cleaner'); return out('obin'); },
-  'Город просит: 5 звёзд за учёбу': () => repair() && days(15, isDone), 'Построй лестницу': () => village ? newHouse() : !!room('stairs'),
-  'Построй второй этаж': () => village ? until(newHouse) : (isDone() || upper(1)) && isDone(),
-  'Пусть будет 3 класса': () => until(() => invite()), 'Построй парковку для машин': () => out('cars'),
-  'Подними радость до 5 звёзд': () => { repair(); L.s.food = 'pizza'; while (L.outs(o => OUT[o.t].play) < 4) if (!out('sandbox')) return false; for (let i = 0; i < 10; i++) out('flowers'); return days(15, isDone); },
-  'Построй спортзал': () => have('gym'), 'Открой класс 5A': () => invite(5), 'Большая кухня и повар': () => have('kitchen') && L.hireWorker('cook').ok, 'Город просит: 2 чистых дня': () => { L.s.litter = []; return days(3, isDone); },
-  'Построй кабинет музыки': () => have('music'), 'Построй мастерскую': () => have('work'), 'Построй стадион': () => out('stadium'), 'Пусть учатся 50 детей': () => { for (let i = 0; i < 60 && !isDone(); i++) if (!invite()) return false; return isDone(); },
-  'Город просит: всем 4 звезды': () => repair() && days(20, isDone), 'Открой класс 9A': () => invite(9),
-  'Построй все 5 этажей': () => village ? until(newHouse) : [1, 2, 3, 4].every(upper),
-};
 // Takes down everything that may be taken down, top floor first. Every coin comes back.
 function clean() {
   for (const o of [...L.s.out]) L.erase(0, o.x, o.z); for (const k in L.s.paths) L.erase(0, ...k.split(',').map(Number));
   for (const i of [...L.s.items]) { const r = L.roomAt(i.f, i.x, i.z); if (!r || !L.classOf(r)) L.erase(i.f, i.x, i.z); }
   for (const r of [...L.s.rooms]) if (!L.classOf(r)) L.erase(r.f, ...Object.keys(r.cells)[0].split(',').map(Number));
   for (let n = 0; n < 5; n++) for (let f = 4; f >= 0; f--) for (const k of Object.keys(L.s.floors[f]?.cells || {})) { const [x, z] = k.split(',').map(Number); if (L.cells(f) > 60 && !L.roomAt(f, x, z) && L.erasePlan(f, x, z).gone?.length === 1) L.erase(f, x, z); }
-}
-let cleaned = 0;
-function solve() {
-  const t = L.task(); if (isDone()) return; const act = DO[TASKS[L.s.task].text]; assert.ok(act, 'test does not know: ' + t.text);
-  if (act() !== false && isDone()) return;
-  cleaned++; clean(); if (!isDone()) act(); assert.ok(isDone(), `stuck at ${L.s.task} "${t.text}" ${JSON.stringify(L.progress())}, coins ${L.s.money}`);
 }
 const legal = () => { assert.ok(Number.isInteger(L.s.money) && L.s.money >= 0, 'coins ' + L.s.money); const seen = new Set();
   for (const r of L.s.rooms) { const c = Object.keys(r.cells).map(k => k.split(',').map(Number)); assert.ok(c.length); for (const [x, z] of c) { assert.equal(L.roomAt(r.f, x, z), r); assert.ok(L.isFloor(r.f, x, z)); assert.ok(x >= r.x && z >= r.z && x < r.x + r.w && z < r.z + r.h); } }
@@ -175,22 +161,22 @@ const legal = () => { assert.ok(Number.isInteger(L.s.money) && L.s.money >= 0, '
   for (const c of L.s.classes) { assert.ok(L.s.rooms.some(r => r.id === c.room), 'class without a room'); assert.ok(c.kids.length <= L.CLASS_MAX); } assert.equal(new Set(L.s.classes.map(L.className)).size, L.s.classes.length, 'two classes of one name');
   const all = [...L.s.queue, ...L.s.classes.flatMap(c => c.kids)]; assert.equal(new Set(all.map(k => k.id)).size, all.length, 'a child in two places'); for (const k of all) assert.ok(k.id && k.name && k.look && LIKES.includes(k.like)); };
 
-for (const litter of ['none', 'grow']) test('the whole story, litter ' + litter, () => {
-  L.load(L.newState({ litter })); cleaned = 0; const log = [], day = {}, free = [];
-  while (L.task()) { const i = L.s.task; if (isDone()) free.push(i); solve(); L.claim(); legal(); log.push(`${i}: day ${L.s.day}, ${L.s.money}`); (day[L.s.day] ||= []).push(i); }
-  assert.equal(cleaned, 0); assert.equal(L.s.task, TASKS.length); assert.ok(L.s.day < 60, 'too slow: day ' + L.s.day);
-  if (litter === 'grow') console.log(log.join(' | '), 'done at once:', free.join());
+const everyKey = () => [...Object.keys({ ...ROOMS, ...ITEMS, ...OUT, ...WORKERS }).filter(k => !FESTIVE[k]), ...[2, 3, 4, 5, 6, 7, 8, 9].map(g => 'g' + g)];
+for (const money of [5000, 20000, 100000]) for (const litter of ['grow', 'none', 'lots']) test(`the whole game with ${money} coins, litter ${litter}`, () => {
+  begin({ money, litter }); play(); assert.deepEqual(Object.keys(came).sort(), OPENINGS.map(o => o.id).sort()); assert.deepEqual(everyKey().filter(k => !L.unlocked(k)), []); assert.equal(L.open(), null);
+  assert.ok(came.first === 1 && came.day === 2 && came.two < 4, 'a slow beginning'); assert.ok(came.winter < 17, 'a slow end: day ' + came.winter); console.log(money, litter, Object.entries(came).map(e => e.join(' ')).join(', '), '| coins', L.s.money);
 });
-for (const small of [true, false]) test('the whole story in ' + (small ? 'a village' : 'a tower'), () => {
-  const real = Math.random; village = small; try { for (const seed of [1, 2, 3]) { Math.random = seeded(seed); cleaned = 0; L.load(L.newState({ litter: 'grow' })); while (L.task()) { solve(); L.claim(); legal(); parts(); }
-    console.log(small ? 'village:' : 'tower:', L.buildings().map(b => b.cells.length + 'x' + b.height).join(' '), 'day', L.s.day, 'taken down', cleaned); assert.equal(L.s.stairs === null, small); assert.ok(small ? L.buildings().length > 4 && L.s.floors.length === 1 : L.buildings().length === 1 && L.s.floors.length === 5); } } finally { Math.random = real; village = false; }
+test('a village and a tower can be the whole game too', () => {
+  const real = Math.random; try { for (const small of [true, false]) for (const seed of [1, 2, 3]) {
+    Math.random = seeded(seed); village = small; begin(); play(); if (!small) { L.s.money = 1e6; assert.ok([1, 2, 3, 4].every(upper)); } parts(); legal(); console.log(small ? 'village:' : 'tower:', L.buildings().map(b => b.cells.length + 'x' + b.height).join(' '), 'all open on day', came.winter);
+    assert.equal(L.s.stairs === null, small); assert.ok(small ? L.buildings().length > 4 && L.s.floors.length === 1 : L.buildings().length === 1 && L.s.floors.length === 5);
+  } } finally { Math.random = real; village = false; }
 });
 test('clumsy play: silly things at every step, and still a way on', () => {
   const real = Math.random; let helped = 0;
   try { for (let seed = 1; seed <= 10; seed++) {
-    const rnd = Math.random = seeded(seed), R = n => Math.floor(rnd() * n); L.load(L.newState({ litter: ['none', 'grow', 'lots'][seed % 3] }));
-    while (L.task()) {
-      cleaned = 0;
+    const rnd = Math.random = seeded(seed), R = n => Math.floor(rnd() * n); begin({ litter: ['none', 'grow', 'lots'][seed % 3], breaks: seed % 4 > 0 });
+    while (L.nextOpening()) {
       for (let n = R(25); n > 0; n--) { // only things that are unlocked, like in the interface
         const f = R(L.s.floors.length), x = R(44), z = R(30), can = o => Object.keys(o).filter(L.unlocked), one = a => a[R(a.length)], k = R(14), c = L.s.classes[R(L.s.classes.length || 1)];
         if (k < 1) L.addFloor(f, x, z, 1 + R(14), 1 + R(10));
@@ -205,19 +191,19 @@ test('clumsy play: silly things at every step, and still a way on', () => {
         else { if (L.rollEvent(rnd)) L.answerEvent(R(2)); if (c && rnd() < .2) L.closeClass(c); else if (rnd() < .5) { const t = one(L.kidTabs()), q = one(L.s.queue); if (t && q) rnd() < .5 ? L.acceptAll(t) : L.accept(q.id, t); } else if (c?.kids.length) L.sendBack(one(c.kids).id); if (rnd() < .3 && L.s.rooms.length) L.resizeRoom(one(L.s.rooms).id, { n: R(5) - 2, e: R(5) - 2, s: R(5) - 2, w: R(5) - 2 }); }
         legal();
       }
-      solve(); L.claim(); legal(); helped += cleaned;
+      const { id } = L.nextOpening(); for (let d = 0; L.nextOpening()?.id === id; d++) { assert.ok(d < 40, 'stuck at ' + JSON.stringify(L.nextOpening()) + ', coins ' + L.s.money); if (d === 15) { clean(); helped++; } oneDay(); legal(); }
     }
   } } finally { Math.random = real; }
   console.log('clumsy: 10 stories done, had to take things down', helped, 'times');
 });
 test('all coins gone on trees, no teachers, no lunch: the days still pay', () => {
-  L.load(L.newState()); while (L.s.task < 10) { solve(); L.claim(); }
+  begin(); oneDay();
   for (const t of [...L.s.teachers]) L.fire(t.id); for (let x = 0; x < 44; x++) for (let z = 0; z < 30; z++) L.addOut('tree', x, z);
-  L.s.money = 0; for (let d = 0; d < 5; d++) L.endDay(); assert.ok(L.s.money >= 1000); solve();
+  L.s.money = 0; for (let d = 0; d < 5; d++) L.endDay(); assert.ok(L.s.money >= 1000); for (const o of [...L.s.out]) if (o.t === 'tree') L.erase(0, o.x, o.z); play();
 });
 test('before the first class the coins for it cannot be wasted', () => {
-  L.load(L.newState()); let msg = ''; for (let i = 0; i < 9 && !msg; i++) msg = L.addFloor(0, 1 + i * 4, 1, 4, 25).msg || ''; assert.match(msg, /^Оставь монеты/);
-  while (L.s.task < 9) { solve(); L.claim(); }
+  begin(); let msg = ''; for (let i = 0; i < 9 && !msg; i++) msg = L.addFloor(0, 1 + i * 4, 1, 4, 25).msg || ''; assert.match(msg, /^Оставь монеты/);
+  invite(1); look(); assert.ok(came.first); assert.equal(L.s.day, 1);
 });
 test('surprises: rare, always a free answer, survive saving', () => {
   school({ all: true }); assert.equal(L.rollEvent(() => 0), null); have('class'); open(1); L.s.day = 21; L.load(copyOf(L.s)); // winter, after the guests: snow may fall
@@ -250,12 +236,8 @@ test('hiring: three at the start, no shuffle, new ones in the morning, at most f
   for (let n = 0; n < 50; n++) { L.load(L.newState()); assert.equal(new Set(L.s.cands.map(t => t.subj)).size, 3); }
   const c = L.s.cands.map(t => t.id); L.hire(c[1]); assert.deepEqual(L.s.cands.map(t => t.id), [c[0], c[2]]); L.hire(c[0]); L.hire(c[2]); assert.equal(L.s.cands.length, 0); assert.ok(!L.hire(c[0]).ok);
   for (let i = 0; i < 9; i++) { const was = L.s.cands.map(t => t.id); L.endDay(); const now = L.s.cands.map(t => t.id), fresh = now.filter(i => !was.includes(i)).length; assert.ok(now.length <= 4 && fresh >= 1 && fresh <= 2); }
-  L.load(L.newState()); L.s.task = TASKS.findIndex(t => t.staff); for (const t of [...L.s.cands]) { L.hire(t.id); L.fire(t.id); } assert.ok(L.s.cands.length + L.s.teachers.length >= 2, 'the task can still be done');
+  L.load(L.newState()); for (const t of [...L.s.cands]) { L.hire(t.id); L.fire(t.id); } L.endDay(); assert.ok(L.s.cands.length, 'somebody new in the morning');
   assert.equal(L.hireWorker('rektor').msg, 'Сначала кабинет'); assert.equal(L.s.workers.length, 0);
-});
-test('undo stops at a reward; the feast comes once', () => {
-  L.load(L.newState()); L.addFloor(0, 8, 6, 20, 13); assert.ok(L.canUndo()); assert.ok(L.claim()); assert.ok(!L.canUndo()); assert.equal(L.undoMsg(), 'Дальше нельзя'); assert.equal(L.undo(), false); assert.ok(L.cells(0) > 0, 'what was rewarded stays');
-  assert.equal(L.finale(), false); L.s.task = TASKS.length; assert.equal(L.finale(), true); assert.equal(L.finale(), false);
 });
 test('rooms of any shape: grow, shrink, stand side by side', () => {
   school({ all: true }); const r = roomBy(L.addRoom('class', 0, 9, 7, 4, 4)); assert.equal(r.door, null); assert.ok(!L.linked(r)); assert.equal(L.openClass(r, 1), null);
@@ -338,7 +320,7 @@ test('the evening: what is new, and a true way to the next star', () => {
 test('an old save keeps its fountain', () => { const v = JSON.parse(fs.readFileSync(new URL('./v1-save.json', import.meta.url), 'utf8')); v.out = v.out.filter(o => o.t !== 'fountain' && !(o.x < 4 && o.z >= 13 && o.z < 18)); v.out.push({ id: v.id++, t: 'fountain', x: 0, z: 14 }); L.load(v); const o = L.s.out.find(o => o.t === 'fountain'); assert.deepEqual([L.dims('fountain'), OUT.fountain.solid, OUT.fountain.cost], [[3, 3], 1, 400]); assert.equal(L.thingAt(0, 1, 15), o); assert.equal(-L.erasePlan(0, 1, 15).cost, 400); legal(); });
 test('an old save keeps looking and working as it did', () => {
   L.load(JSON.parse(fs.readFileSync(new URL('./v1-save.json', import.meta.url), 'utf8'))); assert.equal(L.s.v, 2); legal(); for (const r of L.s.rooms) assert.ok(L.linked(r) && L.furnished(r), r.type); assert.ok(L.s.wall.some(w => w.t === 'window'));
-  assert.equal(L.task().text, 'Подними радость до 5 звёзд'); assert.equal(L.s.classes.length, 3); const m = L.s.money; L.endDay(); assert.ok(L.s.money > m); L.load(JSON.parse(JSON.stringify(L.s))); solve(); while (L.claim() && L.task()) solve(); assert.equal(L.s.task, TASKS.length);
+  assert.equal(L.s.classes.length, 3); const m = L.s.money; L.endDay(); assert.ok(L.s.money > m); L.load(JSON.parse(JSON.stringify(L.s))); came = {}; play(); assert.ok(came.winter && !came.wc && !came.first);
 });
 test('refusals say where; the finger finds good places', () => {
   school({ all: true }); const r = build('class', 0, 8, 6, 5, 6);
@@ -352,21 +334,16 @@ test('refusals say where; the finger finds good places', () => {
 test('stars are whole, 1 to 5', () => { school({ all: true }); have('class'); open(1); const c = L.s.classes[0]; for (const v of [0, 33.3, 71, 100]) { c.smart = c.happy = v; for (const n of [L.stars(c), L.avgStars(), L.happyStars(c), L.avgHappyStars()]) assert.ok([1, 2, 3, 4, 5].includes(n)); } });
 test('texts are short', () => {
   const words = t => t.split(/[\s]+/).filter(w => /[\wа-яё]/i.test(w)).length, max = (t, n) => assert.ok(words(t) <= n, `${words(t)} words: ${t}`);
-  TASKS.forEach(t => { max(t.text, 6); max(t.show || '', 6); assert.ok(t.done, t.text); max(t.done, 4); }); for (const o of [ROOMS, ITEMS, OUT, SUBJ, ACT, FOOD, WORKERS]) for (const k in o) { max(o[k].name, 2); if (o[k].about) max(o[k].about, 8); }
+  OPENINGS.forEach(o => max(o.text, 4)); for (const o of [ROOMS, ITEMS, OUT, SUBJ, ACT, FOOD, WORKERS]) for (const k in o) { max(o[k].name, 2); if (o[k].about) max(o[k].about, 8); }
   EVENTS.forEach(e => { max(e.text, 5); e.choices.forEach(c => { max(c.text, 2); max(c.after, 5); }); });
   const src = fs.readFileSync(new URL('../src/logic.js', import.meta.url), 'utf8'); for (const [, t] of src.matchAll(/['`]([^'`\n]*[а-яё][^'`\n]*)['`]/gi)) max(t, 5);
 });
 
-test('a save remembers its task by an older text', () => {
-  for (const [t, was] of TASKS.flatMap(t => [].concat(t.was || []).map(w => [t, w]))) { L.load(L.newState()); const s = JSON.parse(JSON.stringify(L.s)); s.task = 3; s.at = was; L.load(s); assert.equal(L.task().text, t.text); assert.equal(L.s.at, t.text); }
-});
-
-test('the plan task is done only when the morning has nothing to say about the plan', () => {
-  const T = TASKS.find(t => t.was === 'План: 3 урока и игры'); L.load(L.newState({ all: true })); L.s.money = 1e5; L.addFloor(0, 8, 6, 20, 13); wallAll(0); L.addDoor(18.5, 19); open(1); staff(4); const c = L.s.classes[0], [a, b] = L.s.teachers, le = t => ({ k: 'lesson', t: t.id }), done = () => { const [x, y] = T.check(L.s, L); return x >= y; };
-  c.plan = [{ k: 'lunch' }, le(a), { k: 'play' }, le(b), le(b), null]; assert.ok(!done()); assert.ok(!L.planReady(c).ok);
-  c.plan = Array(6).fill({ k: 'play' }); assert.ok(!done()); assert.ok(!L.planReady(c).ok);
-  for (const last of [{ k: 'free' }, { k: 'play' }, le(a)]) { c.plan = [{ k: 'lunch' }, le(a), { k: 'play' }, le(b), le(b), last]; assert.ok(done()); assert.ok(L.planReady(c).ok); }
-  L.load({ ...JSON.parse(JSON.stringify(L.s)), task: 0, at: 'План: 3 урока и игры' }); assert.equal(L.task(), T);
+test('a good plan: three lessons, games, no empty place', () => {
+  L.load(L.newState({ all: true })); L.s.money = 1e5; L.addFloor(0, 8, 6, 20, 13); wallAll(0); L.addDoor(18.5, 19); open(1); staff(4); const c = L.s.classes[0], [a, b] = L.s.teachers, le = t => ({ k: 'lesson', t: t.id });
+  c.plan = [{ k: 'lunch' }, le(a), { k: 'play' }, le(b), le(b), null]; assert.ok(!L.planReady(c).ok);
+  c.plan = Array(6).fill({ k: 'play' }); assert.ok(!L.planReady(c).ok);
+  for (const last of [{ k: 'free' }, { k: 'play' }, le(a)]) { c.plan = [{ k: 'lunch' }, le(a), { k: 'play' }, le(b), le(b), last]; assert.ok(L.planReady(c).ok); }
 });
 test('the eraser asks before a room with things or a class goes, never for an empty one', () => {
   L.load(L.newState({ all: true })); L.s.money = 1e5; L.addFloor(0, 8, 6, 20, 13); wallAll(0); L.addDoor(18.5, 19); L.addRoom('staff', 0, 9, 7, 3, 3); const p = () => L.erasePlan(0, 11, 9);
@@ -406,16 +383,15 @@ test('förskoleklass: counts like any class for money, food and evening', () => 
   const [f, r] = two(); staff(6); const one = L.openClass(r, 1); autoPlan(one); const paid = e => e.state - e.help, before = paid(L.endDay()); const a = L.openClass(f, 0); autoPlan(a); let e = L.endDay(); assert.equal(paid(e), before + 280); assert.equal(e.rows.length, 2); assert.ok(e.rows.some(q => q.c === a));
   a.plan = Array(6).fill(null); a.plan[3] = { k: 'lunch' }; assert.equal(L.seats().need >= 8, true); assert.ok(L.advice().some(q => /FA$/.test(q.text))); const seen = new Set(); for (let i = 0; i < 30; i++) { const q = L.nextStep(); if (!q) break; seen.add(q.of); assert.ok(!/undefined|0A/.test(q.text)); L.endDay(); } assert.ok(seen.has(a.id));
 });
-test('förskoleklass: comes with the first day, 1A comes first, the evening tells once', () => {
-  L.load(L.newState()); assert.ok(!L.unlocked('fklass')); const i = TASKS.findIndex(t => t.text === 'Начни первый день'); assert.equal(i, 10); assert.equal(TASKS.length, 39); assert.ok(TASKS[i].unlock.includes('fklass'));
-  const [f] = two(), a = L.openClass(f, 0), done = text => { L.s.task = TASKS.findIndex(t => t.text === text); return L.progress().done; }; assert.ok(!done('Открой класс 1A'), 'FA is not 1A'); L.erase(0, 15, 6); for (const r of L.s.rooms.filter(q => q.type === 'class')) L.s.rooms.splice(L.s.rooms.indexOf(r), 1); L.rebuild(); assert.ok(!done('Построй первый класс') && !done('Поставь дверь в класс') && !done('Поставь доску, стол и 4 парты') && !done('Открой класс 5A')); assert.ok(a);
+test('förskoleklass: opens with time, the evening tells once', () => {
+  L.load(L.newState()); assert.ok(!L.unlocked('fklass') && !L.unlocked('ring')); for (let i = 0; i < 9; i++) assert.equal(L.endDay().hint, null);
   Math.random = seeded(5); school({ all: true }); staff(3); autoPlan(L.openClass(makeRoom('class', 0, 9, 7, 5, 5), 1)); const h = Array.from({ length: 8 }, () => L.endDay().hint).filter(Boolean); assert.equal(h.length, 1); assert.deepEqual(h[0].point, ['rooms', 'fklass']);
 });
 test('saves of every version open unchanged and have the förskoleklass', () => {
   const all = { 1: JSON.parse(fs.readFileSync(new URL('./v1-save.json', import.meta.url), 'utf8')), ...JSON.parse(fs.readFileSync(new URL('./old-saves.json', import.meta.url), 'utf8')) }; assert.deepEqual(Object.keys(all), ['1', '2', '3', '4', '5']);
   for (const v in all) {
-    const a = all[v], b = JSON.parse(JSON.stringify(a)), pos = l => l.map(({ id, t, x, z }) => [id, t, x, z]); L.load(b); legal(); assert.ok(L.unlocked('fklass'), v); assert.deepEqual([L.s.money, L.s.day], [a.money, a.day]); assert.deepEqual(pos(L.s.items), pos(a.items)); assert.deepEqual(pos(L.s.out), pos(a.out)); assert.deepEqual(L.s.classes.map(c => ({ ...c, kids: c.kids.map(({ name, look }) => ({ name, look })) })), [...a.classes].sort((p, q) => L.className(p) < L.className(q) ? -1 : 1)); assert.deepEqual(L.s.floors, a.floors); assert.deepEqual(L.s.rooms.map(r => [r.id, r.type]), a.rooms.map(r => [r.id, r.type]));
-    if (a.v === 2) assert.deepEqual([L.s.wall, L.s.rooms.map(r => r.cells)], [a.wall, a.rooms.map(r => r.cells)]); if (a.at) assert.ok([TASKS[L.s.task].text, TASKS[L.s.task].was].flat().includes(a.at)); for (const c of L.s.classes) { assert.match(L.className(c), /^[1-9][A-D]$/); L.mood(c); } L.s.money += 9000; const task = L.s.task; const r = room('fklass'); assert.ok(r && fill(r), 'room for it in save ' + v); assert.equal(L.className(L.openClass(r, 0)), 'FA'); assert.equal(L.s.task, task); L.endDay(); legal();
+    const a = all[v], b = JSON.parse(JSON.stringify(a)), pos = l => l.map(({ id, t, x, z }) => [id, t, x, z]); L.load(b); legal(); for (const k in a.un) assert.ok(L.unlocked(k) || k === 'kids', v + k); for (const k of ['dog', 'robot', 'clock']) assert.ok(L.unlocked(k)); assert.deepEqual(L.s.fresh, {}); for (const k of ['task', 'at', 'feast', 'clean']) assert.ok(!(k in L.s)); assert.equal(L.open()?.id, 'joy'); assert.ok(L.unlocked('fklass') && L.s.fresh.ring); assert.deepEqual([L.s.money, L.s.day], [a.money, a.day]); assert.deepEqual(pos(L.s.items), pos(a.items)); assert.deepEqual(pos(L.s.out), pos(a.out)); assert.deepEqual(L.s.classes.map(c => ({ ...c, kids: c.kids.map(({ name, look }) => ({ name, look })) })), [...a.classes].sort((p, q) => L.className(p) < L.className(q) ? -1 : 1)); assert.deepEqual(L.s.floors, a.floors); assert.deepEqual(L.s.rooms.map(r => [r.id, r.type]), a.rooms.map(r => [r.id, r.type]));
+    if (a.v === 2) assert.deepEqual([L.s.wall, L.s.rooms.map(r => r.cells)], [a.wall, a.rooms.map(r => r.cells)]); for (const c of L.s.classes) { assert.match(L.className(c), /^[1-9][A-D]$/); L.mood(c); } L.s.money += 9000; const r = room('fklass'); assert.ok(r && fill(r), 'room for it in save ' + v); assert.equal(L.className(L.openClass(r, 0)), 'FA'); L.endDay(); legal();
   }
 });
 
@@ -426,7 +402,7 @@ const cls = id => L.s.classes.find(c => c.id === id);
 test('the queue at the start: eight first-graders, or every grade', () => {
   L.load(L.newState()); assert.deepEqual([L.waiting(1).length, L.waiting().length], [8, 8]); assert.equal(new Set(L.s.queue.map(k => k.name)).size, 8); assert.deepEqual(L.kidTabs(), [{ grade: 1, letter: 'A' }]);
   L.load(JSON.parse(JSON.stringify(L.s))); assert.equal(L.waiting().length, 8, 'only once'); L.load(L.newState({ all: true })); for (let g = 0; g <= 9; g++) assert.equal(L.waiting(g).length, g === 1 ? 8 : 4, 'grade ' + g); assert.equal(L.kidTabs()[0].grade, 0, 'FA first');
-  L.load(L.newState()); L.s.task = TASKS.findIndex(t => t.unlock.includes('fklass')) - 1; L.s.classes = []; const T = L.task(), real = T.check; T.check = () => [1, 1]; try { L.claim(); } finally { T.check = real; } assert.equal(L.waiting(0).length, 6, 'brothers and sisters'); assert.equal(L.waiting(1).length, 8);
+  L.load(L.newState()); L.s.opened = OPENINGS.slice(0, 4).map(o => o.id); L.s.classes = [{ id: 1, grade: 1, letter: 'A', room: 0, happy: 99, smart: 50, kids: [], plan: [] }]; assert.equal(L.open().id, 'joy'); assert.equal(L.waiting(0).length, 6, 'brothers and sisters'); assert.equal(L.waiting(1).length, 8);
 });
 test('a class opens with its first child and grows only through accept', () => {
   const [a, b] = empty(), q = L.waiting(1), t = tab(1)[0]; assert.deepEqual(t, { room: a.id, grade: 1, letter: 'A' }); const r = ok(L.accept(q[2].id, t)); assert.ok(r.opened); const c = cls(r.cls); assert.deepEqual([L.className(c), c.room, c.kids[0].name, L.waiting(1).length], ['1A', a.id, q[2].name, 7]);
@@ -457,21 +433,21 @@ test('the queue grows by the stars, never above eight, and nobody leaves before 
   for (let d = 0; d < 25; d++) { plans(); const before = L.waiting().length, e = L.endDay(); assert.equal(e.joined.length <= L.avgHappyStars(), true); assert.equal(L.waiting().length, before + e.joined.length - e.left.length); for (const k of e.joined) { since.set(k.id, L.s.day); assert.ok(L.s.queue.some(q => q.id === k.id)); } for (const k of e.left) { gone++; assert.ok(L.s.day - since.get(k.id) >= 4); } if (d < 5) assert.equal(e.joined.length, L.avgHappyStars()); for (let g = 0; g <= 9; g++) assert.ok(L.waiting(g).length <= 8); legal(); }
   assert.ok(gone > 0, 'a full queue lets the oldest go'); const m = L.s.money; L.s.classes = []; assert.equal(L.endDay().left.length, 0, 'no school, nobody comes or goes'); assert.ok(L.s.money >= m);
 });
-test('twenty days: the queue never dries up, never overflows, every class task stays possible', () => {
-  for (const text of ['Открой класс 1A', 'Открой ещё один класс', 'Пусть будет 3 класса', 'Открой класс 5A', 'Пусть учатся 50 детей', 'Открой класс 9A']) for (let seed = 1; seed <= 3; seed++) {
-    Math.random = seeded(seed); L.load(L.newState({ all: seed === 3 })); const i = TASKS.findIndex(t => t.text === text); for (const t of TASKS.slice(0, i + 1)) for (const k of t.unlock) L.s.un[k] = 1; L.s.task = i; L.s.at = text; L.s.money = 1e6; L.s.queue = []; L.load(JSON.parse(JSON.stringify(L.s))); // the worst: nobody waits
-    const want = TASKS[i].kids; ok(L.addFloor(0, 2, 2, 40, 14)); walls(0); ok(L.addDoor(20.5, 16)); const rooms = [0, 1, 2, 3, 4, 5, 6, 7].map(n => makeRoom('class', 0, 2 + n % 6 * 6, n < 6 ? 2 : 10, 5, 6)); staff(5);
+test('twenty days: the queue never dries up, never overflows, one more class is always possible', () => {
+  for (const grades of [1, 3, 5, 9]) for (let seed = 1; seed <= 3; seed++) {
+    Math.random = seeded(seed); L.load(L.newState({ all: seed === 3, money: 1e6 })); for (let g = 2; g <= grades; g++) L.s.un['g' + g] = 1; L.s.queue = []; L.load(JSON.parse(JSON.stringify(L.s))); // the worst: nobody waits
+    ok(L.addFloor(0, 2, 2, 40, 14)); walls(0); ok(L.addDoor(20.5, 16)); for (let n = 0; n < 8; n++) makeRoom('class', 0, 2 + n % 6 * 6, n < 6 ? 2 : 10, 5, 6); staff(5);
     for (let d = 0; d < 20; d++) {
-      const max = g => L.waiting(g).length; if (want === 'any') assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9].some(g => max(g) >= 4) || L.progress().done, text); else assert.ok(max(want) >= 4 || L.progress().done, text);
+      const max = g => L.waiting(g).length; assert.ok(!L.grades().some(L.nextLetter) || L.grades().some(g => max(g) >= 4), 'too few');
       const t = L.kidTabs().find(t => t.cls ? L.waiting(t.grade).length && L.places(cls(t.cls)).free : t.room); if (t && d > 2) ok(L.acceptAll(t)); plans(); L.endDay(); assert.ok(L.waiting().length >= 1 || !L.grades().some(L.nextLetter), 'dried up'); for (let g = 0; g <= 9; g++) assert.ok(max(g) <= 8, 'too many'); legal();
     }
-    if (want === 5 || want === 9) { if (!L.progress().done) { L.closeClass(L.s.classes[0]); ok(L.acceptAll(tab(want, 'room')[0])); } } assert.ok(L.progress().done, text); assert.ok(rooms.length);
+    assert.ok(L.s.classes.length >= Math.min(8, grades * 4) - 1, 'classes ' + L.s.classes.length);
   }
   Math.random = seeded(7);
 });
 test('four full classes: nobody comes for that grade', () => {
   empty(0); for (let i = 0; i < 4; i++) L.openClass(makeRoom('class', 0, 8 + i * 5, 6, 5, 6), 1); assert.equal(L.kids(), 32); assert.equal(L.waiting(1).length, 0); assert.equal(tab(1).length, 4); for (let i = 0; i < 9; i++) assert.ok(L.endDay().joined.every(k => k.grade !== 1)); assert.equal(L.waiting(1).length, 0);
-  const s = JSON.parse(JSON.stringify(L.s)); delete s.queue; L.load(s); assert.deepEqual([0, 1, 2, 9].map(g => L.waiting(g).length), [2, 0, 2, 2]);
+  const s = JSON.parse(JSON.stringify(L.s)); delete s.queue; L.load(s); assert.deepEqual([0, 1, 2, 9].map(g => L.waiting(g).length), [2, 0, 4, 2]);
 });
 test('an old save gets its queue once, and every child a thing it likes', () => {
   const all = { 1: JSON.parse(fs.readFileSync(new URL('./v1-save.json', import.meta.url), 'utf8')), ...JSON.parse(fs.readFileSync(new URL('./old-saves.json', import.meta.url), 'utf8')) }, copy = o => JSON.parse(JSON.stringify(o));
@@ -498,13 +474,7 @@ test('the sides of a room can be pulled, the door goes along', () => {
   assert.equal(L.sidesPlan(id, { n: 3 }).msg, 'Тут стена. Подвинь'); assert.equal(L.sidesPlan(id, { e: -4 }).msg, 'Нужно место 4 на 4'); assert.equal(L.sidesPlan(id, { n: -9 }).ok, false); assert.equal(L.sidesPlan(id, { n: -1 }).msg, 'Сначала убери вещи'); ok(L.addRoom('wc', 0, 19, 8, 3, 3)); assert.equal(L.sidesPlan(id, { e: 2 }).msg, 'Место занято'); L.s.money = 10; p = L.sidesPlan(id, { s: 1 }); assert.deepEqual([p.ok, p.poor, p.cost], [false, 38, 48]); L.s.money = 1000; assert.ok(L.resizeRoom(id, {}).ok);
   const two = L.addRoom('staff', 0, 22, 12, 5, 3).id; ok(L.addRoom('staff', 0, 22, 15, 2, 2)); p = L.sidesPlan(two, { s: 1 }); assert.deepEqual([p.ok, p.list.length], [true, 2], 'an L: the outermost row only'); assert.equal(L.sidesPlan(two, { s: -1, n: -1 }).gone.length, 7); ok(L.addWallThing('poster', 0, 24.5, 12.1)); const g = L.s.money; p = L.sidesPlan(two, { n: 1 }); ok(L.resizeRoom(two, { n: 1 })); assert.equal(L.s.money, g - p.cost, 'the price is exact'); legal();
 });
-test('the task wants the windows in a class', () => {
-  school({ all: true }); const r = makeRoom('class', 0, 8, 6, 5, 6, 0), t = TASKS.find(t => t.was === 'Повесь 2 окна'), n = () => t.check(L.s, L)[0]; ok(L.addWallThing('window', 0, 25.5, 6.2)); ok(L.addWallThing('window', 0, 27.5, 6.2).ok ? { ok: 1 } : L.addWallThing('window', 0, 23.5, 6.2)); assert.equal(n(), 0); for (let i = 1; i <= 2; i++) { const p = L.spot('hang', 'window', 0); ok(L.addWallThing('window', 0, p.x, p.z)); assert.equal(n(), i); } assert.equal(L.have(r, 'window'), 2);
-  school({ all: true }); makeRoom('class', 0, 14, 10, 5, 5, 0); for (const x of [10.5, 12.5]) ok(L.addWallThing('window', 0, x, 6.2)); assert.equal(n(), 2, 'a class in the middle has no outer wall');
-});
-
-/* ---------- after the playtest ---------- */
-test('one truth about the plan: task, board and morning', () => {
+test('one truth about the plan: board and morning', () => {
   const [f, r] = two(), T = teach('math', 'read', 'art', 'nature'), a = L.openClass(r, 1), fa = L.openClass(f, 0), play = { k: 'play' }, free = { k: 'free' }, say = (c, plan) => { c.plan = plan; const p = L.planReady(c); assert.equal(p.ok, p.a === p.b); assert.equal(p.ok, !p.msg); return p.msg; };
   fa.plan = [T(0), play, T(1), { k: 'lunch' }, play, free]; assert.ok(L.planReady(fa).ok, 'two lessons are enough for the smallest');
   assert.equal(say(a, Array(6).fill(play)), 'Нужно 3 урока'); let w = L.dayCheck(); assert.equal(w.cls, a.id); assert.equal(say(a, [T(3), play, play, play, play, play]), 'Нужно ещё 2 урока'); assert.equal(say(a, [T(3), T(2), play, play, play, play]), 'Нужен ещё 1 урок'); assert.equal(say(a, [T(3), T(2), T(3), free, free, free]), 'Добавь игры'); w = L.dayCheck(); assert.deepEqual([w.text, w.point[0], w.cls], ['Добавь игры: 1A', 'plan', a.id]); assert.equal(say(a, [T(3), T(2), T(3), play, null, free]), 'Заполни пустые места'); assert.equal(say(a, [T(3), T(2), T(3), play, free, free]), ''); assert.equal(L.dayCheck(), null);
@@ -568,30 +538,10 @@ function follow(h) {
   else return null;
   return true;
 }
-test('five stars for learning: the hint says what to do, and it is true', () => {
-  const need = [], kinds = new Set(); let kept = 0; for (let seed = 1; seed <= 40; seed++) {
-    Math.random = seeded(seed); school({ all: true, litter: 'none' }); staff(2 + seed % 4); makeRoom('canteen', 0, 21, 7, 5, 5); makeRoom('dish', 0, 9, 13, 4, 5); ok(L.addOut('truck', 30, 26)); helper('washer'); const first = L.openClass(makeRoom('class', 0, 9, 7, 5, 5), 1), id = first.id, c = () => cls(id); if (seed % 3) autoPlan(first); if (seed % 2) L.openClass(makeRoom('class', 0, 15, 7, 5, 5), 1); first.smart = 63 + seed % 20; first.happy = 50 + seed % 45;
-    let days = 0; for (; L.stars(c()) < 5 && days < 9; days++) {
-      for (let i = 0; i < 6; i++) {
-        const v = L.version, was = JSON.stringify(L.s), h = L.smartHint(c()); assert.equal(JSON.stringify(L.s), was); assert.equal(L.version, v); assert.ok(h.msg && h.msg.split(' ').length <= 5, h.msg); assert.deepEqual([h.of, h.star, h.kind], [id, 5, 'smart']); assert.ok(h.soon || h.point, h.msg); kinds.add(h.msg.split(':')[0]);
-        const did = follow(h); assert.notEqual(did, null, 'cannot follow: ' + h.msg);
-        if (h.days < 9 && (h.soon || h.slot >= 0 || h.point[1] === 'window')) { const now = JSON.stringify(L.s); let gift = false; for (let k = 1; k <= h.days && !(gift && L.stars(c()) === 5); k++) { assert.ok(L.stars(c()) < 5, 'sooner than said'); if (L.endDay().visits.length) gift = true; } assert.equal(L.stars(c()), 5, h.msg + ' was no true promise'); kept++; L.load(JSON.parse(now)); }
-        if (!did) break;
-      }
-      L.endDay();
-    }
-    assert.equal(L.stars(c()), 5, 'no fifth star, seed ' + seed); assert.equal(L.smartHint(c()), null); need.push(days);
-  }
-  assert.ok(kept > 40);
-  console.log('days to five stars:', need.join(' '), '|', [...kinds].join(', ')); assert.ok(need.filter(d => d <= 2).length >= need.length * .8, need.join()); assert.ok(Math.max(...need) <= 4);
-});
-test('the task of five stars needs one class, and points at what helps', () => {
-  const [a, b] = empty(2); staff(4); const i = TASKS.findIndex(t => /5 звёзд за учёбу/.test(t.text)); L.s.task = i; const c = L.openClass(a, 1), d = L.openClass(b, 1); autoPlan(c); c.smart = 95; d.smart = 30; assert.ok(L.progress().done); c.smart = 60; assert.ok(!L.progress().done); assert.equal(L.progress().a, 3); assert.equal(L.smartHint().of, c.id); assert.ok(TASKS[i].point(L.s, L).length); L.s.classes = []; assert.equal(L.smartHint(), null); assert.deepEqual(TASKS[i].point(L.s, L), ['plan']);
-});
 test('a full plan: the advice names the place to change', () => {
   school({ all: true }); const c = L.openClass(makeRoom('class', 0, 9, 7, 5, 5), 1), T = teach('math', 'read', 'art', 'nature'); c.happy = 80; c.smart = 65;
-  c.plan = [T(0), T(1), { k: 'play' }, T(1), { k: 'lunch' }, { k: 'free' }]; let h = L.smartHint(c); assert.equal(h.slot, 5); assert.match(h.text, /^Поменяй место 6: (Рисование|Природа)$/); const was = JSON.stringify(c.plan); follow(h); assert.notEqual(JSON.stringify(c.plan), was);
-  c.plan = [T(0), T(1), { k: 'play' }, T(2), { k: 'lunch' }, null]; h = L.smartHint(c); assert.equal(h.slot, 5); assert.equal(h.text, 'Добавь урок: Природа');
+  c.plan = [T(0), T(1), { k: 'play' }, T(1), { k: 'lunch' }, { k: 'free' }]; let h = L.nextStep(); assert.equal(h.slot, 5); assert.match(h.text, /^Поменяй место 6: (Рисование|Природа)$/); const was = JSON.stringify(c.plan); follow(h); assert.notEqual(JSON.stringify(c.plan), was);
+  c.plan = [T(0), T(1), { k: 'play' }, T(2), { k: 'lunch' }, null]; h = L.nextStep(); assert.equal(h.slot, 5); assert.equal(h.text, 'Добавь урок: Природа');
   c.plan = [T(0), T(1), T(2), T(0), T(3), { k: 'free' }]; c.happy = 40; h = L.nextStep(); assert.ok(h.slot >= 0 || h.point[0] !== 'plan'); for (const q of L.advice()) if (q.point[0] === 'plan' && /Поставь обед/.test(q.text)) assert.equal(q.slot, 5);
 });
 test('undo: plan and firing are steps too, redo goes through all of them', () => {
@@ -603,9 +553,9 @@ test('undo: plan and firing are steps too, redo goes through all of them', () =>
   L.s.opts.litter = 'grow'; const w = ok(L.hireWorker('cleaner')).id; L.fire(w); assert.equal(L.s.workers.length, 0); L.undo(); assert.equal(L.s.workers[0].id, w); L.endDay(); assert.equal(L.undoMsg(), 'Дальше нельзя'); assert.equal(L.fire(12345).ok, false);
 });
 test('a window stays when floor comes behind it, new ones only go outside', () => {
-  school({ all: true }); const r = makeRoom('class', 0, 8, 6, 5, 5), c = L.openClass(r, 1), at = [[8.1, 7.5], [8.1, 9.5]]; for (const w of [...L.s.wall]) if (w.t === 'window') L.erase(0, 0, 0, w.id); for (const [x, z] of at) ok(L.addWallThing('window', 0, x, z)); L.clearUndo(); assert.equal(L.classWindows(), 2); const was = state();
-  const e = ok(L.addFloor(0, 3, 6, 5, 8)); assert.equal(e.lost, undefined); assert.equal(L.s.wall.filter(w => w.t === 'window').length, 2); assert.equal(L.classWindows(), 2); assert.ok(!L.mood(c).list.some(q => /темно/.test(q.text))); assert.ok(!L.advice().some(q => q.key === 'window')); while (!L.wallsDone(0)) { const e = L.missingWalls(0)[0]; L.addWall(0, e.x + .5 + e.dx * .5, e.z + .5 + e.dz * .5); } legal();
-  assert.equal(L.wallThingPlan('poster', 0, 7.9, 7.5).msg, 'Стена занята'); assert.equal(L.wallThingPlan('window', 0, 8.1, 8.5).ok && L.wallThingPlan('window', 0, 8.1, 8.5).x === 8 && L.wallThingPlan('window', 0, 8.1, 8.5).dx === -1, false); const one = L.s.wall.find(w => w.t === 'window'); assert.equal(L.erase(0, 0, 0, one.id).ok, true); L.undo(); const copy = JSON.parse(JSON.stringify(L.s)); L.load(copy); assert.equal(L.classWindows(), 2);
+  school({ all: true }); const r = makeRoom('class', 0, 8, 6, 5, 5), c = L.openClass(r, 1), at = [[8.1, 7.5], [8.1, 9.5]]; for (const w of [...L.s.wall]) if (w.t === 'window') L.erase(0, 0, 0, w.id); for (const [x, z] of at) ok(L.addWallThing('window', 0, x, z)); L.clearUndo(); assert.equal(L.have(r, 'window'), 2); const was = state();
+  const e = ok(L.addFloor(0, 3, 6, 5, 8)); assert.equal(e.lost, undefined); assert.equal(L.s.wall.filter(w => w.t === 'window').length, 2); assert.equal(L.have(r, 'window'), 2); assert.ok(!L.mood(c).list.some(q => /темно/.test(q.text))); assert.ok(!L.advice().some(q => q.key === 'window')); while (!L.wallsDone(0)) { const e = L.missingWalls(0)[0]; L.addWall(0, e.x + .5 + e.dx * .5, e.z + .5 + e.dz * .5); } legal();
+  assert.equal(L.wallThingPlan('poster', 0, 7.9, 7.5).msg, 'Стена занята'); assert.equal(L.wallThingPlan('window', 0, 8.1, 8.5).ok && L.wallThingPlan('window', 0, 8.1, 8.5).x === 8 && L.wallThingPlan('window', 0, 8.1, 8.5).dx === -1, false); const one = L.s.wall.find(w => w.t === 'window'); assert.equal(L.erase(0, 0, 0, one.id).ok, true); L.undo(); const copy = JSON.parse(JSON.stringify(L.s)); L.load(copy); assert.equal(L.have(r, 'window'), 2);
   school({ all: true }); ok(L.addWallThing('window', 0, 8.1, 9.5)); const v = L.version, p = L.floorPlan(0, 3, 6, 5, 8); assert.equal(p.lostMsg, 'Уберу: окно'); assert.equal(p.cost, 200 - ITEMS.window.cost); assert.equal(L.version, v); assert.equal(L.floorPlan(0, 28, 6, 2, 2).lost, undefined); const m = L.s.money, f = ok(L.addFloor(0, 3, 6, 5, 8)); assert.equal(L.s.money, m - p.cost); assert.deepEqual(f.lost, ['Окно']); assert.equal(f.lostMsg, 'Убрано: окно'); L.undo(); assert.equal(L.s.wall.length, 1);
 });
 test('a window in an inner wall goes back to its own place, else only outside', () => {
@@ -672,7 +622,7 @@ test('money over 20 days: too many teachers cost a little, nobody gets stuck', (
 test('a new canteen needs a basin, a canteen of an old save stays ready without', () => {
   school({ all: true, litter: 'none' }); const small = ROOMS.canteen.min; ROOMS.canteen.min = [4, 5]; let id; try { id = ok(L.addRoom('canteen', 0, 20, 6, 4, 5)).id; } finally { ROOMS.canteen.min = small; } const r = () => L.s.rooms.find(q => q.id === id);
   giveDoor(r()); for (const z of [6, 9]) ok(L.addItem('table', 0, 20, z)); assert.equal(L.ready('canteen'), 0); assert.equal(L.needs(r()).basin, 1); const c = L.openClass(makeRoom('class', 0, 9, 7, 5, 5), 1); makeRoom('dish', 0, 9, 14, 3, 4); ok(L.addOut('truck', 30, 26)); helper('washer'); assert.equal(L.kitchen(), null);
-  ok(L.erase(0, 20, 9)); const old = JSON.parse(JSON.stringify([L.s, L.undoData()])); delete old[0].dry; const task = TASKS.findIndex(t => /мойщик/.test(t.text)); L.load(...old); L.undo(); assert.equal(L.ready('canteen'), 1); assert.equal(L.kitchen(), 'dish'); assert.deepEqual(TASKS[task].check(L.s, { ...L }), [3, 3]); assert.equal(L.needs(r()).basin, undefined); assert.equal(L.tooTight(r()), null);
+  ok(L.erase(0, 20, 9)); const old = JSON.parse(JSON.stringify([L.s, L.undoData()])); delete old[0].dry; L.load(...old); L.undo(); assert.equal(L.ready('canteen'), 1); assert.equal(L.kitchen(), 'dish'); assert.equal(L.needs(r()).basin, undefined); assert.equal(L.tooTight(r()), null);
   const tip = () => L.advice().find(a => a.key === 'basin'); assert.deepEqual([tip().text, tip().point, tip().room, tip().f], ['Поставь умывальник в столовую', ['items', 'basin'], id, 0]); L.load(JSON.parse(JSON.stringify(L.s))); assert.equal(L.ready('canteen'), 1);
   c.plan = c.plan.map(() => ({ k: 'lunch' })); const m = L.mood(L.s.classes[0]).target; let put = false; for (let z = 6; z < 11 && !put; z++) for (let x = 20; x < 24 && !put; x++) put = L.addItem('basin', 0, x, z).ok; assert.ok(put); assert.equal(tip(), undefined); assert.equal(L.mood(L.s.classes[0]).target, m, 'it is no decoration and no reproach');
   const b = L.itemsIn(r()).find(i => i.t === 'basin'); ok(L.erase(0, b.x, b.z)); assert.equal(L.ready('canteen'), 1); for (let z = 6; z < 11; z++) for (let x = 20; x < 24; x++) L.addItem('plant', 0, x, z); assert.deepEqual([tip().text, tip().point], ['Увеличь столовую для умывальника', ['room', id]]); assert.ok(!LIKES.includes('basin')); assert.equal(ITEMS.basin.decor, undefined);
@@ -680,6 +630,12 @@ test('a new canteen needs a basin, a canteen of an old save stays ready without'
 test('the evening: clean hands are a joy, never a reproach', () => {
   school({ all: true, litter: 'none' }); staff(4); const c = L.openClass(makeRoom('class', 0, 9, 7, 5, 5), 1); autoPlan(c); const start = JSON.stringify(L.s), end = a => { Math.random = seeded(5); L.load(JSON.parse(start)); const e = L.endDay(a); return [e.hands, L.s.classes[0].happy, L.s.money, e.rows[0].mood]; };
   const none = end(); assert.equal(none[0], null); assert.deepEqual(end({ washed: { wc: 0, lunch: 0 } }), none); const e = end({ washed: { wc: 5, lunch: 8 } }); assert.deepEqual(e[0], { n: 13, star: 1, icon: '🧼', text: 'Чистые руки' }); assert.equal(e[1], Math.min(100, none[1] + 2)); assert.equal(e[2], none[2]); assert.deepEqual(e[3], none[3]); assert.equal(end({ washed: { wc: 1 } })[0].n, 1);
+});
+test('who washes up: one kitchen is enough, the washer works in any, a cook alone gives less joy', () => {
+  school({ all: true, litter: 'none' }); staff(4); const c = L.openClass(makeRoom('class', 0, 9, 7, 5, 5), 1); autoPlan(c); makeRoom('canteen', 0, 21, 7, 5, 6); ok(L.addOut('truck', 30, 26)); const joy = () => L.mood(c).target, rows = () => L.mood(c).list.map(e => e.text), alone = 'Повар не успевает'; c.happy = 40;
+  assert.equal(L.hireWorker('washer').msg, 'Сначала кухня'); makeRoom('kitchen', 0, 9, 14, 4, 5); assert.equal(L.advice().find(a => a.key === 'lunch').text, 'Нет обеда. Найми повара'); assert.equal(L.helpersWanted('washer'), 1); const w = ok(L.hireWorker('washer')).id; assert.equal(L.kitchen(), null, 'somebody has to cook'); assert.equal(L.advice().find(a => a.key === 'lunch').text, 'Нет обеда. Найми повара');
+  ok(L.hireWorker('cook')); assert.equal(L.kitchen(), 'kitchen'); const full = joy(), cost = L.foodCost(); assert.ok(!rows().includes(alone)); L.fire(w); assert.equal(L.kitchen(), 'kitchen', 'lunch goes on'); assert.ok(rows().includes(alone)); assert.equal(joy(), full - 5); assert.equal(L.foodCost(), cost);
+  L.load(copyOf(L.s)); assert.equal(L.kitchen(), 'kitchen'); assert.ok(L.endDay().rows[0].mood.some(e => e.text === alone)); ok(L.hireWorker('washer')); makeRoom('dish', 0, 15, 14, 3, 4); assert.equal(L.kitchen(), 'kitchen'); for (const q of L.s.workers.filter(q => q.role === 'cook')) L.fire(q.id); assert.equal(L.kitchen(), 'dish', 'without a cook the small kitchen feeds them');
 });
 test('few clean hands: one more basin a day, a free place in front, and an end to it', () => {
   school({ all: true, litter: 'none' }); staff(6); for (let i = 0; i < 3; i++) autoPlan(L.openClass(makeRoom('class', 0, 8 + i * 5, 6, 5, 5), 1)); const lunch = n => { for (const c of L.s.classes) while (c.kids.length > n) c.kids.pop(); L.s.classes.forEach((c, n) => { c.plan = c.plan.map((p, i) => i === n + 2 ? { k: 'lunch' } : p?.k === 'lunch' ? { k: 'free' } : p); }); }; lunch(8);
@@ -726,11 +682,55 @@ test('the evening: mended things are a joy, a missing caretaker is told once a t
   const none = eve(() => {}); assert.equal(none[0].mended, null); assert.equal(none[0].broken, null); const good = eve(() => { L.s.mend.last = ['sink']; brk(); L.fixed(sink); }); assert.deepEqual(good[0].mended, { n: 1, icon: '🔧', text: 'Починили: 1' }); assert.equal(good[1], none[1] + 2); assert.equal(good[2], none[2]); assert.equal(L.endDay().mended, null);
   assert.equal(L.hireWorker('cleaner').ok, true); eve(() => {}); assert.equal(L.hireWorker('cleaner').msg, 'Пока всё цело'); const bad = eve(() => { L.s.mend.last = ['sink']; brk(); }); assert.deepEqual([bad[0].broken.text, bad[0].broken.point], ['Сломался кран. Нужен мастер', ['people', 'cleaner']]); assert.deepEqual(bad.slice(1), none.slice(1)); assert.equal(L.nextStep().key, 'fix'); assert.ok(L.advice().some(a => a.key === 'fix')); L.endDay(); assert.notEqual(L.nextStep()?.key, 'fix'); assert.ok(L.advice().some(a => a.key === 'fix')); ok(L.hireWorker('cleaner')); assert.ok(!L.advice().some(a => a.key === 'fix'));
 });
-test('the first broken thing is a task; finished schools stay finished; old ones begin quietly', () => {
-  busySchool(); const i = TASKS.findIndex(t => t.say); L.s.opts.all = false; L.s.task = i - 1; ok(L.addOut('truck', 14, 26)); helper('washer'); makeRoom('dish', 0, 20, 13, 3, 4); assert.ok(L.claim()); assert.equal(L.s.task, i); assert.equal(L.task().text, 'Сломался кран! Найми мастера'); assert.equal(L.broken().length, 1); assert.deepEqual(L.task().point(L.s, L), ['people', 'cleaner']); assert.ok(!L.progress().done); L.load(copyOf(L.s)); assert.equal(L.s.task, i);
-  ok(L.hireWorker('cleaner')); assert.equal(L.task().text, 'Сломался кран! Позови мастера'); assert.equal(L.task().point(L.s, L)[0], 'room'); const id = L.broken()[0].id; L.callFix(id); assert.equal(L.fixed(id).coins, 5); assert.ok(L.progress().done); assert.deepEqual(dayOf(), [], 'not on the same day'); assert.ok(L.claim()); assert.equal(L.s.mend.from, L.s.day + 1);
-  const old = copyOf(L.s); delete old.mend; old.day = 9; L.load(old); assert.deepEqual(dayOf(), []); assert.equal(L.s.mend.from, 11); const end = copyOf(L.s); end.task = 38; delete end.at; L.load(end); assert.equal(L.task(), undefined);
-  const before = L.newState({ litter: 'none' }); L.load(before); L.s.classes = [{ id: 1, kids: [], plan: [] }]; assert.equal(L.breakNow(600), null); assert.equal(L.s.mend.from, null, 'nothing breaks before the task');
+test('things begin to break quietly, two days after there is a caretaker; or never', () => {
+  const [a] = empty(1); autoPlan(L.openClass(a, 1)); L.s.opts.all = false; assert.deepEqual(dayOf(), []); assert.equal(L.s.mend.from, null, 'not before somebody can mend it'); L.s.un.cleaner = 1; assert.deepEqual(dayOf(), []); assert.equal(L.s.mend.from, L.s.day + 2);
+  const old = copyOf(L.s); delete old.mend; old.day = 9; L.load(old); assert.deepEqual(dayOf(), []); assert.equal(L.s.mend.from, 11); assert.ok(L.unlocked('cleaner'));
+  school({ all: true, litter: 'none', breaks: false }); autoPlan(L.openClass(makeRoom('class', 0, 8, 6, 5, 5), 1)); L.s.mend.from = 1; for (let i = 0; i < 20; i++) { assert.deepEqual(dayOf(), []); const e = L.rollEvent(() => .3); assert.notEqual(e?.id, 'window'); if (e) L.answerEvent(1); L.endDay(); } assert.equal(L.broken().length, 0); assert.ok(!L.unlocked('cleaner'), 'nobody offers a job that is not there'); assert.ok(!L.canHireWorker('cleaner'));
+});
+
+/* ---------- things open by themselves ---------- */
+test('every key opens once, and nothing opens before what it needs', () => {
+  const all = [...START, ...OPENINGS.flatMap(o => o.unlock)]; assert.equal(new Set(all).size, all.length, 'twice'); assert.equal(new Set(OPENINGS.map(o => o.id)).size, OPENINGS.length); L.load(L.newState());
+  const check = () => { for (const o of OPENINGS) if (o.after && L.s.opened.includes(o.id)) assert.ok(L.s.opened.includes(o.after)); const un = L.unlocked, room = r => r && Object.keys(ROOMS[r].need).every(un);
+    for (const r in ROOMS) if (un(r)) assert.ok(room(r), 'furniture of ' + r); for (const k in ITEMS) if (un(k) && ITEMS[k].rooms && !FESTIVE[k]) assert.ok(ITEMS[k].rooms.some(un), 'no room for ' + k);
+    for (const w in WORKERS) if (un(w) && WORKERS[w].room) assert.ok([].concat(WORKERS[w].room).some(un), w); if (un('canteen')) assert.ok(un('truck') && un('dish') && un('washer'), 'lunch needs all of it'); if (un('g5')) assert.ok(un('gym') && un('music'), 'rooms of the fifth grade'); if (un('work')) assert.ok(un('g5')); };
+  check(); for (const k of ['class', 'window', 'poster', 'swing', 'tree', 'day', 'c:people', 'c:plan']) assert.ok(L.unlocked(k), k); assert.deepEqual(L.s.fresh, {});
+  for (const o of [...OPENINGS.filter(o => !o.stars), ...OPENINGS.filter(o => o.stars)]) { const n = L.nextOpening(); assert.deepEqual([n.id, n.text], [o.id, o.text]); assert.ok(n.a < n.b && n.a >= 0); assert.ok(n.things.length > 1 && n.things.length < 6, o.id + ' ' + n.things); for (const k of n.things) assert.ok(!L.unlocked(k) && (ROOMS[k] || ITEMS[k] || OUT[k] || WORKERS[k] || /^g[2-9]$/.test(k)), k); for (const k of o.unlock) L.s.un[k] = 1; L.s.opened.push(o.id); check(); }
+  const real = OPENINGS.map(o => o.check); try { for (let seed = 1; seed <= 200; seed++) { // conditions met in any order at all
+    Math.random = seeded(seed); L.load(L.newState()); const done = new Set(); OPENINGS.forEach(o => { o.check = () => [done.has(o.id) ? 1 : 0, 1]; });
+    for (const o of OPENINGS.map(o => [Math.random(), o]).sort((a, b) => a[0] - b[0]).map(e => e[1])) { done.add(o.id); while (L.open()) check(); } assert.equal(L.s.opened.length, OPENINGS.length); assert.equal(L.nextOpening(), null); L.load(L.newState());
+  } } finally { OPENINGS.forEach((o, i) => { o.check = real[i]; }); } for (const o of OPENINGS) { for (const k of o.unlock) L.s.un[k] = 1; L.s.opened.push(o.id); }
+  assert.equal(L.nextOpening(), null); assert.deepEqual(everyKey().filter(k => !L.unlocked(k)), []); L.load(L.newState({ all: true })); assert.equal(L.nextOpening(), null); assert.equal(L.open(), null); assert.deepEqual(everyKey().filter(k => !L.unlocked(k)), []);
+});
+test('a school that never has 4 stars gets everything but those two openings', () => {
+  const stars = OPENINGS.filter(o => o.stars), real = stars.map(o => o.check); begin(); stars.forEach(o => { o.check = () => [3, 4]; });
+  try { for (let d = 0; !L.nextOpening()?.id.match(/joy|smart/); d++) { assert.ok(d < 20, 'held back at ' + L.nextOpening().id); oneDay(); legal(); } assert.deepEqual(OPENINGS.filter(o => !(o.id in came)).map(o => o.id), ['joy', 'smart']); assert.deepEqual([L.nextOpening().id, L.nextOpening().a, L.nextOpening().b], ['joy', 3, 4]); }
+  finally { stars.forEach((o, i) => { o.check = real[i]; }); } play(); assert.deepEqual(everyKey().filter(k => !L.unlocked(k)), []);
+});
+test('several conditions at once: one opening a call; fresh, undo, a save in the middle', () => {
+  begin({ money: 1e5 }); assert.equal(L.open(), null); room('class'); invite(1); plans(); L.endDay(); L.endDay(); came = {}; L.s.opened = []; L.s.fresh = {}; L.s.un = Object.fromEntries(START.map(k => [k, 1])); ok(L.addOut('tree', 2, 2)); const coins = L.s.money, grown = L.waiting(0).length;
+  assert.deepEqual([L.open().id, L.open().id], ['first', 'day']); assert.ok(L.s.fresh.wc && L.s.fresh.cleaner && !L.s.fresh.tree); assert.equal(L.s.money, coins); assert.deepEqual(L.nextOpening(), { id: 'two', text: '2 класса', a: 1, b: 2, things: ['canteen', 'dish', 'washer', 'truck'] });
+  assert.ok(L.canUndo()); ok(L.undo()); assert.ok(L.unlocked('wc') && L.s.fresh.wc); L.seen(['wc', 'tree']); assert.ok(!L.s.fresh.wc && L.s.fresh.toilet); const s = copyOf(L.s); L.load(copyOf(s)); assert.deepEqual([L.s.opened, L.s.fresh, L.s.un, L.s.money], [s.opened, s.fresh, s.un, s.money]); assert.equal(L.nextOpening().id, 'two');
+  const c = L.s.classes[0]; L.closeClass(c); assert.ok(L.unlocked('wc'), 'what is open stays open'); assert.equal(grown, 0);
+  const more = copyOf(s); more.opened = more.opened.filter(id => id !== 'first'); delete more.un.clock; delete more.un.seat; L.load(more); assert.deepEqual([L.nextOpening().id, L.nextOpening().things], ['first', ['seat', 'clock']], 'one added later in the middle comes next'); // and shows only what is new
+  const less = copyOf(s); less.opened = ['day']; L.load(less); assert.ok(L.s.opened.includes('first'), 'all its things are open: done without a word');
+});
+test('coins of the secret button: whole, limited, untouched by undo and redo, not in the evening sum', () => {
+  school({ all: true }); const m = L.s.money; for (const n of [0, -5, 1.5, 1e6 + 1, NaN, Infinity, '50', null, undefined]) assert.equal(L.addMoney(n), 0); assert.equal(L.s.money, m);
+  ok(L.addOut('swing', 33, 5)); const spent = m - L.s.money; assert.equal(L.addMoney(777), 777); ok(L.addOut('tree', 2, 2)); const end = L.s.money; ok(L.undo()); ok(L.undo()); assert.equal(L.s.money, m + 777); ok(L.redo()); assert.equal(L.s.money, m + 777 - spent); ok(L.redo()); assert.equal(L.s.money, end);
+  const e = L.endDay(); assert.equal(L.s.money, end + e.state + e.bonus - e.pay - e.food); L.s.money = 9999990; assert.equal(L.addMoney(1e6), 9); assert.equal(L.addMoney(5), 0); L.endDay(); assert.equal(L.s.money, 9999999);
+  begin(); L.addMoney(1e6); assert.equal(L.open(), null);
+});
+test('old saves: an earned reward is paid once, whatever the save calls the task', () => {
+  begin({ money: 1e6 }); play(); for (const k of ['staff', 'gym', 'kitchen', 'rektor', 'music', 'work']) assert.ok(have(k), k); for (const w of ['cook', 'rektor']) assert.ok(L.hireWorker(w).ok || L.s.workers.some(q => q.role === w), w); for (const k of ['swing', 'slide', 'busstop', 'cars', 'stadium']) assert.ok(out(k), k); assert.ok([1, 2, 3, 4].every(upper)); assert.ok(invite(5) && invite(9)); for (const r of L.s.rooms) giveWindows(r);
+  const c0 = L.s.rooms.find(r => r.id === L.s.classes[0].room); for (const p of Object.keys(c0.cells)) if (L.decorIn(L.s.classes[0]) < 3) { const [x, z] = p.split(',').map(Number); L.addItem('plant', c0.f, x, z); for (const [i, j] of [[.5, .1], [.5, .9], [.1, .5], [.9, .5]]) L.addWallThing('poster', c0.f, x + i, z + j); }
+  plans(); for (const c of L.s.classes) c.happy = c.smart = 99; const rich = copyOf(L.s), poor = copyOf(L.newState({ money: 700 }));
+  const as = (s, at, more) => { const o = { ...copyOf(s), at, task: 3, clean: 2, ...more }; delete o.opened; delete o.fresh; if (at === undefined) delete o.at; L.load(o); const m = L.s.money; L.load(copyOf(L.s)); assert.equal(L.s.money, m, 'only once'); return m - s.money; };
+  assert.equal(OLD_TASKS.length, 39); for (const t of OLD_TASKS) for (const at of t.at) { assert.equal(as(rich, at), t.pay, at); if (!/чистых|сломалась/.test(at)) assert.equal(as(poor, at), 0, at); }
+  assert.equal(as(rich, undefined, { task: 17 }), 250); assert.equal(as(rich, undefined, { task: 38 }), 0, 'all were done'); assert.equal(as(rich, undefined, { task: 39, feast: 1 }), 0); assert.equal(as(poor, 'Вещь сломалась! Нужен мастер', { mend: { ...poor.mend, wait: 1 } }), 0);
+  const v1 = JSON.parse(fs.readFileSync(new URL('./v1-save.json', import.meta.url), 'utf8')), m = v1.money; for (const c of v1.classes) c.happy = 99; L.load(v1); assert.equal(L.s.money, m + 300);
+  const all = { ...copyOf(rich), at: 'Построй спортзал', task: 27, opts: { litter: 'grow', all: true } }; delete all.opened; L.load(all); assert.equal(L.s.money, rich.money + 350); assert.equal(L.nextOpening(), null); assert.ok(L.s.opts.all && L.s.opts.breaks);
+  const mid = copyOf(poor); mid.un = Object.fromEntries(['c:build', 'floor', 'wall', 'wc', 'toilet', 'sink', 'staff', 'sofa', 'bin', 'obin', 'cleaner', 'seat', 'slide'].map(k => [k, 1])); delete mid.opened; mid.at = 'Построй парковку для грузовика'; L.load(mid); assert.deepEqual(L.s.opened, ['first', 'day', 'garden', 'feasts'].filter(id => OPENINGS.find(o => o.id === id).unlock.every(k => L.s.un[k]))); assert.equal(L.nextOpening().id, 'two');
 });
 
 /* ---------- several buildings ---------- */
