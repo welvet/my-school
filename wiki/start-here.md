@@ -14,3 +14,10 @@
 7. Finish with `node tools/board.js done <id> --as <you> "<what works, how you checked, what is weak>"`. Your last message to the lead: the same, under 15 lines.
 
 Keep code small and plain. Do not spawn further agents.
+
+## Release, lead only
+Every version goes to both places, without asking again.
+1. All tests on a clean clone, then `node tools/release.mjs <number>`. Check that file, not the sources.
+2. Publish it on the home launcher.
+3. Read the whole diff for personal data, push master.
+4. `node tools/pages.mjs <number>` puts the same file on https://welvet.github.io/my-school/ and waits until it is online. Only the game page goes there. Open the address, start a game, listen for sound.
