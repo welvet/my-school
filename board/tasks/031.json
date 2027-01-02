@@ -1,8 +1,8 @@
 {
   "id": 31,
   "title": "Free play: rules, openings, old saves",
-  "status": "open",
-  "owner": null,
+  "status": "done",
+  "owner": "lead",
   "owns": [
     "src/logic.js",
     "src/data.js",
@@ -10,5 +10,10 @@
   ],
   "needs": [],
   "body": "See wiki/free-play.md",
-  "notes": []
+  "notes": [
+    {
+      "by": "lead",
+      "text": "Built and checked, version 17"
+    }
+  ]
 }
